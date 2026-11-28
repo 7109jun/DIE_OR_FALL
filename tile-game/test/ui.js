@@ -3,15 +3,16 @@ const { chromium } = require('playwright'); const path = require('path');
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 940, height: 860 } });
   const errors = []; p.on('pageerror', e => errors.push(e.message));
+  await p.addInitScript(() => localStorage.setItem('tutorial-done', '1'));
   await p.goto('file://' + path.resolve(__dirname, '../index.html'), { waitUntil: 'domcontentloaded' });
   await p.keyboard.press('Space');
   await p.locator('.cell:has(.step)').first().click();
   await p.keyboard.press('KeyZ');
   await p.evaluate(() => {
-    S.floor = 5; newFloor(); S.items = ['hook','witch','hourglass','shield','burger','chain']; S.items.forEach(i => setEquip(i, true));
+    S.floor = 6; newFloor(); S.items = ['hook','witch','hourglass','shield','burger','chain']; S.items.forEach(i => setEquip(i, true));
     S.hp = 6; S.zix = 520; S.weapons.boomerang = 0; S.weapon = 'boomerang'; S.supplies = ['bomb','molotov','repair']; S.enemies = [];
     [['golem',10],['chaser',31],['archer',24],['ghost',2],['heavy',43]].forEach(([t,i]) => { spawn(t); S.enemies.at(-1).pos = i; });
-    S.tiles[2] = 0; S.tiles[16] = 0; S.tiles[22] = 1; S.key = 20; S.drop = { pos: 36, id: 'bolt' }; S.warn = [22,5,34]; S.path = [snapshot()]; render();
+    S.tiles[2] = 0; S.tiles[16] = 0; S.tiles[22] = 1; S.key = 20; S.drops = [{ pos: 36, id: 'bolt' }]; S.warn = [22,5,34]; S.path = [snapshot()]; render();
   });
   await p.locator('.cell').nth(24).click();
   await p.click('[data-supply="0"]'); await p.locator('.cell').nth(8).click();

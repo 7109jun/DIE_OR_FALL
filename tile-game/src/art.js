@@ -1,6 +1,16 @@
 // ───── 도트 그래픽 (12x12, '.'은 투명) ─────
 const PALETTE = { k:'#0b0c12', w:'#f2efe4', g:'#aab2c5', d:'#626b82', r:'#ff5d5d', y:'#ffd257', o:'#c47a2c', b:'#4f8fe0', n:'#2f4f8a', s:'#e9b98f', m:'#8a6a58', p:'#c9a6ff', t:'#9aa08a', e:'#767c68', z:'#78b86a' };
 const ART = {
+  shaman: ['....pppp....','...kppppk.y.','..kppppppkyk','..kpkkkkpkyk','..kpkykykk.k','..kppkkppk.o','..kppwwppkso','.kpppppppppo','.kpnppppnk.o','.kpppppppk.o','.kppnppnpk.o','..kkkkkkk..k'],
+  sniper: ['....kkkk....','...kzzzzk...','..kzzzzzzk..','..kzsssszk..','..kzskrrkk..','...kzsszk...','kkkkkzzkkkkk','kmmddddddddk','kmmkzzzzk...','.kk.kzzzk...','....kdkdk...','...kkk.kkk..'],
+  spider: ['k....kk....k','dk..kppk..kd','.dk.kppk.kd.','..dkkddkkd..','kk.kddddk.kk','.ddkdrdrkdd.','...kddddk...','.ddkdrrdkdd.','dk..kwwk..kd','k..dk..kd..k','..dk....kd..','.k........k.'],
+  knight: ['.....zz.....','....kkzkk...','..kkooooookk','.kooooooooko','.kokkookkook','.koyyooyyook','.koookkoooko','..kkykykyok.','.wkddddddkdk','.wkddrrddkdk','.w.kddddk.k.','.k.kk..kk...'],
+  stone: ['.....kk.....','....kwbk....','...kwbbbk...','..kwbbbbnk..','..kbbbbbnk..','..kbbbbnnk..','...kbbbnk...','....kbnk....','.....kk.....','..ww....ww..','....wwww....','............'],
+  trap: ['............','............','.k.k.k.k.k..','kwkwkwkwkwk.','kgkgkgkgkgk.','kggggggggggk','kddddyyddddk','kggggggggggk','kgkgkgkgkgk.','kwkwkwkwkwk.','.k.k.k.k.k..','............'],
+  boot: ['............','...kkkk.....','...kmmk.....','...kmmk..ww.','...kmmk.wwww','...kmmkkwww.','...kmmmmk.w.','..kmmmmmmkk.','.kmmmmmmmmmk','.koooooooook','..kkkkkkkkk.','............'],
+  radio: ['...k........','...k....y...','...k...y..y.','..kkkkkk.y.y','..kddddk..y.','..kdggdk....','..kdggdk....','..kddddk....','..kdrdyk....','..kddddk....','..kdddkk....','..kkkkk.....'],
+  web: ['d....d.....d','.d...d....d.','..ddddddddd.','..dd.d...dd.','..d.dd..d.d.','dddddddddddd','..d...dd..d.','..d..d.dd.d.','..dd.d...dd.','..ddddddddd.','.d....d...d.','d.....d....d'],
+  die: ['.kkkkkkkkkk.','kwwwwwwwwwwk','kwkkwwwwwwwk','kwkkwwwwwwwk','kwwwwwwwwwwk','kwwwwkkwwwwk','kwwwwkkwwwwk','kwwwwwwwwwwk','kwwwwwwwkkwk','kwwwwwwwkkwk','kwwwwwwwwwwk','.kkkkkkkkkk.'],
   wings: ['............','kk........kk','kwkk....kkwk','kwwwk..kwwwk','kgwwwkkwwwgk','.kwwgwwgwwk.','.kgwwkkwwgk.','..kwgkkgwk..','..kgwkkwgk..','...kk..kk...','............','............'],
   pole: ['.........kk.','..www...krrk','.w...w..krk.','w......kok..','......kok...','.....kbk....','....kbk.....','...kok......','..kok.......','.krk........','krrk........','.kk.........'],
   arrow: ['.........kkk','........kwwk','.......kkwwk','.......kokkk','......kok...','.....kok....','....kok.....','...kok......','.kkok.......','krrkk.......','.krrk.......','..kk........'],

@@ -4,17 +4,22 @@ const N = 7, CELLS = N * N;
 const CFG = {
   maxHp: 10, clearHeal: 3, goal: 8,
   maxEnemies: 4, startEnemies: 3,
-  bossEvery: 5,
+  bossEvery: 5, shopEvery: 2,
   // 붕괴: collapseStep 웨이브마다 1칸 늘고, 복구: refillStep 웨이브마다 간격이 1턴 늘어난다
   collapse: 3, collapseStep: 4, collapseMax: 5, refillStep: 5, refillMaxGap: 3,
   wingSteps: 5, poleGap: 2,
-  golemFallDamage: 4,
+  bossFallDamage: 4,
+  // 보급품: repairEvery 턴마다 복구 두루마리가 떨어지고, 바닥에는 maxDrops개까지 남는다
+  repairEvery: 3, radioDrops: 2, maxDrops: 6,
+  trapRange: 2, trapMax: 2, trapDamage: 3, trapTurns: 5,
+  healAmount: 1, healRange: 2, sniperKeep: 4,
+  webCount: 3, webMax: 8, webBurnDamage: 4, chargeFallDamage: 6,
   zombieHp: 6, zombieAtk: 1, maxZombies: 2,
-  cooldown: { hook: 3, eye: 3, burger: 6, witch: 6 },
+  cooldown: { hook: 3, eye: 3, burger: 6, witch: 6, trap: 4 },
   burgerRate: 0.7, vitalBonus: 5, eyeDice: 4,
   witchTurns: 3, witchPower: 2, witchRange: 1,
   limit: { relic: { equip: 4, hold: 5 }, passive: { equip: 3, hold: 5 } },
-  zix: { kill: 10, golem: 100, magnet: 1.5, emptyReward: 50 },
+  zix: { kill: 10, boss: 100, magnet: 1.5, emptyReward: 50 },
   price: { weapon: 200, upgrade: [150, 250] },
   supplySlots: 3, dropChance: 0.12,
   bombDamage: 4, boltDamage: 5, fireDamage: 2, fireTurns: 2
@@ -26,8 +31,15 @@ const TYPES = {
   archer: { name:'궁수',   hp:2,  hpGrow:1, atk:3, desc:'3칸 안의 일직선에 들어오면 조준하고 다음 차례에 쏩니다. 화살은 다른 적도 맞힙니다.' },
   ghost:  { name:'유령',   hp:2,  hpGrow:1, atk:3, desc:'구멍 위를 지나다닙니다. 흐릿한 턴에는 공격하지 못합니다.' },
   heavy:  { name:'중갑병', hp:5,  hpGrow:1, atk:3, desc:'두 턴에 한 번 움직입니다. 파란 방패가 있는 정면의 무기 공격을 막습니다.' },
-  golem:  { name:'골렘',   hp:12, hpGrow:3, atk:4, desc:'두 턴에 한 번 상하좌우 타일을 무너뜨립니다. 발밑이 무너지면 피해 4를 입고 옮겨 갑니다.' }
+  sniper: { name:'저격수', hp:2,  hpGrow:1, atk:4, desc:'거리를 벌립니다. 3턴에 한 번 십자 5칸을 조준하고 다음 차례에 쏩니다.' },
+  shaman: { name:'주술사', hp:3,  hpGrow:1, atk:0, desc:'공격하지 않습니다. 매 턴 2칸 안의 다른 적을 체력 1씩 회복시킵니다.' },
+  golem:  { name:'골렘',          boss:true, hp:12, hpGrow:3, atk:4, desc:'두 턴에 한 번 상하좌우 타일을 무너뜨립니다. 발밑이 무너지면 피해 4를 입고 옮겨 갑니다.' },
+  spider: { name:'거대 거미',     boss:true, hp:12, hpGrow:3, atk:3, desc:'두 턴에 한 번 내 주변에 거미줄을 칩니다. 밟으면 이동이 끝납니다. 화염병으로 거미줄을 태우면 피해 4를 줍니다.' },
+  knight: { name:'할로윈의 기사', boss:true, hp:14, hpGrow:3, atk:4, desc:'일직선에 서면 돌진을 예고합니다. 돌진하다 구멍에 빠지면 피해 6을 입습니다. 정면 방패는 무기 공격을 막습니다.' }
 };
+
+// 보스가 나오는 순서
+const BOSSES = ['golem', 'spider', 'knight'];
 
 // shape: diamond(마름모) 또는 line(직선). min~max는 닿는 거리
 const WEAPONS = {
@@ -69,12 +81,16 @@ const ITEMS = {
   hook:      { type:'relic', icon:'hook',   name:'모험가의 갈고리', desc:'상하좌우 원하는 칸으로 직선 이동. 구멍은 넘고 적은 못 넘습니다. 쿨타임 3턴.' },
   eye:       { type:'relic', icon:'eye',    name:'도박사의 눈',     desc:'굴린 뒤 이동 전에 4개를 더 굴려 6개 중 2개를 고릅니다. 쿨타임 3턴.' },
   hourglass: { type:'relic', icon:'hourglass', name:'시간의 모래시계', desc:'웨이브당 1회, 이어지는 적 차례를 건너뜁니다.' },
-  wings:     { type:'relic', icon:'wings', name:'날개',            desc:'주사위 없이 매 턴 최대 5칸을 날고 구멍을 무시합니다. 펼친 동안 무기 공격 불가. 접으면 이번 웨이브는 다시 못 폅니다.' },
+  wings:     { type:'relic', icon:'wings', name:'날개',            desc:'주사위 없이 매 턴 최대 5칸을 날고 구멍을 무시합니다. 장착한 동안 무기 공격 불가.' },
+  stone:     { type:'relic', icon:'stone',  name:'부유석',          desc:'웨이브당 1회, 발밑이 무너지면 가까운 바닥으로 올라옵니다.' },
+  trap:      { type:'relic', icon:'trap',   name:'덫',              desc:'2칸 안의 빈 바닥에 설치합니다. 밟은 적은 피해 3을 입고 5턴 동안 못 움직입니다. 최대 2개, 쿨타임 4턴.' },
   magnet:    { type:'relic', icon:'magnet', name:'ZIX$ 자석',       desc:'처치로 얻는 ZIX$가 50% 늘어납니다.' },
   witch:     { type:'relic', icon:'potion', name:'마녀의 음료수',   desc:'굴리기 전에 마시면 3턴 동안 걸음이 절반(올림), 피해 2배, 사거리 +1. 쿨타임 6턴.' },
-  necro:     { type:'passive', icon:'staff',  name:'네크로맨서 지팡이', desc:'쓰러뜨린 적이 약한 좀비로 일어납니다. 최대 2마리. 골렘과 낙사는 제외.' },
+  necro:     { type:'passive', icon:'staff',  name:'네크로맨서 지팡이', desc:'쓰러뜨린 적이 약한 좀비로 일어납니다. 최대 2마리. 보스와 낙사는 제외.' },
   shield:    { type:'passive', icon:'shield', name:'용사의 방패',   desc:'무기 공격 대신 사용해 이어지는 적 차례의 첫 공격을 패리합니다.' },
   pole:      { type:'passive', icon:'pole',   name:'장대',          desc:'일직선의 구멍을 최대 2칸까지 뛰어넘습니다. 한 번 넘는 데 걸음 1을 씁니다.' },
+  feet:      { type:'passive', icon:'boot',   name:'가벼운 발',     desc:'턴을 끝낸 발밑 칸은 턴 끝 붕괴를 받지 않습니다.' },
+  radio:     { type:'passive', icon:'radio',  name:'무전기',        desc:'턴마다 보급품 2개가 바닥에 떨어집니다. 바닥에는 6개까지 남습니다.' },
   vital:     { type:'passive', icon:'plus',   name:'체력 +5',       desc:'장착한 동안 최대 체력과 현재 체력이 5 늘어납니다.' },
   burger:    { type:'passive', icon:'burger', name:'치즈버거',      desc:'최대 체력의 70%를 회복합니다. 쿨타임 6턴.' },
   chain:     { type:'passive', icon:'chain',  name:'연속 베기',     desc:'공격으로 적을 처치하면 공격 기회를 한 번 더 얻습니다. 턴당 1회.' },
