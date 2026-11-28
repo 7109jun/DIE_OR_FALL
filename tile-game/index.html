@@ -2,7 +2,7 @@
 <html lang="ko">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>무너지는 던전</title>
+<title>Die or Fall</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gowun+Dodum&display=swap">
 <style>
@@ -166,18 +166,49 @@ details ul{padding-left:18px;margin:8px 0 0}
 .loadout strong{display:block;font-size:.9rem;line-height:1.4}
 .loadout li span{display:block;color:var(--dim);font-size:.8rem;line-height:1.45}
 .loadout .none{margin:0;color:var(--dim);font-size:.8rem}
+h1{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 10px}
+h1 .sprite{width:30px;height:30px;align-self:center}
+h1 small{font-family:var(--body);font-size:.9rem;color:var(--dim)}
+.web{inset:2px}
+.web .sprite,.trapped .sprite{display:block;width:100%;height:100%}
+.web .sprite{opacity:.75}
+.trapped{left:14%;top:14%;width:72%;height:72%}
+.rooted{right:2px;bottom:2px;min-width:1.4em;padding:2px 3px;border-radius:3px;background:var(--accent);color:var(--panel);font-family:var(--display);font-size:11px;text-align:center}
+.boxhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.boxhead .boxtitle{margin:0}
+.boxhead .btn{padding:2px 12px;font-size:.82rem}
+.coach{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;background:var(--panel);border:3px solid var(--accent);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.coach>div:first-child{flex:1 1 280px}
+.coach strong{font-family:var(--display);font-weight:400;font-size:1.2rem}
+.coach p{margin:2px 0 0}
+.coach.done{border-color:var(--moss)}
+.coachbtns{display:flex;gap:8px;flex-wrap:wrap}
+.coachbtns .btn{padding:6px 12px;font-size:.9rem}
+.coach-on{outline:4px solid var(--magic)!important;outline-offset:2px;animation:beckon 1s ease-in-out infinite!important}
+.cell.coach-on{outline-offset:-4px}
+@keyframes beckon{50%{outline-color:var(--flame)}}
+@media (prefers-reduced-motion:reduce){.coach-on{animation:none!important}}
 </style>
 
 <div class="wrap">
   <header class="top">
-    <h1>무너지는 던전</h1>
+    <h1 id="title">Die or Fall <small>무너지는 던전 v1.1</small></h1>
     <div class="sound">
+      <button class="btn" id="learn">튜토리얼</button>
       <button class="btn" id="mute"></button>
       <input type="range" id="volume" min="0" max="100" aria-label="효과음 크기">
     </div>
   </header>
   <div class="hud" id="hud"></div>
   <ul class="gear" id="gear" aria-label="장비"></ul>
+  <div class="coach" id="coach" hidden aria-live="polite">
+    <div><strong id="coachTitle"></strong><p id="coachText"></p></div>
+    <div class="coachbtns">
+      <button class="btn primary" id="coachNext" hidden></button>
+      <button class="btn" id="coachRetry">이 단계 다시</button>
+      <button class="btn" id="coachSkip">건너뛰기</button>
+    </div>
+  </div>
   <div class="main">
     <div class="stage" id="stage">
       <div class="board" id="board" aria-label="7x7 게임판"></div>
@@ -197,7 +228,7 @@ details ul{padding-left:18px;margin:8px 0 0}
           <button class="btn" id="autohold" disabled>이번 턴 멈춤 (Esc)</button>
         </div>
         <div class="btns" id="skills">
-          <button class="btn" id="fold" hidden></button>
+          <button class="btn" id="trap" hidden></button>
           <button class="btn" id="hook" hidden></button>
           <button class="btn" id="witch" hidden></button>
           <button class="btn" id="hourglass" hidden></button>
@@ -208,7 +239,7 @@ details ul{padding-left:18px;margin:8px 0 0}
       </div>
       <div class="box info" id="info" aria-live="polite"></div>
       <div class="box"><div class="boxtitle">보급품</div><div class="slots" id="supplies"></div></div>
-      <div class="box"><div class="boxtitle">장비</div><div class="loadout" id="loadout"></div></div>
+      <div class="box"><div class="boxhead"><span class="boxtitle">장비</span><button class="btn" id="swap">바꾸기 (B)</button></div><div class="loadout" id="loadout"></div></div>
       <div class="box"><ul class="log" id="log" aria-live="polite"></ul></div>
       <div class="box">
         <details>
@@ -220,10 +251,11 @@ details ul{padding-left:18px;margin:8px 0 0}
             <li>무기 공격은 턴당 한 번이며 이동 전, 중간, 후 모두 가능합니다. 빨간 테두리의 적을 누르세요.</li>
             <li>점선 칸은 턴이 끝날 때 한 단계 무너지고, 두 번 무너지면 구멍이 됩니다.</li>
             <li>무너지는 칸은 3개로 시작해 5웨이브부터 4개, 9웨이브부터 5개입니다. 구멍 한 칸의 복구는 매 턴에서 6웨이브부터 2턴마다, 11웨이브부터 3턴마다로 느려집니다.</li>
-            <li>날개를 펼친 경우가 아니면 구멍에 빠질 때 즉사합니다. 적이 빠져도 처치로 셉니다.</li>
+            <li>날개를 장착한 경우가 아니면 구멍에 빠질 때 즉사합니다. 적이 빠져도 처치로 셉니다.</li>
             <li>적 8명 처치와 열쇠 획득을 모두 채우면 체력 3을 회복하고 보상을 고른 뒤 정비합니다.</li>
-            <li>검으로 시작합니다. 5웨이브마다 골렘이 나오고, 돌파하면 상점이 열립니다.</li>
-            <li>무기는 1개, 유물은 4개, 패시브는 3개까지 장착합니다. 유물과 패시브는 각각 5개까지 소지하며 정비 화면에서 바꿉니다.</li>
+            <li>복구 두루마리가 3턴마다 하나씩 바닥에 떨어집니다.</li>
+            <li>검으로 시작합니다. 5웨이브마다 보스(골렘, 거대 거미, 할로윈의 기사 순)가 나오고, 상점은 2웨이브마다 열립니다.</li>
+            <li>무기는 1개, 유물은 4개, 패시브는 3개까지 장착합니다. 유물과 패시브는 각각 5개까지 소지합니다. 장비는 정비 화면이나 전투 중 '바꾸기'에서 몇 번이든 바꿀 수 있습니다. 날개는 주사위를 굴리기 전에 장착하고, 날거나 공격하기 전에 바닥 위에서만 해제합니다.</li>
             <li>보급품은 원하는 칸에 턴당 1개 던지며 무기 공격과 별개입니다. 상점에서 사거나 가끔 떨어지는 것을 줍습니다.</li>
             <li>붉은 칸은 다음 적 차례에 공격받는 곳입니다. 칼 표시가 있는 적 옆에서 턴을 끝내면 맞습니다.</li>
           </ul>
@@ -243,17 +275,22 @@ const N = 7, CELLS = N * N;
 const CFG = {
   maxHp: 10, clearHeal: 3, goal: 8,
   maxEnemies: 4, startEnemies: 3,
-  bossEvery: 5,
+  bossEvery: 5, shopEvery: 2,
   // 붕괴: collapseStep 웨이브마다 1칸 늘고, 복구: refillStep 웨이브마다 간격이 1턴 늘어난다
   collapse: 3, collapseStep: 4, collapseMax: 5, refillStep: 5, refillMaxGap: 3,
   wingSteps: 5, poleGap: 2,
-  golemFallDamage: 4,
+  bossFallDamage: 4,
+  // 보급품: repairEvery 턴마다 복구 두루마리가 떨어지고, 바닥에는 maxDrops개까지 남는다
+  repairEvery: 3, radioDrops: 2, maxDrops: 6,
+  trapRange: 2, trapMax: 2, trapDamage: 3, trapTurns: 5,
+  healAmount: 1, healRange: 2, sniperKeep: 4,
+  webCount: 3, webMax: 8, webBurnDamage: 4, chargeFallDamage: 6,
   zombieHp: 6, zombieAtk: 1, maxZombies: 2,
-  cooldown: { hook: 3, eye: 3, burger: 6, witch: 6 },
+  cooldown: { hook: 3, eye: 3, burger: 6, witch: 6, trap: 4 },
   burgerRate: 0.7, vitalBonus: 5, eyeDice: 4,
   witchTurns: 3, witchPower: 2, witchRange: 1,
   limit: { relic: { equip: 4, hold: 5 }, passive: { equip: 3, hold: 5 } },
-  zix: { kill: 10, golem: 100, magnet: 1.5, emptyReward: 50 },
+  zix: { kill: 10, boss: 100, magnet: 1.5, emptyReward: 50 },
   price: { weapon: 200, upgrade: [150, 250] },
   supplySlots: 3, dropChance: 0.12,
   bombDamage: 4, boltDamage: 5, fireDamage: 2, fireTurns: 2
@@ -265,8 +302,15 @@ const TYPES = {
   archer: { name:'궁수',   hp:2,  hpGrow:1, atk:3, desc:'3칸 안의 일직선에 들어오면 조준하고 다음 차례에 쏩니다. 화살은 다른 적도 맞힙니다.' },
   ghost:  { name:'유령',   hp:2,  hpGrow:1, atk:3, desc:'구멍 위를 지나다닙니다. 흐릿한 턴에는 공격하지 못합니다.' },
   heavy:  { name:'중갑병', hp:5,  hpGrow:1, atk:3, desc:'두 턴에 한 번 움직입니다. 파란 방패가 있는 정면의 무기 공격을 막습니다.' },
-  golem:  { name:'골렘',   hp:12, hpGrow:3, atk:4, desc:'두 턴에 한 번 상하좌우 타일을 무너뜨립니다. 발밑이 무너지면 피해 4를 입고 옮겨 갑니다.' }
+  sniper: { name:'저격수', hp:2,  hpGrow:1, atk:4, desc:'거리를 벌립니다. 3턴에 한 번 십자 5칸을 조준하고 다음 차례에 쏩니다.' },
+  shaman: { name:'주술사', hp:3,  hpGrow:1, atk:0, desc:'공격하지 않습니다. 매 턴 2칸 안의 다른 적을 체력 1씩 회복시킵니다.' },
+  golem:  { name:'골렘',          boss:true, hp:12, hpGrow:3, atk:4, desc:'두 턴에 한 번 상하좌우 타일을 무너뜨립니다. 발밑이 무너지면 피해 4를 입고 옮겨 갑니다.' },
+  spider: { name:'거대 거미',     boss:true, hp:12, hpGrow:3, atk:3, desc:'두 턴에 한 번 내 주변에 거미줄을 칩니다. 밟으면 이동이 끝납니다. 화염병으로 거미줄을 태우면 피해 4를 줍니다.' },
+  knight: { name:'할로윈의 기사', boss:true, hp:14, hpGrow:3, atk:4, desc:'일직선에 서면 돌진을 예고합니다. 돌진하다 구멍에 빠지면 피해 6을 입습니다. 정면 방패는 무기 공격을 막습니다.' }
 };
+
+// 보스가 나오는 순서
+const BOSSES = ['golem', 'spider', 'knight'];
 
 // shape: diamond(마름모) 또는 line(직선). min~max는 닿는 거리
 const WEAPONS = {
@@ -308,12 +352,16 @@ const ITEMS = {
   hook:      { type:'relic', icon:'hook',   name:'모험가의 갈고리', desc:'상하좌우 원하는 칸으로 직선 이동. 구멍은 넘고 적은 못 넘습니다. 쿨타임 3턴.' },
   eye:       { type:'relic', icon:'eye',    name:'도박사의 눈',     desc:'굴린 뒤 이동 전에 4개를 더 굴려 6개 중 2개를 고릅니다. 쿨타임 3턴.' },
   hourglass: { type:'relic', icon:'hourglass', name:'시간의 모래시계', desc:'웨이브당 1회, 이어지는 적 차례를 건너뜁니다.' },
-  wings:     { type:'relic', icon:'wings', name:'날개',            desc:'주사위 없이 매 턴 최대 5칸을 날고 구멍을 무시합니다. 펼친 동안 무기 공격 불가. 접으면 이번 웨이브는 다시 못 폅니다.' },
+  wings:     { type:'relic', icon:'wings', name:'날개',            desc:'주사위 없이 매 턴 최대 5칸을 날고 구멍을 무시합니다. 장착한 동안 무기 공격 불가.' },
+  stone:     { type:'relic', icon:'stone',  name:'부유석',          desc:'웨이브당 1회, 발밑이 무너지면 가까운 바닥으로 올라옵니다.' },
+  trap:      { type:'relic', icon:'trap',   name:'덫',              desc:'2칸 안의 빈 바닥에 설치합니다. 밟은 적은 피해 3을 입고 5턴 동안 못 움직입니다. 최대 2개, 쿨타임 4턴.' },
   magnet:    { type:'relic', icon:'magnet', name:'ZIX$ 자석',       desc:'처치로 얻는 ZIX$가 50% 늘어납니다.' },
   witch:     { type:'relic', icon:'potion', name:'마녀의 음료수',   desc:'굴리기 전에 마시면 3턴 동안 걸음이 절반(올림), 피해 2배, 사거리 +1. 쿨타임 6턴.' },
-  necro:     { type:'passive', icon:'staff',  name:'네크로맨서 지팡이', desc:'쓰러뜨린 적이 약한 좀비로 일어납니다. 최대 2마리. 골렘과 낙사는 제외.' },
+  necro:     { type:'passive', icon:'staff',  name:'네크로맨서 지팡이', desc:'쓰러뜨린 적이 약한 좀비로 일어납니다. 최대 2마리. 보스와 낙사는 제외.' },
   shield:    { type:'passive', icon:'shield', name:'용사의 방패',   desc:'무기 공격 대신 사용해 이어지는 적 차례의 첫 공격을 패리합니다.' },
   pole:      { type:'passive', icon:'pole',   name:'장대',          desc:'일직선의 구멍을 최대 2칸까지 뛰어넘습니다. 한 번 넘는 데 걸음 1을 씁니다.' },
+  feet:      { type:'passive', icon:'boot',   name:'가벼운 발',     desc:'턴을 끝낸 발밑 칸은 턴 끝 붕괴를 받지 않습니다.' },
+  radio:     { type:'passive', icon:'radio',  name:'무전기',        desc:'턴마다 보급품 2개가 바닥에 떨어집니다. 바닥에는 6개까지 남습니다.' },
   vital:     { type:'passive', icon:'plus',   name:'체력 +5',       desc:'장착한 동안 최대 체력과 현재 체력이 5 늘어납니다.' },
   burger:    { type:'passive', icon:'burger', name:'치즈버거',      desc:'최대 체력의 70%를 회복합니다. 쿨타임 6턴.' },
   chain:     { type:'passive', icon:'chain',  name:'연속 베기',     desc:'공격으로 적을 처치하면 공격 기회를 한 번 더 얻습니다. 턴당 1회.' },
@@ -332,6 +380,16 @@ const SUPPLIES = {
 // ───── 도트 그래픽 (12x12, '.'은 투명) ─────
 const PALETTE = { k:'#0b0c12', w:'#f2efe4', g:'#aab2c5', d:'#626b82', r:'#ff5d5d', y:'#ffd257', o:'#c47a2c', b:'#4f8fe0', n:'#2f4f8a', s:'#e9b98f', m:'#8a6a58', p:'#c9a6ff', t:'#9aa08a', e:'#767c68', z:'#78b86a' };
 const ART = {
+  shaman: ['....pppp....','...kppppk.y.','..kppppppkyk','..kpkkkkpkyk','..kpkykykk.k','..kppkkppk.o','..kppwwppkso','.kpppppppppo','.kpnppppnk.o','.kpppppppk.o','.kppnppnpk.o','..kkkkkkk..k'],
+  sniper: ['....kkkk....','...kzzzzk...','..kzzzzzzk..','..kzsssszk..','..kzskrrkk..','...kzsszk...','kkkkkzzkkkkk','kmmddddddddk','kmmkzzzzk...','.kk.kzzzk...','....kdkdk...','...kkk.kkk..'],
+  spider: ['k....kk....k','dk..kppk..kd','.dk.kppk.kd.','..dkkddkkd..','kk.kddddk.kk','.ddkdrdrkdd.','...kddddk...','.ddkdrrdkdd.','dk..kwwk..kd','k..dk..kd..k','..dk....kd..','.k........k.'],
+  knight: ['.....zz.....','....kkzkk...','..kkooooookk','.kooooooooko','.kokkookkook','.koyyooyyook','.koookkoooko','..kkykykyok.','.wkddddddkdk','.wkddrrddkdk','.w.kddddk.k.','.k.kk..kk...'],
+  stone: ['.....kk.....','....kwbk....','...kwbbbk...','..kwbbbbnk..','..kbbbbbnk..','..kbbbbnnk..','...kbbbnk...','....kbnk....','.....kk.....','..ww....ww..','....wwww....','............'],
+  trap: ['............','............','.k.k.k.k.k..','kwkwkwkwkwk.','kgkgkgkgkgk.','kggggggggggk','kddddyyddddk','kggggggggggk','kgkgkgkgkgk.','kwkwkwkwkwk.','.k.k.k.k.k..','............'],
+  boot: ['............','...kkkk.....','...kmmk.....','...kmmk..ww.','...kmmk.wwww','...kmmkkwww.','...kmmmmk.w.','..kmmmmmmkk.','.kmmmmmmmmmk','.koooooooook','..kkkkkkkkk.','............'],
+  radio: ['...k........','...k....y...','...k...y..y.','..kkkkkk.y.y','..kddddk..y.','..kdggdk....','..kdggdk....','..kddddk....','..kdrdyk....','..kddddk....','..kdddkk....','..kkkkk.....'],
+  web: ['d....d.....d','.d...d....d.','..ddddddddd.','..dd.d...dd.','..d.dd..d.d.','dddddddddddd','..d...dd..d.','..d..d.dd.d.','..dd.d...dd.','..ddddddddd.','.d....d...d.','d.....d....d'],
+  die: ['.kkkkkkkkkk.','kwwwwwwwwwwk','kwkkwwwwwwwk','kwkkwwwwwwwk','kwwwwwwwwwwk','kwwwwkkwwwwk','kwwwwkkwwwwk','kwwwwwwwwwwk','kwwwwwwwkkwk','kwwwwwwwkkwk','kwwwwwwwwwwk','.kkkkkkkkkk.'],
   wings: ['............','kk........kk','kwkk....kkwk','kwwwk..kwwwk','kgwwwkkwwwgk','.kwwgwwgwwk.','.kgwwkkwwgk.','..kwgkkgwk..','..kgwkkwgk..','...kk..kk...','............','............'],
   pole: ['.........kk.','..www...krrk','.w...w..krk.','w......kok..','......kok...','.....kbk....','....kbk.....','...kok......','..kok.......','.krk........','krrk........','.kk.........'],
   arrow: ['.........kkk','........kwwk','.......kkwwk','.......kokkk','......kok...','.....kok....','....kok.....','...kok......','.kkok.......','krrkk.......','.krrk.......','..kk........'],
@@ -428,7 +486,14 @@ const occupied = i => i === S.player || !!enemyAt(i) || !!allyAt(i);
 const has = id => S.equipped.includes(id);
 const weapon = () => WEAPONS[S.weapon].tiers[S.weapons[S.weapon]];
 const isBossFloor = () => S.floor % CFG.bossEvery === 0;
-const isShopOpen = () => S.phase === 'camp' && isBossFloor();
+const isShopOpen = () => S.phase === 'camp' && S.floor % CFG.shopEvery === 0;
+const bossType = (floor = S.floor) => BOSSES[(Math.floor(floor / CFG.bossEvery) - 1) % BOSSES.length];
+const isBoss = e => !!TYPES[e.type].boss;
+const dropAt = i => S.drops.find(d => d.pos === i);
+const trapAt = i => S.traps.includes(i);
+const webAt = i => S.webs.includes(i);
+// 받침에 맞는 주격 조사
+const iga = word => word + ((word.charCodeAt(word.length - 1) - 0xAC00) % 28 ? '이' : '가');
 const freeTiles = () => all().filter(i => S.tiles[i] > 0 && i !== S.key && !occupied(i));
 const playing = () => S.phase === 'play';
 const acting = () => playing() && !S.picking;
@@ -438,8 +503,7 @@ function heal(n) {
   S.hp = Math.min(S.maxHp, S.hp + n);
   if (S.hp > before) emit('heal', { pos: S.player, n: S.hp - before });
 }
-// 날개를 펼친 상태
-const flying = () => has('wings') && !S.folded;
+const flying = () => has('wings');
 const collapseCount = (floor = S.floor) => Math.min(CFG.collapseMax, CFG.collapse + Math.floor((floor - 1) / CFG.collapseStep));
 // 구멍 한 칸이 복구되는 간격(턴)
 const refillGap = (floor = S.floor) => Math.min(CFG.refillMaxGap, 1 + Math.floor((floor - 1) / CFG.refillStep));
@@ -448,7 +512,7 @@ const worn = type => S.equipped.filter(id => ITEMS[id].type === type);
 
 // ───── 시작과 웨이브 ─────
 function newGame() {
-  S = { v: 3, phase: 'play', floor: 1, hp: CFG.maxHp, maxHp: CFG.maxHp, zix: 0,
+  S = { v: 4, vitalDebt: 0, phase: 'play', floor: 1, hp: CFG.maxHp, maxHp: CFG.maxHp, zix: 0,
         weapon: 'sword', weapons: { sword: 0 }, items: [], equipped: [], supplies: [],
         nextId: 1, log: [], enemies: [], allies: [], corpses: [], choices: [], pending: null, notice: '', cause: '' };
   newFloor();
@@ -456,13 +520,13 @@ function newGame() {
 
 function newFloor() {
   Object.assign(S, { phase: 'play', tiles: Array(CELLS).fill(2), fire: Array(CELLS).fill(0), player: 45,
-                     enemies: [], allies: [], corpses: [], bombs: [], returns: [], drop: null,
-                     kills: 0, hasKey: false, key: null, turn: 1, warn: [], witch: 0, frozen: false, glassUsed: false, folded: false,
-                     cd: { hook: 0, eye: 0, burger: 0, witch: 0 } });
-  if (isBossFloor()) spawn('golem');
+                     enemies: [], allies: [], corpses: [], bombs: [], returns: [], drops: [], traps: [], webs: [],
+                     kills: 0, hasKey: false, key: null, turn: 1, warn: [], witch: 0, frozen: false, glassUsed: false, stoneUsed: false,
+                     cd: { hook: 0, eye: 0, burger: 0, witch: 0, trap: 0 } });
+  if (isBossFloor()) spawn(bossType());
   while (S.enemies.length < CFG.startEnemies) spawn();
   if (!isBossFloor()) S.key = pick(freeTiles().filter(i => dist(i, S.player) >= 3));
-  say(isBossFloor() ? `${S.floor}웨이브. 골렘이 열쇠를 품고 있습니다.` : `${S.floor}웨이브 시작.`);
+  say(isBossFloor() ? `${S.floor}웨이브. ${iga(TYPES[bossType()].name)} 열쇠를 품고 있습니다.` : `${S.floor}웨이브 시작.`);
   if (S.floor > 1 && collapseCount() > collapseCount(S.floor - 1)) say(`바닥이 더 빨리 무너집니다. 턴마다 ${collapseCount()}칸.`);
   if (S.floor > 1 && refillGap() > refillGap(S.floor - 1)) say(`복구가 느려집니다. ${refillGap()}턴마다 1칸.`);
   startTurn();
@@ -475,20 +539,32 @@ function startTurn() {
   }
   Object.assign(S, { dice: [], chosen: null, steps: 0, rolled: false, bonus: false, bonusUsed: false,
                      picking: false, picks: [], moved: false, attacked: false, chained: false,
-                     supplied: false, guard: false, mode: null, lock: 0 });
+                     supplied: false, guard: false, webbed: false, mode: null, lock: 0 });
   if (flying()) Object.assign(S, { rolled: true, steps: CFG.wingSteps }); // 날개는 주사위를 굴리지 않는다
-  if (S.turn > 1 && !S.drop && Math.random() < CFG.dropChance) {
-    const spots = freeTiles().filter(i => !S.fire[i]);
-    if (spots.length) { S.drop = { pos: pick(spots), id: pick(Object.keys(SUPPLIES)) }; say('보급품이 떨어졌습니다.'); emit('drop', { pos: S.drop.pos }); }
+  if (S.turn > 1 && !S.tutorial) {
+    if (Math.random() < CFG.dropChance) dropSupply();
+    if (S.turn % CFG.repairEvery === 0) dropSupply('repair');
+    if (has('radio')) for (let k = 0; k < CFG.radioDrops; k++) dropSupply();
   }
   S.path = [snapshot()];
-  const pool = all().filter(i => S.tiles[i] > 0);
+  const pool = S.tutorial ? [] : all().filter(i => S.tiles[i] > 0);
   S.warn = [];
   while (S.warn.length < collapseCount() && pool.length) S.warn.push(pool.splice(rand(pool.length), 1)[0]);
 }
 
+// 빈 바닥에 보급품을 떨어뜨린다. 가득 차면 가장 오래된 것이 사라진다
+function dropSupply(id = pick(Object.keys(SUPPLIES))) {
+  const spots = freeTiles().filter(i => !S.fire[i] && !dropAt(i) && !trapAt(i) && !webAt(i));
+  if (!spots.length) return;
+  if (S.drops.length >= CFG.maxDrops) S.drops.shift();
+  const pos = pick(spots);
+  S.drops.push({ pos, id });
+  say(`${SUPPLIES[id].name} 보급품이 떨어졌습니다.`);
+  emit('drop', { pos });
+}
+
 function checkClear() {
-  if (!playing() || S.kills < CFG.goal || !S.hasKey) return false;
+  if (!playing() || S.tutorial || S.kills < CFG.goal || !S.hasKey) return false;
   heal(CFG.clearHeal);
   say(`${S.floor}웨이브 돌파! 체력 ${CFG.clearHeal} 회복.`);
   const pool = Object.keys(ITEMS).filter(id => !S.items.includes(id));
@@ -509,10 +585,31 @@ function setEquip(id, on) {
   if (id === 'vital') {
     const n = on ? CFG.vitalBonus : -CFG.vitalBonus;
     S.maxHp += n;
-    S.hp = Math.max(1, Math.min(S.maxHp, S.hp + n));
+    // 벗을 때 깎지 못한 체력은 다시 착용할 때 덜 준다 (바꿔 끼며 회복하는 것을 막는다)
+    const next = on ? S.hp + n - S.vitalDebt : S.hp + n;
+    S.vitalDebt = !on && next < 1 ? 1 - next : 0;
+    S.hp = Math.max(1, Math.min(S.maxHp, next));
   }
 }
-function toggleEquip(id) { if (S.phase === 'camp') { setEquip(id, !has(id)); emit('select'); } }
+// 날개는 이번 턴에 이동도 공격도 하기 전, 바닥 위에서만 바꾼다
+const wingsFree = () => !S.attacked && S.tiles[S.player] > 0 && (flying() ? S.steps === CFG.wingSteps : !S.rolled && !S.moved);
+const canSwap = () => S.phase === 'camp' || acting();
+const canToggle = id => canSwap() && S.items.includes(id) &&
+  (has(id) || worn(ITEMS[id].type).length < CFG.limit[ITEMS[id].type].equip) &&
+  (id !== 'wings' || S.phase === 'camp' || wingsFree());
+function toggleEquip(id) {
+  if (!canToggle(id)) return;
+  setEquip(id, !has(id));
+  emit('select');
+  if (S.phase !== 'play') return;
+  S.mode = null;
+  if (id === 'witch' && !has(id)) S.witch = 0;
+  if (id === 'wings') {
+    Object.assign(S, { dice: [], chosen: null, bonus: false, rolled: has(id), steps: has(id) ? CFG.wingSteps : 0 });
+    S.path = [snapshot()];
+  }
+  commit();
+}
 
 function gain(id) {
   S.items.push(id);
@@ -538,7 +635,12 @@ function discard(id) {
 }
 function cancelDiscard() { if (S.phase === 'discard') { S.pending = null; S.phase = 'reward'; } }
 
-function equipWeapon(family) { if (S.phase === 'camp' && family in S.weapons) { S.weapon = family; emit('select'); } }
+function equipWeapon(family) {
+  if (!canSwap() || !(family in S.weapons) || S.weapon === family) return;
+  S.weapon = family;
+  emit('select');
+  if (S.phase === 'play') { S.mode = null; commit(); }
+}
 
 // 상점 가격. 살 수 없는 물건이면 null
 function weaponPrice(family) {
@@ -574,19 +676,22 @@ function towards(from, to) {
 }
 
 function spawn(type) {
-  const free = freeTiles().filter(i => !S.fire[i] && S.drop?.pos !== i);
+  const free = freeTiles().filter(i => !S.fire[i] && !dropAt(i) && !trapAt(i) && !webAt(i));
   let spots = free.filter(i => dist(i, S.player) >= 3);
   if (!spots.length) spots = free.filter(i => dist(i, S.player) >= 2);
   if (!spots.length) return false;
   if (!type) {
     const pool = ['chaser', 'chaser', 'archer'];
+    const count = t => S.enemies.filter(e => e.type === t).length;
     if (S.floor >= 2) pool.push('ghost');
+    if (S.floor >= 2 && count('sniper') < 2) pool.push('sniper');
     if (S.floor >= 3) pool.push('heavy');
+    if (S.floor >= 3 && count('shaman') < 1) pool.push('shaman');
     type = pick(pool);
   }
   const t = TYPES[type], hp = t.hp + t.hpGrow * Math.floor((S.floor - 1) / CFG.bossEvery);
   const pos = pick(spots);
-  S.enemies.push({ id: S.nextId++, type, pos, hp, maxHp: hp, ready: type === 'ghost', charging: false, aim: null, face: towards(pos, S.player) });
+  S.enemies.push({ id: S.nextId++, type, pos, hp, maxHp: hp, ready: type === 'ghost', charging: false, aim: null, rooted: 0, rest: 0, timer: 0, face: towards(pos, S.player) });
   emit('spawn', { pos });
   return true;
 }
@@ -606,7 +711,7 @@ function reviveCorpses() {
 // ───── 주사위와 이동 ─────
 function snapshot() {
   return { pos: S.player, hasKey: S.hasKey, key: S.key, allies: S.allies.map(a => a.pos),
-           supplies: [...S.supplies], drop: S.drop };
+           supplies: [...S.supplies], drops: [...S.drops] };
 }
 // 취소할 수 없는 행동 뒤에 호출한다
 function commit() {
@@ -618,7 +723,7 @@ const stepsFrom = sum => S.witch > 0 ? Math.ceil(sum / 2) : sum;
 
 function roll() {
   if (!acting() || S.rolled) return;
-  S.dice = [die(), die()];
+  S.dice = S.rig ? [...S.rig] : [die(), die()]; // rig는 튜토리얼에서만 쓴다
   S.steps = stepsFrom(S.dice[0] + S.dice[1]);
   S.rolled = true;
   S.bonus = S.dice[0] === 3 && S.dice[1] === 3;
@@ -674,7 +779,7 @@ function reachFrom(i, [dr, dc]) {
 }
 
 function legalSteps() {
-  if (!acting() || !S.rolled || S.steps <= 0) return [];
+  if (!acting() || !S.rolled || S.webbed || S.steps <= 0) return [];
   const seen = new Set(S.path.map(p => p.pos));
   const hovering = S.tiles[S.player] <= 0; // 구멍 위에서는 좀비와 자리를 바꾸지 않는다
   return DIRS.map(d => reachFrom(S.player, d))
@@ -686,18 +791,26 @@ const canEnd = () => acting() && S.rolled; // 걸음이 남아 있어도 끝낼 
 // 칸에 놓인 열쇠와 보급품을 줍는다
 function collect(i) {
   if (S.key === i) { S.key = null; S.hasKey = true; say('열쇠를 얻었습니다.'); emit('key', { pos: i }); }
-  if (S.drop?.pos === i && S.supplies.length < CFG.supplySlots) {
-    S.supplies.push(S.drop.id);
+  const drop = dropAt(i);
+  if (drop && S.supplies.length < CFG.supplySlots) {
+    S.supplies.push(drop.id);
+    S.drops.splice(S.drops.indexOf(drop), 1);
     emit('pickup', { pos: i });
-    say(`${SUPPLIES[S.drop.id].name}을(를) 주웠습니다.`);
-    S.drop = null;
+    say(`${SUPPLIES[drop.id].name}을(를) 주웠습니다.`);
   }
 }
 
-// 플레이어가 새 칸에 도착한 뒤의 처리. 불에 닿았으면 true
+// 플레이어가 새 칸에 도착한 뒤의 처리. 되돌릴 수 없는 일이 생겼으면 true
 function arrive(i) {
   collect(i);
-  if (!S.fire[i]) return false;
+  const stuck = webAt(i);
+  if (stuck) {
+    S.webs.splice(S.webs.indexOf(i), 1);
+    Object.assign(S, { webbed: true, steps: 0, bonus: false });
+    say('거미줄에 걸려 이동이 끝났습니다.');
+    emit('webbed', { pos: i });
+  }
+  if (!S.fire[i]) return stuck;
   damagePlayer(CFG.fireDamage, '불길에 데었습니다.', true);
   return true;
 }
@@ -711,10 +824,10 @@ function step(i) {
   S.steps--;
   S.moved = true;
   S.mode = null;
-  const burned = arrive(i);
+  const locked = arrive(i);
   if (friend && S.fire[friend.pos]) { burnUnit(friend.pos); }
   S.path.push(snapshot());
-  if (burned) S.lock = S.path.length - 1;
+  if (locked) S.lock = S.path.length - 1;
   checkClear();
 }
 
@@ -723,14 +836,14 @@ function undo() {
   S.path.pop();
   const last = S.path[S.path.length - 1];
   emit('move', { unit: 'player', how: 'step', from: S.player, to: last.pos });
-  Object.assign(S, { player: last.pos, hasKey: last.hasKey, key: last.key, supplies: [...last.supplies], drop: last.drop });
+  Object.assign(S, { player: last.pos, hasKey: last.hasKey, key: last.key, supplies: [...last.supplies], drops: [...last.drops] });
   S.allies.forEach((a, k) => { a.pos = last.allies[k]; });
   S.steps++;
 }
 
 function hookTargets() {
   const list = [];
-  if (!acting() || !has('hook') || S.cd.hook > 0) return list;
+  if (!acting() || !has('hook') || S.webbed || S.cd.hook > 0) return list;
   for (const [dr, dc] of DIRS) {
     for (let k = 1; k < N; k++) {
       const j = offset(S.player, dr * k, dc * k);
@@ -800,15 +913,32 @@ function drinkWitch() {
   emit('skill', { pos: S.player });
 }
 
-// 날개는 이동하기 전에 바닥 위에서만 접는다. 접으면 이번 웨이브 동안 그대로다
-const canFold = () => acting() && flying() && S.steps === CFG.wingSteps && S.tiles[S.player] > 0; // 이동을 취소했으면 다시 가능
-function foldWings() {
-  if (!canFold()) return;
-  S.folded = true;
-  Object.assign(S, { rolled: false, steps: 0, mode: null });
+// ───── 덫 ─────
+const canTrap = () => acting() && has('trap') && S.cd.trap === 0;
+const trapSpots = () => !canTrap() ? [] : all().filter(i =>
+  S.tiles[i] > 0 && dist(i, S.player) <= CFG.trapRange && !occupied(i) && !trapAt(i) && !webAt(i) && !S.fire[i] && i !== S.key);
+function toggleTrap() {
+  if (S.mode?.type === 'trap') S.mode = null;
+  else if (trapSpots().length) S.mode = { type: 'trap' };
+}
+function placeTrap(i) {
+  if (!trapSpots().includes(i)) return;
+  S.traps.push(i);
+  if (S.traps.length > CFG.trapMax) S.traps.shift();
+  S.cd.trap = CFG.cooldown.trap;
+  S.mode = null;
+  say('덫을 설치했습니다.');
+  emit('place', { pos: i });
   commit();
-  say('날개를 접었습니다. 주사위를 굴리고 공격할 수 있습니다.');
-  emit('skill', { pos: S.player });
+}
+// 적이 덫이 있는 칸에 들어섰을 때
+function springTrap(e) {
+  S.traps.splice(S.traps.indexOf(e.pos), 1);
+  e.rooted = CFG.trapTurns;
+  if (e.type === 'knight') e.aim = null;
+  say(`${iga(TYPES[e.type].name)} 덫에 걸렸습니다.`);
+  emit('trap', { pos: e.pos });
+  hurt(e, CFG.trapDamage, 'trap');
 }
 
 // ───── 보급품 ─────
@@ -850,6 +980,13 @@ function useSupply(i) {
   else if (id === 'molotov') {
     emit('fire', { cells: supplyArea(id, i).filter(j => S.tiles[j] > 0) });
     beat++;
+    const burnt = supplyArea(id, i).filter(webAt);
+    if (burnt.length) {
+      S.webs = S.webs.filter(j => !burnt.includes(j));
+      say('거미줄이 타올랐습니다.');
+      const spider = S.enemies.find(e => e.type === 'spider');
+      if (spider) hurt(spider, CFG.webBurnDamage, 'supply');
+    }
     for (const j of supplyArea(id, i)) {
       if (S.tiles[j] <= 0) continue;
       S.fire[j] = CFG.fireTurns;
@@ -919,8 +1056,10 @@ function canTarget(e) {
   return !ray(heading(e.pos), dist(e.pos, S.player) - 1).some(enemyAt);
 }
 
+const hasShield = e => e.type === 'heavy' || e.type === 'knight';
+
 function isShielded(e) {
-  if (e.type !== 'heavy' || weapon().ignoreShield) return false;
+  if (!hasShield(e) || weapon().ignoreShield) return false;
   const dr = row(S.player) - row(e.pos), dc = col(S.player) - col(e.pos);
   const along = dr * e.face[0] + dc * e.face[1];
   const side = Math.abs(dr * e.face[1] - dc * e.face[0]);
@@ -937,15 +1076,17 @@ function strikeEnemy(e, dmg) {
 
 // sign 1이면 밀치고 -1이면 끌어당긴다
 function shove(e, count, sign) {
-  if (e.type === 'golem') return;
+  if (isBoss(e)) return;
   const [dr, dc] = heading(e.pos);
   for (let k = 0; k < count; k++) {
     const next = offset(e.pos, dr * sign, dc * sign);
     if (next < 0 || occupied(next)) return;
     e.aim = null; // 자리가 바뀌면 조준이 풀린다
+    const trapped = trapAt(next);
     moveUnit(e, next);
     if (!S.enemies.includes(e)) return;
     if (S.tiles[next] === 0 && e.type !== 'ghost') { kill(e, 'fall'); return; }
+    if (trapped) return;
   }
 }
 
@@ -996,7 +1137,7 @@ function attack(target) {
         reach.push(dist(e.pos, S.player));
         strikeEnemy(e, dmg);
       }
-      if (w.returns && cells.length) S.returns.push({ tip: cells[cells.length - 1], dmg });
+      if (w.returns && cells.length) S.returns.push({ tip: cells[cells.length - 1], dmg, icon: w.icon });
     }
     if (w.dash) dash(dir, reach);
   } else {
@@ -1030,17 +1171,18 @@ function kill(e, cause) {
   if (at < 0) return;
   S.enemies.splice(at, 1);
   S.kills++;
-  const base = e.type === 'golem' ? CFG.zix.golem : CFG.zix.kill;
+  const base = isBoss(e) ? CFG.zix.boss : CFG.zix.kill;
   const earned = Math.round(base * (has('magnet') ? CFG.zix.magnet : 1));
   S.zix += earned;
   say(`${TYPES[e.type].name} 처치 (${S.kills}/${CFG.goal}) +${earned} ZIX$`);
   emit('die', { pos: e.pos, kind: e.type, fall: cause === 'fall', zix: earned });
-  if (e.type === 'golem') {
+  if (isBoss(e)) {
+    if (e.type === 'spider') S.webs = [];
     if (!S.hasKey) {
       S.key = S.tiles[e.pos] > 0 && !occupied(e.pos) ? e.pos : pick(freeTiles());
-      say('골렘이 열쇠를 떨어뜨렸습니다.');
+      say(`${iga(TYPES[e.type].name)} 열쇠를 떨어뜨렸습니다.`);
     }
-  } else if (['weapon', 'zombie', 'supply'].includes(cause)) S.corpses.push(e.pos);
+  } else if (['weapon', 'zombie', 'supply', 'trap'].includes(cause)) S.corpses.push(e.pos);
 }
 
 function defeat(why) {
@@ -1075,18 +1217,15 @@ function damageTile(i) {
   if (S.tiles[i] > 0) { emit('crack', { pos: i }); return; }
   emit('collapse', { pos: i });
   S.fire[i] = 0;
-  if (S.drop?.pos === i) S.drop = null;
-  if (S.player === i && playing() && !flying()) { say('발밑이 무너졌습니다.'); defeat('무너진 바닥 아래로 떨어졌습니다.'); }
+  S.drops = S.drops.filter(d => d.pos !== i);
+  S.traps = S.traps.filter(j => j !== i);
+  S.webs = S.webs.filter(j => j !== i);
+  if (S.player === i && playing() && !flying() && !rescue(i)) { say('발밑이 무너졌습니다.'); defeat('무너진 바닥 아래로 떨어졌습니다.'); }
   const friend = allyAt(i);
   if (friend) damageAlly(friend, friend.hp);
   const e = enemyAt(i);
-  if (e && e.type === 'golem') {
-    e.hp -= CFG.golemFallDamage;
-    const spots = freeTiles();
-    emit('hit', { pos: i, n: CFG.golemFallDamage });
-    if (e.hp <= 0 || !spots.length) kill(e, 'fall');
-    else { const to = pick(spots); emit('move', { unit: e.id, from: i, to }); e.pos = to; }
-  } else if (e && e.type !== 'ghost') kill(e, 'fall');
+  if (e && isBoss(e)) bossFall(e, CFG.bossFallDamage);
+  else if (e && e.type !== 'ghost') kill(e, 'fall');
   if (S.key === i) {
     S.key = null;
     const spots = freeTiles();
@@ -1095,15 +1234,45 @@ function damageTile(i) {
   }
 }
 
+// 보스는 빠져도 피해를 입고 다른 바닥으로 옮겨 간다
+function bossFall(e, n) {
+  e.hp -= n;
+  e.aim = null;
+  emit('hit', { pos: e.pos, n });
+  const spots = freeTiles().filter(i => !trapAt(i));
+  if (e.hp <= 0 || !spots.length) { kill(e, 'fall'); return; }
+  const to = pick(spots);
+  emit('move', { unit: e.id, from: e.pos, to });
+  e.pos = to;
+}
+
+// 부유석: 웨이브당 한 번, 가까운 바닥으로 올라온다
+function rescue(from) {
+  if (!has('stone') || S.stoneUsed) return false;
+  const risk = i => dist(from, i) + (S.tiles[i] === 1 && S.warn.includes(i) ? 100 : 0) + (S.fire[i] ? 50 : 0) + Math.random() / 2;
+  const spots = all().filter(i => i !== from && S.tiles[i] > 0 && !enemyAt(i) && !allyAt(i));
+  if (!spots.length) return false;
+  const to = spots.map(i => [risk(i), i]).sort((a, b) => a[0] - b[0])[0][1];
+  S.stoneUsed = true;
+  say('부유석이 몸을 띄웠습니다.');
+  emit('skill', { pos: to });
+  emit('move', { unit: 'player', how: 'hook', from, to });
+  S.player = to;
+  collect(to);
+  return true;
+}
+
 // ───── 적과 좀비의 행동 ─────
 function moveUnit(unit, to) {
   emit('move', { unit: unit.id, from: unit.pos, to });
   unit.pos = to;
   if (S.fire[to]) burnUnit(to);
+  if (trapAt(to) && S.enemies.includes(unit)) springTrap(unit);
 }
 
 // goal을 향해 한 칸 이동
 function approach(unit, goal, flies) {
+  if (unit.rooted > 0) return;
   const open = i => (flies || S.tiles[i] > 0) && (i === goal || i === unit.pos || !occupied(i));
   const d = Array(CELLS).fill(Infinity);
   d[goal] = 0;
@@ -1137,6 +1306,7 @@ function enemyHit(pos, n, why, from) {
 }
 
 function moveArcher(e, goal) {
+  if (e.rooted > 0) return;
   const score = i => {
     const dr = Math.abs(row(i) - row(goal)), dc = Math.abs(col(i) - col(goal));
     return Math.min(dr, dc) * 10 + Math.max(0, Math.max(dr, dc) - 3);
@@ -1152,7 +1322,107 @@ function aimCells(e, goal) {
   return [1, 2, 3].map(k => offset(e.pos, Math.sign(dr) * k, Math.sign(dc) * k)).filter(i => i >= 0);
 }
 
+// 플레이어에게서 한 칸 멀어진다
+function flee(e) {
+  if (e.rooted > 0) return;
+  let best = e.pos;
+  for (const j of neighbors(e.pos)) if (S.tiles[j] > 0 && !occupied(j) && dist(j, S.player) > dist(best, S.player)) best = j;
+  if (best !== e.pos) moveUnit(e, best);
+}
+
+// 거미줄: 내 주변 빈 바닥에 친다
+function weave() {
+  const pool = all().filter(i => S.tiles[i] > 0 && dist(i, S.player) <= 2 && i !== S.player && i !== S.key &&
+    !enemyAt(i) && !webAt(i) && !trapAt(i) && !S.fire[i]);
+  const cells = [];
+  while (cells.length < CFG.webCount && pool.length) cells.push(pool.splice(rand(pool.length), 1)[0]);
+  S.webs.push(...cells);
+  if (S.webs.length > CFG.webMax) S.webs.splice(0, S.webs.length - CFG.webMax);
+  if (cells.length) emit('web', { cells });
+}
+
+// 기사에서 goal 쪽으로 판 끝까지 뻗는 돌진 경로
+function chargeLine(e, goal) {
+  const dr = row(goal) - row(e.pos), dc = col(goal) - col(e.pos);
+  if (dr && dc) return null;
+  const cells = [];
+  for (let k = 1; k < N; k++) {
+    const j = offset(e.pos, Math.sign(dr) * k, Math.sign(dc) * k);
+    if (j >= 0) cells.push(j);
+  }
+  return cells;
+}
+
+function charge(e) {
+  const cells = e.aim;
+  e.aim = null;
+  e.rest = 1;
+  if (e.rooted > 0) return;
+  say(`${TYPES[e.type].name}의 돌진!`);
+  emit('charge', { pos: e.pos });
+  beat++;
+  for (const j of cells) {
+    if (S.tiles[j] <= 0) {
+      emit('move', { unit: e.id, from: e.pos, to: j });
+      e.pos = j;
+      say(`${iga(TYPES[e.type].name)} 구멍에 빠졌습니다.`);
+      beat++;
+      bossFall(e, CFG.chargeFallDamage);
+      return;
+    }
+    if (j === S.player || allyAt(j)) { enemyHit(j, TYPES[e.type].atk, '할로윈의 기사가 들이받았습니다.', e); return; }
+    const other = enemyAt(j);
+    if (other) { hurt(other, TYPES[e.type].atk, 'charge'); return; }
+    moveUnit(e, j);
+    if (!S.enemies.includes(e) || e.rooted > 0) return;
+  }
+}
+
 const ACT = {
+  sniper(e) {
+    if (e.aim) {
+      const [center] = e.aim, cells = e.aim, atk = TYPES.sniper.atk;
+      e.aim = null;
+      e.timer = 0;
+      emit('snipe', { from: e.pos, to: center, cells });
+      beat++;
+      if (cells.includes(S.player)) damagePlayer(atk, '저격당했습니다.');
+      else if (allyAt(center)) damageAlly(allyAt(center), atk);
+      return;
+    }
+    // 3턴 주기: 이동, 조준, 발사
+    if (++e.timer >= 2) { const goal = targetOf(e); e.aim = [goal, ...neighbors(goal)]; }
+    else if (dist(e.pos, S.player) < CFG.sniperKeep) flee(e);
+  },
+  shaman(e) {
+    const others = S.enemies.filter(o => o !== e);
+    if (dist(e.pos, S.player) <= 2) flee(e);
+    else if (others.length && !others.some(o => dist(o.pos, e.pos) <= CFG.healRange)) {
+      approach(e, others.reduce((m, o) => dist(e.pos, o.pos) < dist(e.pos, m.pos) ? o : m).pos);
+    }
+    if (!S.enemies.includes(e)) return;
+    for (const o of others) {
+      if (o.hp >= o.maxHp || dist(o.pos, e.pos) > CFG.healRange) continue;
+      o.hp = Math.min(o.maxHp, o.hp + CFG.healAmount);
+      emit('mend', { pos: o.pos, n: CFG.healAmount });
+    }
+  },
+  spider(e) {
+    const goal = targetOf(e);
+    if (dist(e.pos, goal) === 1) enemyHit(goal, TYPES.spider.atk, '거대 거미에게 물렸습니다.', e);
+    else approach(e, goal);
+    if (e.ready) weave();
+    e.ready = !e.ready;
+  },
+  knight(e) {
+    if (e.aim) { charge(e); return; }
+    if (e.rest > 0) { e.rest--; return; }
+    const goal = targetOf(e);
+    if (dist(e.pos, goal) === 1) { e.face = towards(e.pos, goal); enemyHit(goal, TYPES.knight.atk, '할로윈의 기사에게 베였습니다.', e); return; }
+    const line = e.rooted > 0 ? null : chargeLine(e, goal);
+    if (line) { e.aim = line; e.face = towards(e.pos, goal); }
+    else approach(e, goal);
+  },
   chaser(e) {
     const goal = targetOf(e);
     if (dist(e.pos, goal) === 1) enemyHit(goal, TYPES.chaser.atk, '추적자에게 물렸습니다.', e);
@@ -1216,7 +1486,7 @@ function allyAct(a) {
 function resolveMine() {
   for (const r of S.returns) {
     const path = returnPath(r.tip);
-    emit('returning', { icon: weapon().icon, path: [...path, S.player] });
+    emit('returning', { icon: r.icon, path: [...path, S.player] });
     beat++;
     for (const e of path.map(enemyAt).filter(Boolean)) strikeEnemy(e, r.dmg);
     beat++;
@@ -1239,8 +1509,9 @@ function endTurn() {
   if (!S.frozen) {
     for (const e of [...S.enemies]) {
       if (!playing()) return;
-      const mark = FX.length;
+      const mark = FX.length, rooted = e.rooted > 0; // 이번 차례에 새로 걸린 덫은 아직 세지 않는다
       if (S.enemies.includes(e)) ACT[e.type](e);
+      if (rooted && e.rooted > 0) e.rooted--;
       nextBeat(mark);
     }
   }
@@ -1248,18 +1519,18 @@ function endTurn() {
   S.frozen = false;
   if (!playing()) return;
   beat++;
-  S.warn.forEach(damageTile);
+  S.warn.filter(i => !(has('feet') && i === S.player)).forEach(damageTile);
   beat++;
   reviveCorpses();
   if (!playing() || checkClear()) return;
   S.fire = S.fire.map(f => Math.max(0, f - 1));
   const holes = all().filter(i => S.tiles[i] === 0 && !occupied(i));
-  if (S.turn % refillGap() === 0 && holes.length) {
+  if (!S.tutorial && S.turn % refillGap() === 0 && holes.length) {
     const back = pick(holes);
     S.tiles[back] = 2;
     emit('repair', { cells: [back], quiet: true }); // 턴 끝의 복구는 소리 없이 표시만
   }
-  if (S.enemies.length < CFG.maxEnemies) spawn();
+  if (S.enemies.length < CFG.maxEnemies && !S.tutorial) spawn();
   S.turn++;
   startTurn();
 }
@@ -1483,6 +1754,12 @@ const Effects = (() => {
     drop: (e, d) => { ring(e.pos, 'green', d + 100, 2); SFX.play('drop', d / 1000); },
     slam: (e, d) => { ring(e.pos, 'impact', d, 3.4); shake(10, d); SFX.play('slam', d / 1000); },
     spawn: (e, d) => { ring(e.pos, 'magic', d, 1.3); },
+    mend: (e, d) => { ring(e.pos, 'green', d, 1.3); popText(e.pos, `+${e.n}`, 'heal', d); SFX.play('heal', d / 1000); },
+    snipe: (e, d) => { beam(e.from, e.to, 'shot', d, 360); e.cells.forEach(i => flash(i, 'red', d + 80, 360)); particles(e.to, 'spark', 8, d + 80); shake(6, d + 80); SFX.play('gun', d / 1000); },
+    web: (e, d) => { e.cells.forEach((i, k) => ring(i, 'steel', d + k * 40, 1.2)); SFX.play('whip', d / 1000); },
+    webbed: (e, d) => { popText(e.pos, '거미줄', 'info', d); ring(e.pos, 'steel', d, 1.5); SFX.play('block', d / 1000); },
+    trap: (e, d) => { popText(e.pos, '덫', 'info', d); ring(e.pos, 'impact', d, 1.6); particles(e.pos, 'spark', 8, d); SFX.play('block', d / 1000); },
+    charge: (e, d) => { ring(e.pos, 'impact', d, 2); shake(8, d); SFX.play('slam', d / 1000); },
     revive: (e, d) => { ring(e.pos, 'green', d + 200, 1.6); particles(e.pos, 'green', 8, d + 200); SFX.play('revive', (d + 200) / 1000); },
     clear: (e, d) => SFX.play('clear', (d + 250) / 1000),
     dead: (e, d) => SFX.play('death', (d + 150) / 1000),
@@ -1502,7 +1779,7 @@ const Effects = (() => {
         if (p) p.path.push(e.to); else paths.set(e.unit, { path: [e.from, e.to], delay });
       }
       // 같은 박자의 같은 소리는 한 번만 낸다
-      const once = ['crack', 'collapse'].includes(e.type) ? `${e.type}:${e.t}` : null;
+      const once = ['crack', 'collapse', 'drop', 'mend'].includes(e.type) ? `${e.type}:${e.t}` : null;
       if (once && played.has(once)) {
         const quiet = SFX.play;
         SFX.play = () => {};
@@ -1520,30 +1797,190 @@ const Effects = (() => {
   return { play, clear };
 })();
 
+// ───── 튜토리얼 ─────
+// 정해진 판을 차려 놓고 한 가지씩 해 보게 한다. 하던 게임은 따로 보관했다가 돌려준다
+const Tutorial = (() => {
+  const el = id => document.getElementById(id);
+  const cell = i => el('board').children[i];
+  let on = false, index = 0, passed = false, failed = '', kept = null, timer = null;
+
+  function place(type, pos, extra = {}) {
+    const t = TYPES[type];
+    S.enemies.push({ id: S.nextId++, type, pos, hp: t.hp, maxHp: t.hp, ready: false, charging: false,
+                     aim: null, rooted: 0, rest: 0, timer: 0, face: [1, 0], ...extra });
+  }
+  const rolled = () => Object.assign(S, { rolled: true, dice: [2, 2], steps: 4 });
+  const holes = list => list.forEach(i => { S.tiles[i] = 0; });
+
+  // setup: 판 차리기, done: 성공 조건, fail: 다시 해야 하는 이유, target: 눌러야 할 곳
+  const STEPS = [
+    { title: '주사위',
+      text: '1~3 주사위 두 개를 굴려 나온 합만큼 걷습니다. 주사위 굴리기를 누르세요.',
+      setup() {},
+      done: () => S.rolled,
+      target: () => [el('roll')] },
+    { title: '이동',
+      text: '초록 점을 누르거나 방향키로 움직여 열쇠를 주우세요. 잘못 갔으면 한 칸 취소를 쓰면 됩니다.',
+      setup() { rolled(); S.key = 23; },
+      done: () => S.hasKey,
+      target: () => [S.key === null ? null : cell(S.key), !S.rolled ? el('roll') : null] },
+    { title: '공격',
+      text: '빨간 테두리의 적을 누르면 공격합니다. 공격은 턴마다 한 번이고 이동 전이나 후 언제든 됩니다.',
+      setup() { rolled(); S.player = 31; place('chaser', 17); },
+      done: () => !S.enemies.length,
+      target: () => S.enemies.map(e => cell(e.pos)) },
+    { title: '무너지는 바닥',
+      text: '점선 칸은 턴이 끝날 때 한 단계 무너지고, 두 번 무너지면 구멍이 됩니다. 턴 종료를 눌러 보세요.',
+      setup() { rolled(); S.player = 31; S.tiles[32] = 1; S.warn = [17, 30, 32]; },
+      done: () => S.turn > 1,
+      target: () => [el('end')] },
+    { title: '낙사 피하기',
+      text: '지금 선 칸은 금이 간 점선 칸입니다. 이대로 턴을 끝내면 떨어집니다. 다른 칸으로 옮긴 뒤 턴을 끝내세요.',
+      setup() { rolled(); S.player = 31; S.tiles[31] = 1; S.warn = [31]; },
+      done: () => S.turn > 1,
+      target: () => [S.player === 31 ? cell(24) : el('end')] },
+    { title: '복구 두루마리',
+      text: '두루마리를 주운 뒤 보급품 칸에서 고르고, 구멍 난 곳을 눌러 2x2를 복구하세요. 실전에서는 3턴마다 하나씩 떨어집니다.',
+      setup() { rolled(); S.player = 31; holes([16, 17, 23]); S.drops = [{ pos: 29, id: 'repair' }]; },
+      done: () => [16, 17, 23].some(i => S.tiles[i] > 0),
+      fail: () => !S.supplies.length && !S.drops.length && '두루마리를 다른 곳에 썼습니다.',
+      target: () => S.drops.length ? [cell(S.drops[0].pos)] : S.mode ? [cell(16)] : [el('supplies').querySelector('button')] },
+    { title: '조준 피하기',
+      text: '붉은 칸은 다음 적 차례에 공격받는 곳입니다. 붉은 칸에서 벗어난 뒤 턴을 끝내세요.',
+      setup() { rolled(); S.player = 31; place('archer', 28, { aim: [29, 30, 31] }); },
+      done: () => S.turn > 1 && S.hp === S.maxHp,
+      fail: () => S.hp < S.maxHp && '화살에 맞았습니다.',
+      target: () => [[29, 30, 31].includes(S.player) ? cell(24) : el('end')] },
+    { title: '장비 바꾸기',
+      text: '장비의 바꾸기를 눌러 장대를 장착하고, 구멍 두 줄을 뛰어넘어 열쇠를 주우세요. 장비는 전투 중에도 몇 번이든 바꿀 수 있습니다.',
+      setup() {
+        rolled(); S.player = 31; S.items = ['pole']; S.key = 34;
+        holes(all().filter(i => col(i) === 4 || col(i) === 5));
+      },
+      done: () => S.hasKey && !gearOpen,
+      target: () => gearOpen ? [el('dialog').querySelector(has('pole') ? '[data-close]' : '[data-equip="pole"]')]
+        : [has('pole') ? (S.key === null ? null : cell(S.key)) : el('swap')] },
+    { title: '목표',
+      text: `웨이브마다 적 ${CFG.goal}명을 처치하고 열쇠를 얻으면 돌파합니다. ${CFG.bossEvery}웨이브마다 보스가 나오고, ${CFG.shopEvery}웨이브마다 상점이 열립니다.`,
+      setup() {} }
+  ];
+  const last = () => index === STEPS.length - 1;
+  const inProgress = () => !!kept && (kept.floor > 1 || kept.turn > 1 || kept.kills > 0);
+
+  function paint() {
+    el('coach').hidden = !on;
+    if (!on) return;
+    const s = STEPS[index];
+    el('coach').classList.toggle('done', passed);
+    el('coachTitle').textContent = `튜토리얼 ${index + 1}/${STEPS.length} · ${s.title}`;
+    el('coachText').textContent = failed ? `${failed} 이 단계를 다시 합니다.` : passed ? '좋아요. 다음으로 넘어가세요.' : s.text;
+    el('coachNext').hidden = !(passed || last());
+    el('coachNext').textContent = !last() ? '다음' : inProgress() ? '하던 게임으로' : '게임 시작';
+    el('coachRetry').hidden = el('coachSkip').hidden = last();
+  }
+
+  function highlight() {
+    document.querySelectorAll('.coach-on').forEach(n => n.classList.remove('coach-on'));
+    if (!on || failed) return;
+    const list = passed || last() ? [el('coachNext')] : STEPS[index].target();
+    list.filter(Boolean).forEach(n => n.classList.add('coach-on'));
+  }
+
+  // 화면을 처음 상태로 되돌려 다시 그린다
+  function redraw() {
+    stopAuto();
+    clearTimeout(overlayTimer);
+    gearOpen = false;
+    Effects.clear();
+    resetFx();
+    render();
+    renderOverlay();
+    paint();
+    highlight();
+  }
+
+  function enter() {
+    clearTimeout(timer);
+    passed = false;
+    failed = '';
+    newGame();
+    Object.assign(S, { tutorial: true, rig: [2, 2], enemies: [], key: null, warn: [], log: [] });
+    STEPS[index].setup();
+    S.path = [snapshot()];
+    redraw();
+  }
+
+  function start() {
+    if (!on) kept = S;
+    on = true;
+    index = 0;
+    enter();
+  }
+
+  function finish() {
+    clearTimeout(timer);
+    on = false;
+    try { localStorage.setItem('tutorial-done', '1'); } catch (_) {}
+    if (kept) S = kept; else newGame();
+    kept = null;
+    redraw();
+  }
+
+  // 행동이 끝날 때마다 부른다. busy는 재생 중인 연출 시간
+  function check(events, busy = 0) {
+    if (!on || passed || failed || last()) { highlight(); return; }
+    const s = STEPS[index];
+    const dead = S.phase === 'dead';
+    if (!dead && s.done()) passed = true;
+    else {
+      const why = dead ? '쓰러졌습니다.' : s.fail?.();
+      if (why) { failed = why; timer = setTimeout(enter, busy + 1600); }
+    }
+    paint();
+    highlight();
+  }
+
+  const press = (id, fn) => el(id).addEventListener('click', ev => { if (ev.detail > 0) el(id).blur(); fn(); });
+  press('coachNext', () => { if (last()) finish(); else { index++; enter(); } });
+  press('coachRetry', () => { if (on) enter(); });
+  press('coachSkip', finish);
+  press('learn', start);
+
+  return {
+    start, check, highlight,
+    active: () => on,
+    saved: () => kept,
+    seen() { try { return !!localStorage.getItem('tutorial-done'); } catch (_) { return false; } }
+  };
+})();
+
 // ───── 화면과 입력 ─────
 const $ = id => document.getElementById(id);
 const SIDE = { '-1,0':'up', '1,0':'down', '0,-1':'left', '0,1':'right' };
-let best = 1, overlayHtml = '', overlayTimer = null;
+let best = 1, overlayHtml = '', overlayTimer = null, gearOpen = false;
 try { best = Number(localStorage.getItem('best-floor')) || 1; } catch (_) {}
 
-const willStrike = e => !S.frozen &&
-  (e.type === 'chaser' || (e.type === 'ghost' && e.ready) || (e.type === 'heavy' && e.ready) || (e.type === 'golem' && !e.charging));
+// 다음 적 차례에 옆에 있으면 때리는가
+const MELEE = { chaser: () => true, ghost: e => e.ready, heavy: e => e.ready, golem: e => !e.charging, spider: () => true, knight: e => !e.aim && !e.rest };
+const willStrike = e => !S.frozen && !!MELEE[e.type]?.(e);
 
 const supplyMode = () => S.mode?.type === 'supply' ? S.supplies[S.mode.index] : null;
 
 function describe(i) {
   const notes = [];
   const e = enemyAt(i), a = allyAt(i);
-  if (e) notes.push(`${TYPES[e.type].name} (체력 ${e.hp}/${e.maxHp}, 공격 ${TYPES[e.type].atk}). ${TYPES[e.type].desc}`);
+  if (e) notes.push(`${TYPES[e.type].name} (체력 ${e.hp}/${e.maxHp}${TYPES[e.type].atk ? `, 공격 ${TYPES[e.type].atk}` : ''}). ${TYPES[e.type].desc}${e.rooted ? ` 덫에 걸려 ${e.rooted}턴 동안 움직이지 못합니다.` : ''}`);
   else if (a) notes.push(`좀비 (체력 ${a.hp}). 적에게 피해 ${CFG.zombieAtk}을 줍니다. 밟으면 자리를 바꿉니다.`);
   else if (i === S.player) notes.push('플레이어.');
   if (i === S.key) notes.push('열쇠. 지나가면 얻습니다.');
-  if (S.drop?.pos === i) notes.push(`보급품: ${SUPPLIES[S.drop.id].name}. 지나가면 줍습니다.`);
+  if (dropAt(i)) notes.push(`보급품: ${SUPPLIES[dropAt(i).id].name}. 지나가면 줍습니다.`);
+  if (trapAt(i)) notes.push('설치한 덫. 적이 밟으면 발동합니다.');
+  if (webAt(i)) notes.push('거미줄. 들어서면 이동이 끝납니다. 화염병으로 태울 수 있습니다.');
   const bomb = S.bombs.find(b => b.pos === i);
   if (bomb) notes.push(bomb.fuse > 1 ? '폭탄. 다음 턴이 끝날 때 터집니다.' : '폭탄. 이번 턴이 끝나면 터집니다.');
   if (S.fire[i]) notes.push('불타는 칸입니다.');
   if (!notes.length) notes.push(['구멍입니다.', '금이 간 타일입니다. 한 번 더 무너지면 사라집니다.', '단단한 타일입니다.'][S.tiles[i]]);
-  if (S.warn.includes(i)) notes.push('이번 턴이 끝나면 타일이 한 단계 무너집니다.');
+  if (S.warn.includes(i)) notes.push(has('feet') && i === S.player ? '가벼운 발 덕분에 여기서 턴을 끝내면 무너지지 않습니다.' : '이번 턴이 끝나면 타일이 한 단계 무너집니다.');
   return notes.join(' ');
 }
 
@@ -1553,6 +1990,7 @@ function tapCell(i) {
   const e = enemyAt(i), prev = S.path[S.path.length - 2];
   if (S.mode?.type === 'supply') { S.notice = ''; useSupply(i); return; }
   if (S.mode?.type === 'hook') { S.notice = ''; if (hookTargets().includes(i)) hook(i); else S.mode = null; return; }
+  if (S.mode?.type === 'trap') { S.notice = ''; if (trapSpots().includes(i)) placeTrap(i); else S.mode = null; return; }
   S.notice = describe(i);
   if (e) {
     if (flying()) S.notice += ' 날개를 펼친 동안에는 공격할 수 없습니다.';
@@ -1564,7 +2002,7 @@ function tapCell(i) {
 }
 
 function renderHud() {
-  if (S.floor > best) { best = S.floor; try { localStorage.setItem('best-floor', best); } catch (_) {} }
+  if (S.floor > best && !S.tutorial) { best = S.floor; try { localStorage.setItem('best-floor', best); } catch (_) {} }
   const ratio = Math.round(S.hp / S.maxHp * 100);
   $('hud').innerHTML =
     `<span>웨이브<b>${S.floor}${isBossFloor() ? ' 보스' : ''}</b></span>` +
@@ -1579,6 +2017,7 @@ function renderHud() {
   let chips = gear.map(g => `<li title="${g.desc}">${sprite(g.icon, 'sprite icon')}${g.name}</li>`).join('');
   if (S.witch > 0) chips += `<li class="status">음료 효과 ${S.witch}턴</li>`;
   if (S.frozen) chips += '<li class="status">시간 정지</li>';
+  if (S.webbed) chips += '<li class="status">거미줄에 걸림</li>';
   $('gear').innerHTML = chips;
 }
 
@@ -1586,7 +2025,7 @@ function renderHud() {
 function renderLoadout() {
   const group = (title, list, limit) => `<h4>${title} <em>${list.length}/${limit}</em></h4>` +
     (list.length ? `<ul>${list.map(g => `<li>${sprite(g.icon, 'sprite icon')}<div><strong>${g.name}</strong><span>${g.desc}</span></div></li>`).join('')}</ul>` : '<p class="none">없음</p>');
-  const items = type => worn(type).map(id => id === 'wings' && S.folded ? { ...ITEMS[id], name: `${ITEMS[id].name} (접음)` } : ITEMS[id]);
+  const items = type => worn(type).map(id => id === 'stone' && S.stoneUsed ? { ...ITEMS[id], name: `${ITEMS[id].name} (이번 웨이브에 사용함)` } : ITEMS[id]);
   $('loadout').innerHTML = group('무기', [weapon()], 1) +
     group('유물', items('relic'), CFG.limit.relic.equip) + group('패시브', items('passive'), CFG.limit.passive.equip);
 }
@@ -1595,6 +2034,7 @@ function renderBoard() {
   const targeting = S.mode?.type;
   const steps = new Set(targeting ? [] : legalSteps());
   const hooks = new Set(targeting === 'hook' ? hookTargets() : []);
+  const spots = new Set(targeting === 'trap' ? trapSpots() : []);
   const trail = new Set(S.path.slice(0, -1).map(p => p.pos));
   const danger = new Set(), blast = new Set();
   for (const e of S.enemies) {
@@ -1605,10 +2045,14 @@ function renderBoard() {
   const back = new Set(S.returns.flatMap(r => returnPath(r.tip)));
   [...$('board').children].forEach((b, i) => {
     const t = S.tiles[i];
-    b.className = 'cell' + (t === 0 ? ' hole' : t === 1 ? ' cracked' : '') + (S.warn.includes(i) ? ' warn' : '') + (targeting === 'supply' ? ' aimable' : '');
+    const warned = S.warn.includes(i) && !(has('feet') && i === S.player);
+    b.className = 'cell' + (t === 0 ? ' hole' : t === 1 ? ' cracked' : '') + (warned ? ' warn' : '') + (targeting === 'supply' ? ' aimable' : '');
     const e = enemyAt(i), a = allyAt(i), bomb = S.bombs.find(x => x.pos === i);
     let h = '';
     if (S.fire[i]) h += '<i class="flame"></i>';
+    if (webAt(i)) h += `<i class="web">${sprite('web')}</i>`;
+    if (trapAt(i)) h += `<i class="trapped">${sprite('trap')}</i>`;
+    if (spots.has(i)) h += '<i class="hookspot"></i>';
     if (danger.has(i)) h += '<i class="danger"></i>';
     if (blast.has(i)) h += '<i class="blast"></i>';
     if (!S.attacked && !targeting && inReach(i)) h += '<i class="range"></i>';
@@ -1616,7 +2060,7 @@ function renderBoard() {
     if (steps.has(i)) h += '<i class="step"></i>';
     if (hooks.has(i)) h += '<i class="hookspot"></i>';
     if (trail.has(i) && i !== S.player) h += '<i class="trail"></i>';
-    if (S.drop?.pos === i) h += `<i class="drop">${sprite(SUPPLIES[S.drop.id].icon)}</i>`;
+    if (dropAt(i)) h += `<i class="drop">${sprite(SUPPLIES[dropAt(i).id].icon)}</i>`;
     if (i === S.player && flying()) h += sprite('wings', 'sprite wingsback', 'data-unit="player"');
     if (i === S.player) h += (S.guard ? '<i class="guard"></i>' : '') + sprite('player', `sprite piece${S.witch > 0 ? ' boosted' : ''}`, 'data-unit="player"');
     if (a) h += sprite('zombie', 'sprite piece', `data-unit="${a.id}"`) + `<i class="num ally">${a.hp}</i>`;
@@ -1624,7 +2068,8 @@ function renderBoard() {
       h += sprite(e.type, `sprite piece${e.type === 'ghost' && !e.ready ? ' faded' : ''}`, `data-unit="${e.id}"`);
       if (!S.attacked && !targeting && worthHitting(e)) h += '<i class="target"></i>';
       h += `<i class="num">${e.hp}</i>`;
-      if (e.type === 'heavy') h += `<i class="face ${SIDE[e.face.join()]}"></i>`;
+      if (hasShield(e)) h += `<i class="face ${SIDE[e.face.join()]}"></i>`;
+      if (e.rooted) h += `<i class="rooted">${e.rooted}</i>`;
       if (willStrike(e)) h += `<i class="intent">${sprite('strike')}</i>`;
     }
     if (i === S.key) h += sprite('key', e || a ? 'sprite corner' : 'sprite piece');
@@ -1654,9 +2099,10 @@ function renderControls() {
   $('bonus').disabled = !(acting() && S.bonus);
   $('undo').disabled = !canUndo();
   $('end').disabled = !canEnd();
+  $('swap').disabled = !acting();
 
   const skills = [
-    ['fold', 'wings', S.folded ? '날개 접음' : '날개 접기', 'Q', canFold(), 0],
+    ['trap', 'trap', '덫 설치', 'X', trapSpots().length > 0, S.cd.trap],
     ['hook', 'hook', '갈고리', 'H', hookTargets().length > 0, S.cd.hook],
     ['eye', 'eye', '도박사의 눈', 'G', canEye(), S.cd.eye],
     ['witch', 'witch', '음료 마시기', 'V', canDrink(), S.cd.witch],
@@ -1667,10 +2113,11 @@ function renderControls() {
   for (const [button, item, label, key, ready, cd] of skills) {
     const el = $(button);
     el.hidden = !has(item);
-    el.textContent = cd > 0 ? `${label} (${cd}턴 뒤)` : item === 'hourglass' && S.glassUsed ? `${label} (사용함)` : item === 'wings' && S.folded ? label : `${label} (${key})`;
+    el.textContent = cd > 0 ? `${label} (${cd}턴 뒤)` : item === 'hourglass' && S.glassUsed ? `${label} (사용함)` : `${label} (${key})`;
     el.disabled = !ready;
   }
   $('hook').classList.toggle('on', S.mode?.type === 'hook');
+  $('trap').classList.toggle('on', S.mode?.type === 'trap');
   $('skills').hidden = !skills.some(s => has(s[1]));
 
   $('supplies').innerHTML = Array.from({ length: CFG.supplySlots }, (_, k) => {
@@ -1683,6 +2130,8 @@ function renderControls() {
   const hint = S.picking ? '주사위 2개를 고르세요.'
     : supplyMode() ? `${SUPPLIES[supplyMode()].desc} 던질 칸을 누르세요. Esc로 취소합니다.`
     : S.mode?.type === 'hook' ? '날아갈 칸을 누르세요. Esc로 취소합니다.'
+    : S.mode?.type === 'trap' ? '덫을 놓을 칸을 누르세요. Esc로 취소합니다.'
+    : S.webbed ? '거미줄에 걸려 더 움직일 수 없습니다.'
     : flying() ? '날개로 구멍 위를 날 수 있습니다. 걸음이 남아도 턴을 끝낼 수 있습니다.'
     : !S.rolled ? '주사위를 굴리세요. 빨간 테두리의 적은 지금 공격할 수 있습니다.'
     : S.steps ? '초록 점을 눌러 이동하세요. 걸음이 남아도 턴을 끝낼 수 있습니다.' : '공격하거나 턴을 끝내세요.';
@@ -1697,10 +2146,10 @@ function card(attr, icon, tag, name, desc, extra = '') {
 const itemCard = (attr, id, tag, extra) => card(attr, ITEMS[id].icon, tag || KIND[ITEMS[id].type], ITEMS[id].name, ITEMS[id].desc, extra);
 
 function inventorySection(type) {
-  const list = held(type), limit = CFG.limit[type], full = worn(type).length >= limit.equip;
+  const list = held(type), limit = CFG.limit[type];
   const cards = list.map(id => itemCard(
-    `data-equip="${id}" aria-pressed="${has(id)}" ${!has(id) && full ? 'disabled' : ''}`,
-    id, has(id) ? '장착 중' : '보관 중', has(id) ? 'on' : '')).join('');
+    `data-equip="${id}" aria-pressed="${has(id)}" ${canToggle(id) ? '' : 'disabled'}`,
+    id, id === 'wings' && S.phase === 'play' && !wingsFree() ? (has(id) ? '날기 전, 바닥 위에서만 해제' : '굴리기 전에만 장착') : has(id) ? '장착 중' : '보관 중', has(id) ? 'on' : '')).join('');
   return `<h3>${KIND[type]} <em>장착 ${worn(type).length}/${limit.equip}, 소지 ${list.length}/${limit.hold}</em></h3>` +
     (cards ? `<div class="cards">${cards}</div>` : '<p class="none">아직 없습니다.</p>');
 }
@@ -1720,7 +2169,18 @@ function shopSection() {
     `<h3>상점: 보급품 <em>소지 ${S.supplies.length}/${CFG.supplySlots}</em></h3><div class="cards">${supplies}</div>`;
 }
 
+const weaponSection = () => `<h3>무기 <em>1개 장착</em></h3><div class="cards">${Object.entries(S.weapons).map(([id, tier]) => {
+  const w = WEAPONS[id].tiers[tier], on = S.weapon === id;
+  return card(`data-weapon="${id}" aria-pressed="${on}"`, w.icon, on ? '장착 중' : '보관 중', w.name, w.desc, on ? 'on' : '');
+}).join('')}</div>`;
+
 function overlayContent() {
+  if (gearOpen && S.phase === 'play') {
+    return `<h2>장비 바꾸기</h2><p>카드를 눌러 장착을 바꿉니다. 턴마다 몇 번이든 바꿀 수 있습니다.</p>` +
+      weaponSection() + inventorySection('relic') + inventorySection('passive') +
+      '<p class="go"><button class="btn primary" data-close>닫기 (B)</button></p>';
+  }
+  if (S.tutorial && S.phase !== 'play') return '';
   if (S.phase === 'reward') {
     const cards = S.choices.map(id => id === 'zix'
       ? card('data-reward="zix"', 'coin', '보상', `${CFG.zix.emptyReward} ZIX$`, '상점에서 쓸 수 있습니다.')
@@ -1732,14 +2192,10 @@ function overlayContent() {
     return `<h2>${KIND[item.type]} 칸이 가득 찼습니다</h2><p>${item.name}을(를) 받으려면 하나를 버리세요.</p><div class="cards">${cards}</div><p><button class="btn" data-cancel>돌아가기</button></p>`;
   }
   if (S.phase === 'camp') {
-    const weapons = Object.entries(S.weapons).map(([id, tier]) => {
-      const w = WEAPONS[id].tiers[tier], on = S.weapon === id;
-      return card(`data-weapon="${id}" aria-pressed="${on}"`, w.icon, on ? '장착 중' : '보관 중', w.name, w.desc, on ? 'on' : '');
-    }).join('');
-    const until = CFG.bossEvery - S.floor % CFG.bossEvery;
+    const until = CFG.shopEvery - S.floor % CFG.shopEvery;
     return `<h2>정비</h2><p><b>${S.zix} ZIX$</b>, 체력 ${S.hp}/${S.maxHp}. 카드를 눌러 장착을 바꿉니다.</p>` +
       (isShopOpen() ? shopSection() : `<p class="none">상점은 ${until}웨이브를 더 넘기면 열립니다.</p>`) +
-      `<h3>무기 <em>1개 장착</em></h3><div class="cards">${weapons}</div>` +
+      weaponSection() +
       inventorySection('relic') + inventorySection('passive') +
       `<p class="go"><button class="btn primary" data-next>${S.floor + 1}웨이브 시작</button></p>`;
   }
@@ -1753,15 +2209,19 @@ function renderOverlay() {
   const html = overlayContent();
   $('over').hidden = !html;
   if (html === overlayHtml) return;
-  const samePhase = $('dialog').dataset.phase === S.phase;
+  const view = gearOpen && S.phase === 'play' ? 'gear' : S.phase;
+  const samePhase = $('dialog').dataset.phase === view;
   const scroll = $('over').scrollTop;
   overlayHtml = html;
   $('dialog').innerHTML = html;
-  $('dialog').dataset.phase = S.phase;
+  $('dialog').dataset.phase = view;
   $('over').scrollTop = samePhase ? scroll : 0;
 }
 
-function render() { renderHud(); renderLoadout(); renderBoard(); renderControls(); }
+function render() { renderHud(); renderLoadout(); renderBoard(); renderControls(); Tutorial.highlight(); }
+function openGear() { if (acting()) { gearOpen = true; S.mode = null; emit('select'); } }
+function closeGear() { if (gearOpen) { gearOpen = false; emit('select'); } }
+const toggleGear = () => gearOpen ? closeGear() : openGear();
 
 // ───── 자동 턴 종료 ─────
 // 더 갈 수 없고 공격할 적도 없으면 턴을 넘긴다. 선택해서 쓰는 행동이 남아 있으면 더 오래 기다린다
@@ -1769,8 +2229,8 @@ const AUTO = { quick: 1500, slow: 3000 };
 let autoOn = true, autoTimer = null, autoHeld = null;
 try { autoOn = localStorage.getItem('auto-end') !== 'off'; } catch (_) {}
 
-const mustChoose = () => !canEnd() || S.mode || S.bonus || legalSteps().length > 0 || (!S.attacked && S.enemies.some(worthHitting));
-const hasOption = () => canSupply() || canShield() || canEat() || canGlass() || canEye() || hookTargets().length > 0;
+const mustChoose = () => Tutorial.active() || gearOpen || !canEnd() || S.mode || S.bonus || legalSteps().length > 0 || (!S.attacked && S.enemies.some(worthHitting));
+const hasOption = () => canSupply() || canShield() || canEat() || canGlass() || canEye() || hookTargets().length > 0 || trapSpots().length > 0;
 
 function stopAuto() {
   clearTimeout(autoTimer);
@@ -1822,6 +2282,7 @@ function run(fn) {
   resetFx();
   const before = S.phase;
   fn();
+  if (S.phase !== 'play') gearOpen = false;
   render();
   if (S.phase === 'play' && before !== 'play') Effects.clear(); // 새 웨이브는 이전 연출을 지우고 시작
   const busy = Effects.play(FX);
@@ -1833,6 +2294,7 @@ function run(fn) {
     overlayTimer = setTimeout(renderOverlay, busy + 750);
   } else renderOverlay();
   startAuto(busy);
+  Tutorial.check(FX, busy);
 }
 function act(fn) { run(() => { S.notice = ''; fn(); }); }
 
@@ -1852,7 +2314,7 @@ for (let i = 0; i < CELLS; i++) {
   $('board').appendChild(b);
 }
 
-const BUTTONS = { fold: foldWings, roll, bonus: rollBonus, undo, end: endTurn, hook: toggleHook, eye: useEye, witch: drinkWitch, hourglass: useHourglass, shield: useShield, burger: eatBurger };
+const BUTTONS = { trap: toggleTrap, swap: openGear, roll, bonus: rollBonus, undo, end: endTurn, hook: toggleHook, eye: useEye, witch: drinkWitch, hourglass: useHourglass, shield: useShield, burger: eatBurger };
 for (const [id, fn] of Object.entries(BUTTONS)) {
   $(id).addEventListener('click', ev => { if (ev.detail > 0) $(id).blur(); act(fn); });
 }
@@ -1866,7 +2328,7 @@ $('supplies').addEventListener('click', ev => {
 });
 const DIALOG = {
   reward: takeReward, discard, equip: toggleEquip, weapon: equipWeapon, buy: buyWeapon, supplybuy: buySupply,
-  skip: skipReward, cancel: cancelDiscard, next: nextWave, again: newGame
+  skip: skipReward, cancel: cancelDiscard, next: nextWave, again: newGame, close: closeGear
 };
 $('dialog').addEventListener('click', ev => {
   const el = ev.target.closest('button');
@@ -1877,7 +2339,7 @@ $('dialog').addEventListener('click', ev => {
 
 const MOVES = { ArrowUp:[-1,0], ArrowDown:[1,0], ArrowLeft:[0,-1], ArrowRight:[0,1], KeyW:[-1,0], KeyS:[1,0], KeyA:[0,-1], KeyD:[0,1] };
 const HOTKEYS = {
-  KeyQ: foldWings, KeyR: rollBonus, KeyZ: undo, KeyH: toggleHook, KeyG: useEye, KeyV: drinkWitch, KeyT: useHourglass, KeyF: useShield, KeyC: eatBurger,
+  KeyX: toggleTrap, KeyR: rollBonus, KeyZ: undo, KeyH: toggleHook, KeyG: useEye, KeyV: drinkWitch, KeyT: useHourglass, KeyF: useShield, KeyC: eatBurger,
   Digit1: () => selectSupply(0), Digit2: () => selectSupply(1), Digit3: () => selectSupply(2)
 };
 // 효과음 설정
@@ -1898,6 +2360,8 @@ document.addEventListener('keydown', ev => {
   if (ev.target.tagName === 'INPUT') return;
   if (S.phase !== 'play' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   const code = ev.code; // 한글 입력 상태에서도 동작하도록 code를 쓴다
+  if (gearOpen) { if (code === 'KeyB' || code === 'Escape') act(closeGear); return; }
+  if (code === 'KeyB') { act(openGear); return; }
   if ((code === 'Space' || code === 'Enter') && ev.target.closest('button, summary')) return;
   const move = MOVES[code];
   if (move) {
@@ -1912,14 +2376,15 @@ document.addEventListener('keydown', ev => {
 });
 
 function boot(data) {
-  if (data && data.S && data.S.v === 3) S = data.S; else newGame();
+  if (data && data.S && data.S.v === 4) S = data.S; else newGame();
   resetFx();
   renderSound();
   renderAuto();
   render();
   stopAuto(); // 불러온 직후에는 첫 행동 뒤부터 센다
   renderOverlay();
+  if (!Tutorial.seen()) Tutorial.start(); // 처음 온 사람에게는 튜토리얼부터
 }
-window.claude?.hot?.snapshot?.(() => ({ S }));
+window.claude?.hot?.snapshot?.(() => ({ S: Tutorial.saved() || S }));
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data);
 </script>

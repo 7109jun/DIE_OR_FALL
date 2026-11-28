@@ -168,6 +168,12 @@ const Effects = (() => {
     drop: (e, d) => { ring(e.pos, 'green', d + 100, 2); SFX.play('drop', d / 1000); },
     slam: (e, d) => { ring(e.pos, 'impact', d, 3.4); shake(10, d); SFX.play('slam', d / 1000); },
     spawn: (e, d) => { ring(e.pos, 'magic', d, 1.3); },
+    mend: (e, d) => { ring(e.pos, 'green', d, 1.3); popText(e.pos, `+${e.n}`, 'heal', d); SFX.play('heal', d / 1000); },
+    snipe: (e, d) => { beam(e.from, e.to, 'shot', d, 360); e.cells.forEach(i => flash(i, 'red', d + 80, 360)); particles(e.to, 'spark', 8, d + 80); shake(6, d + 80); SFX.play('gun', d / 1000); },
+    web: (e, d) => { e.cells.forEach((i, k) => ring(i, 'steel', d + k * 40, 1.2)); SFX.play('whip', d / 1000); },
+    webbed: (e, d) => { popText(e.pos, '거미줄', 'info', d); ring(e.pos, 'steel', d, 1.5); SFX.play('block', d / 1000); },
+    trap: (e, d) => { popText(e.pos, '덫', 'info', d); ring(e.pos, 'impact', d, 1.6); particles(e.pos, 'spark', 8, d); SFX.play('block', d / 1000); },
+    charge: (e, d) => { ring(e.pos, 'impact', d, 2); shake(8, d); SFX.play('slam', d / 1000); },
     revive: (e, d) => { ring(e.pos, 'green', d + 200, 1.6); particles(e.pos, 'green', 8, d + 200); SFX.play('revive', (d + 200) / 1000); },
     clear: (e, d) => SFX.play('clear', (d + 250) / 1000),
     dead: (e, d) => SFX.play('death', (d + 150) / 1000),
@@ -187,7 +193,7 @@ const Effects = (() => {
         if (p) p.path.push(e.to); else paths.set(e.unit, { path: [e.from, e.to], delay });
       }
       // 같은 박자의 같은 소리는 한 번만 낸다
-      const once = ['crack', 'collapse'].includes(e.type) ? `${e.type}:${e.t}` : null;
+      const once = ['crack', 'collapse', 'drop', 'mend'].includes(e.type) ? `${e.type}:${e.t}` : null;
       if (once && played.has(once)) {
         const quiet = SFX.play;
         SFX.play = () => {};

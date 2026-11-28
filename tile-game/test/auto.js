@@ -3,11 +3,12 @@ const { chromium } = require('playwright'); const path = require('path');
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 940, height: 860 } });
   const errors = []; p.on('pageerror', e => errors.push(e.message));
+  await p.addInitScript(() => localStorage.setItem('tutorial-done', '1'));
   const url = 'file://' + path.resolve(__dirname, '../index.html');
   await p.goto(url, { waitUntil: 'domcontentloaded' });
   // 마지막 한 걸음만 남긴 상황을 만든다
   const setup = (opt = {}) => p.evaluate(o => { act(newGame); act(() => {
-    S.enemies = []; S.player = 24; S.warn = []; S.key = 0; S.drop = null;
+    S.enemies = []; S.player = 24; S.warn = []; S.key = 0; S.drops = [];
     spawn('chaser'); S.enemies[0].pos = o.near ? 26 : 48; S.supplies = o.supply ? ['bomb'] : [];
     S.rolled = true; S.dice = [1, 1]; S.steps = o.steps ?? 1; S.bonus = !!o.bonus; S.attacked = false; S.path = [snapshot()];
   }); }, opt);

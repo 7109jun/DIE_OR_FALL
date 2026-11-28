@@ -3,7 +3,8 @@ const { chromium } = require('playwright'); const path = require('path'), fs = r
 (async () => {
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const p = await b.newPage({ viewport: { width: 940, height: 860 } });
-  const errors = []; p.on('pageerror', e => errors.push(e.message)); p.on('console', m => m.type() === 'error' && !/fonts|Failed to load resource/.test(m.text()) && errors.push(m.text()));
+  const errors = []; p.on('pageerror', e => errors.push(e.message));
+  await p.addInitScript(() => localStorage.setItem('tutorial-done', '1')); p.on('console', m => m.type() === 'error' && !/fonts|Failed to load resource/.test(m.text()) && errors.push(m.text()));
   await p.goto('file://' + path.resolve(__dirname, '../index.html'), { waitUntil: 'domcontentloaded' });
   const src = fs.readFileSync(path.join(__dirname, '../src/fx.js'), 'utf8') + fs.readFileSync(path.join(__dirname, '../src/ui.js'), 'utf8') + fs.readFileSync(path.join(__dirname, '../src/game.js'), 'utf8');
   // 효과음: 이름 누락과 무음 검사
@@ -31,7 +32,7 @@ const { chromium } = require('playwright'); const path = require('path'), fs = r
     newFloor(); S.enemies = []; spawn('heavy'); S.enemies[0].pos = 10;
     for (const id of Object.keys(SUPPLIES)) { S.supplies = [id]; S.supplied = false; S.mode = { type: 'supply', index: 0 }; act(() => useSupply(S.enemies[0]?.pos ?? 3)); }
     const cells = [1, 2, 3];
-    resetFx(); ['dice','block','parry','strike','arrow','crack','collapse','explode','place','move','heal','skill','key','pickup','drop','slam','spawn','revive','clear','dead','buy','select','die','hurt','returning']
+    resetFx(); ['dice','block','parry','strike','arrow','crack','collapse','explode','place','move','heal','skill','key','pickup','drop','slam','spawn','revive','clear','dead','buy','select','die','hurt','returning','mend','snipe','web','webbed','trap','charge']
       .forEach((type, t) => emit(type, { pos: 10, from: 1, to: 2, cells, path: cells, icon: 'boomerang', kind: 'ghost', unit: 'player', n: 3 }));
     render(); Effects.play(FX);
   });

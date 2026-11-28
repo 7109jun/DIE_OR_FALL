@@ -1,27 +1,30 @@
 // ───── 화면과 입력 ─────
 const $ = id => document.getElementById(id);
 const SIDE = { '-1,0':'up', '1,0':'down', '0,-1':'left', '0,1':'right' };
-let best = 1, overlayHtml = '', overlayTimer = null;
+let best = 1, overlayHtml = '', overlayTimer = null, gearOpen = false;
 try { best = Number(localStorage.getItem('best-floor')) || 1; } catch (_) {}
 
-const willStrike = e => !S.frozen &&
-  (e.type === 'chaser' || (e.type === 'ghost' && e.ready) || (e.type === 'heavy' && e.ready) || (e.type === 'golem' && !e.charging));
+// 다음 적 차례에 옆에 있으면 때리는가
+const MELEE = { chaser: () => true, ghost: e => e.ready, heavy: e => e.ready, golem: e => !e.charging, spider: () => true, knight: e => !e.aim && !e.rest };
+const willStrike = e => !S.frozen && !!MELEE[e.type]?.(e);
 
 const supplyMode = () => S.mode?.type === 'supply' ? S.supplies[S.mode.index] : null;
 
 function describe(i) {
   const notes = [];
   const e = enemyAt(i), a = allyAt(i);
-  if (e) notes.push(`${TYPES[e.type].name} (체력 ${e.hp}/${e.maxHp}, 공격 ${TYPES[e.type].atk}). ${TYPES[e.type].desc}`);
+  if (e) notes.push(`${TYPES[e.type].name} (체력 ${e.hp}/${e.maxHp}${TYPES[e.type].atk ? `, 공격 ${TYPES[e.type].atk}` : ''}). ${TYPES[e.type].desc}${e.rooted ? ` 덫에 걸려 ${e.rooted}턴 동안 움직이지 못합니다.` : ''}`);
   else if (a) notes.push(`좀비 (체력 ${a.hp}). 적에게 피해 ${CFG.zombieAtk}을 줍니다. 밟으면 자리를 바꿉니다.`);
   else if (i === S.player) notes.push('플레이어.');
   if (i === S.key) notes.push('열쇠. 지나가면 얻습니다.');
-  if (S.drop?.pos === i) notes.push(`보급품: ${SUPPLIES[S.drop.id].name}. 지나가면 줍습니다.`);
+  if (dropAt(i)) notes.push(`보급품: ${SUPPLIES[dropAt(i).id].name}. 지나가면 줍습니다.`);
+  if (trapAt(i)) notes.push('설치한 덫. 적이 밟으면 발동합니다.');
+  if (webAt(i)) notes.push('거미줄. 들어서면 이동이 끝납니다. 화염병으로 태울 수 있습니다.');
   const bomb = S.bombs.find(b => b.pos === i);
   if (bomb) notes.push(bomb.fuse > 1 ? '폭탄. 다음 턴이 끝날 때 터집니다.' : '폭탄. 이번 턴이 끝나면 터집니다.');
   if (S.fire[i]) notes.push('불타는 칸입니다.');
   if (!notes.length) notes.push(['구멍입니다.', '금이 간 타일입니다. 한 번 더 무너지면 사라집니다.', '단단한 타일입니다.'][S.tiles[i]]);
-  if (S.warn.includes(i)) notes.push('이번 턴이 끝나면 타일이 한 단계 무너집니다.');
+  if (S.warn.includes(i)) notes.push(has('feet') && i === S.player ? '가벼운 발 덕분에 여기서 턴을 끝내면 무너지지 않습니다.' : '이번 턴이 끝나면 타일이 한 단계 무너집니다.');
   return notes.join(' ');
 }
 
@@ -31,6 +34,7 @@ function tapCell(i) {
   const e = enemyAt(i), prev = S.path[S.path.length - 2];
   if (S.mode?.type === 'supply') { S.notice = ''; useSupply(i); return; }
   if (S.mode?.type === 'hook') { S.notice = ''; if (hookTargets().includes(i)) hook(i); else S.mode = null; return; }
+  if (S.mode?.type === 'trap') { S.notice = ''; if (trapSpots().includes(i)) placeTrap(i); else S.mode = null; return; }
   S.notice = describe(i);
   if (e) {
     if (flying()) S.notice += ' 날개를 펼친 동안에는 공격할 수 없습니다.';
@@ -42,7 +46,7 @@ function tapCell(i) {
 }
 
 function renderHud() {
-  if (S.floor > best) { best = S.floor; try { localStorage.setItem('best-floor', best); } catch (_) {} }
+  if (S.floor > best && !S.tutorial) { best = S.floor; try { localStorage.setItem('best-floor', best); } catch (_) {} }
   const ratio = Math.round(S.hp / S.maxHp * 100);
   $('hud').innerHTML =
     `<span>웨이브<b>${S.floor}${isBossFloor() ? ' 보스' : ''}</b></span>` +
@@ -57,6 +61,7 @@ function renderHud() {
   let chips = gear.map(g => `<li title="${g.desc}">${sprite(g.icon, 'sprite icon')}${g.name}</li>`).join('');
   if (S.witch > 0) chips += `<li class="status">음료 효과 ${S.witch}턴</li>`;
   if (S.frozen) chips += '<li class="status">시간 정지</li>';
+  if (S.webbed) chips += '<li class="status">거미줄에 걸림</li>';
   $('gear').innerHTML = chips;
 }
 
@@ -64,7 +69,7 @@ function renderHud() {
 function renderLoadout() {
   const group = (title, list, limit) => `<h4>${title} <em>${list.length}/${limit}</em></h4>` +
     (list.length ? `<ul>${list.map(g => `<li>${sprite(g.icon, 'sprite icon')}<div><strong>${g.name}</strong><span>${g.desc}</span></div></li>`).join('')}</ul>` : '<p class="none">없음</p>');
-  const items = type => worn(type).map(id => id === 'wings' && S.folded ? { ...ITEMS[id], name: `${ITEMS[id].name} (접음)` } : ITEMS[id]);
+  const items = type => worn(type).map(id => id === 'stone' && S.stoneUsed ? { ...ITEMS[id], name: `${ITEMS[id].name} (이번 웨이브에 사용함)` } : ITEMS[id]);
   $('loadout').innerHTML = group('무기', [weapon()], 1) +
     group('유물', items('relic'), CFG.limit.relic.equip) + group('패시브', items('passive'), CFG.limit.passive.equip);
 }
@@ -73,6 +78,7 @@ function renderBoard() {
   const targeting = S.mode?.type;
   const steps = new Set(targeting ? [] : legalSteps());
   const hooks = new Set(targeting === 'hook' ? hookTargets() : []);
+  const spots = new Set(targeting === 'trap' ? trapSpots() : []);
   const trail = new Set(S.path.slice(0, -1).map(p => p.pos));
   const danger = new Set(), blast = new Set();
   for (const e of S.enemies) {
@@ -83,10 +89,14 @@ function renderBoard() {
   const back = new Set(S.returns.flatMap(r => returnPath(r.tip)));
   [...$('board').children].forEach((b, i) => {
     const t = S.tiles[i];
-    b.className = 'cell' + (t === 0 ? ' hole' : t === 1 ? ' cracked' : '') + (S.warn.includes(i) ? ' warn' : '') + (targeting === 'supply' ? ' aimable' : '');
+    const warned = S.warn.includes(i) && !(has('feet') && i === S.player);
+    b.className = 'cell' + (t === 0 ? ' hole' : t === 1 ? ' cracked' : '') + (warned ? ' warn' : '') + (targeting === 'supply' ? ' aimable' : '');
     const e = enemyAt(i), a = allyAt(i), bomb = S.bombs.find(x => x.pos === i);
     let h = '';
     if (S.fire[i]) h += '<i class="flame"></i>';
+    if (webAt(i)) h += `<i class="web">${sprite('web')}</i>`;
+    if (trapAt(i)) h += `<i class="trapped">${sprite('trap')}</i>`;
+    if (spots.has(i)) h += '<i class="hookspot"></i>';
     if (danger.has(i)) h += '<i class="danger"></i>';
     if (blast.has(i)) h += '<i class="blast"></i>';
     if (!S.attacked && !targeting && inReach(i)) h += '<i class="range"></i>';
@@ -94,7 +104,7 @@ function renderBoard() {
     if (steps.has(i)) h += '<i class="step"></i>';
     if (hooks.has(i)) h += '<i class="hookspot"></i>';
     if (trail.has(i) && i !== S.player) h += '<i class="trail"></i>';
-    if (S.drop?.pos === i) h += `<i class="drop">${sprite(SUPPLIES[S.drop.id].icon)}</i>`;
+    if (dropAt(i)) h += `<i class="drop">${sprite(SUPPLIES[dropAt(i).id].icon)}</i>`;
     if (i === S.player && flying()) h += sprite('wings', 'sprite wingsback', 'data-unit="player"');
     if (i === S.player) h += (S.guard ? '<i class="guard"></i>' : '') + sprite('player', `sprite piece${S.witch > 0 ? ' boosted' : ''}`, 'data-unit="player"');
     if (a) h += sprite('zombie', 'sprite piece', `data-unit="${a.id}"`) + `<i class="num ally">${a.hp}</i>`;
@@ -102,7 +112,8 @@ function renderBoard() {
       h += sprite(e.type, `sprite piece${e.type === 'ghost' && !e.ready ? ' faded' : ''}`, `data-unit="${e.id}"`);
       if (!S.attacked && !targeting && worthHitting(e)) h += '<i class="target"></i>';
       h += `<i class="num">${e.hp}</i>`;
-      if (e.type === 'heavy') h += `<i class="face ${SIDE[e.face.join()]}"></i>`;
+      if (hasShield(e)) h += `<i class="face ${SIDE[e.face.join()]}"></i>`;
+      if (e.rooted) h += `<i class="rooted">${e.rooted}</i>`;
       if (willStrike(e)) h += `<i class="intent">${sprite('strike')}</i>`;
     }
     if (i === S.key) h += sprite('key', e || a ? 'sprite corner' : 'sprite piece');
@@ -132,9 +143,10 @@ function renderControls() {
   $('bonus').disabled = !(acting() && S.bonus);
   $('undo').disabled = !canUndo();
   $('end').disabled = !canEnd();
+  $('swap').disabled = !acting();
 
   const skills = [
-    ['fold', 'wings', S.folded ? '날개 접음' : '날개 접기', 'Q', canFold(), 0],
+    ['trap', 'trap', '덫 설치', 'X', trapSpots().length > 0, S.cd.trap],
     ['hook', 'hook', '갈고리', 'H', hookTargets().length > 0, S.cd.hook],
     ['eye', 'eye', '도박사의 눈', 'G', canEye(), S.cd.eye],
     ['witch', 'witch', '음료 마시기', 'V', canDrink(), S.cd.witch],
@@ -145,10 +157,11 @@ function renderControls() {
   for (const [button, item, label, key, ready, cd] of skills) {
     const el = $(button);
     el.hidden = !has(item);
-    el.textContent = cd > 0 ? `${label} (${cd}턴 뒤)` : item === 'hourglass' && S.glassUsed ? `${label} (사용함)` : item === 'wings' && S.folded ? label : `${label} (${key})`;
+    el.textContent = cd > 0 ? `${label} (${cd}턴 뒤)` : item === 'hourglass' && S.glassUsed ? `${label} (사용함)` : `${label} (${key})`;
     el.disabled = !ready;
   }
   $('hook').classList.toggle('on', S.mode?.type === 'hook');
+  $('trap').classList.toggle('on', S.mode?.type === 'trap');
   $('skills').hidden = !skills.some(s => has(s[1]));
 
   $('supplies').innerHTML = Array.from({ length: CFG.supplySlots }, (_, k) => {
@@ -161,6 +174,8 @@ function renderControls() {
   const hint = S.picking ? '주사위 2개를 고르세요.'
     : supplyMode() ? `${SUPPLIES[supplyMode()].desc} 던질 칸을 누르세요. Esc로 취소합니다.`
     : S.mode?.type === 'hook' ? '날아갈 칸을 누르세요. Esc로 취소합니다.'
+    : S.mode?.type === 'trap' ? '덫을 놓을 칸을 누르세요. Esc로 취소합니다.'
+    : S.webbed ? '거미줄에 걸려 더 움직일 수 없습니다.'
     : flying() ? '날개로 구멍 위를 날 수 있습니다. 걸음이 남아도 턴을 끝낼 수 있습니다.'
     : !S.rolled ? '주사위를 굴리세요. 빨간 테두리의 적은 지금 공격할 수 있습니다.'
     : S.steps ? '초록 점을 눌러 이동하세요. 걸음이 남아도 턴을 끝낼 수 있습니다.' : '공격하거나 턴을 끝내세요.';
@@ -175,10 +190,10 @@ function card(attr, icon, tag, name, desc, extra = '') {
 const itemCard = (attr, id, tag, extra) => card(attr, ITEMS[id].icon, tag || KIND[ITEMS[id].type], ITEMS[id].name, ITEMS[id].desc, extra);
 
 function inventorySection(type) {
-  const list = held(type), limit = CFG.limit[type], full = worn(type).length >= limit.equip;
+  const list = held(type), limit = CFG.limit[type];
   const cards = list.map(id => itemCard(
-    `data-equip="${id}" aria-pressed="${has(id)}" ${!has(id) && full ? 'disabled' : ''}`,
-    id, has(id) ? '장착 중' : '보관 중', has(id) ? 'on' : '')).join('');
+    `data-equip="${id}" aria-pressed="${has(id)}" ${canToggle(id) ? '' : 'disabled'}`,
+    id, id === 'wings' && S.phase === 'play' && !wingsFree() ? (has(id) ? '날기 전, 바닥 위에서만 해제' : '굴리기 전에만 장착') : has(id) ? '장착 중' : '보관 중', has(id) ? 'on' : '')).join('');
   return `<h3>${KIND[type]} <em>장착 ${worn(type).length}/${limit.equip}, 소지 ${list.length}/${limit.hold}</em></h3>` +
     (cards ? `<div class="cards">${cards}</div>` : '<p class="none">아직 없습니다.</p>');
 }
@@ -198,7 +213,18 @@ function shopSection() {
     `<h3>상점: 보급품 <em>소지 ${S.supplies.length}/${CFG.supplySlots}</em></h3><div class="cards">${supplies}</div>`;
 }
 
+const weaponSection = () => `<h3>무기 <em>1개 장착</em></h3><div class="cards">${Object.entries(S.weapons).map(([id, tier]) => {
+  const w = WEAPONS[id].tiers[tier], on = S.weapon === id;
+  return card(`data-weapon="${id}" aria-pressed="${on}"`, w.icon, on ? '장착 중' : '보관 중', w.name, w.desc, on ? 'on' : '');
+}).join('')}</div>`;
+
 function overlayContent() {
+  if (gearOpen && S.phase === 'play') {
+    return `<h2>장비 바꾸기</h2><p>카드를 눌러 장착을 바꿉니다. 턴마다 몇 번이든 바꿀 수 있습니다.</p>` +
+      weaponSection() + inventorySection('relic') + inventorySection('passive') +
+      '<p class="go"><button class="btn primary" data-close>닫기 (B)</button></p>';
+  }
+  if (S.tutorial && S.phase !== 'play') return '';
   if (S.phase === 'reward') {
     const cards = S.choices.map(id => id === 'zix'
       ? card('data-reward="zix"', 'coin', '보상', `${CFG.zix.emptyReward} ZIX$`, '상점에서 쓸 수 있습니다.')
@@ -210,14 +236,10 @@ function overlayContent() {
     return `<h2>${KIND[item.type]} 칸이 가득 찼습니다</h2><p>${item.name}을(를) 받으려면 하나를 버리세요.</p><div class="cards">${cards}</div><p><button class="btn" data-cancel>돌아가기</button></p>`;
   }
   if (S.phase === 'camp') {
-    const weapons = Object.entries(S.weapons).map(([id, tier]) => {
-      const w = WEAPONS[id].tiers[tier], on = S.weapon === id;
-      return card(`data-weapon="${id}" aria-pressed="${on}"`, w.icon, on ? '장착 중' : '보관 중', w.name, w.desc, on ? 'on' : '');
-    }).join('');
-    const until = CFG.bossEvery - S.floor % CFG.bossEvery;
+    const until = CFG.shopEvery - S.floor % CFG.shopEvery;
     return `<h2>정비</h2><p><b>${S.zix} ZIX$</b>, 체력 ${S.hp}/${S.maxHp}. 카드를 눌러 장착을 바꿉니다.</p>` +
       (isShopOpen() ? shopSection() : `<p class="none">상점은 ${until}웨이브를 더 넘기면 열립니다.</p>`) +
-      `<h3>무기 <em>1개 장착</em></h3><div class="cards">${weapons}</div>` +
+      weaponSection() +
       inventorySection('relic') + inventorySection('passive') +
       `<p class="go"><button class="btn primary" data-next>${S.floor + 1}웨이브 시작</button></p>`;
   }
@@ -231,15 +253,19 @@ function renderOverlay() {
   const html = overlayContent();
   $('over').hidden = !html;
   if (html === overlayHtml) return;
-  const samePhase = $('dialog').dataset.phase === S.phase;
+  const view = gearOpen && S.phase === 'play' ? 'gear' : S.phase;
+  const samePhase = $('dialog').dataset.phase === view;
   const scroll = $('over').scrollTop;
   overlayHtml = html;
   $('dialog').innerHTML = html;
-  $('dialog').dataset.phase = S.phase;
+  $('dialog').dataset.phase = view;
   $('over').scrollTop = samePhase ? scroll : 0;
 }
 
-function render() { renderHud(); renderLoadout(); renderBoard(); renderControls(); }
+function render() { renderHud(); renderLoadout(); renderBoard(); renderControls(); Tutorial.highlight(); }
+function openGear() { if (acting()) { gearOpen = true; S.mode = null; emit('select'); } }
+function closeGear() { if (gearOpen) { gearOpen = false; emit('select'); } }
+const toggleGear = () => gearOpen ? closeGear() : openGear();
 
 // ───── 자동 턴 종료 ─────
 // 더 갈 수 없고 공격할 적도 없으면 턴을 넘긴다. 선택해서 쓰는 행동이 남아 있으면 더 오래 기다린다
@@ -247,8 +273,8 @@ const AUTO = { quick: 1500, slow: 3000 };
 let autoOn = true, autoTimer = null, autoHeld = null;
 try { autoOn = localStorage.getItem('auto-end') !== 'off'; } catch (_) {}
 
-const mustChoose = () => !canEnd() || S.mode || S.bonus || legalSteps().length > 0 || (!S.attacked && S.enemies.some(worthHitting));
-const hasOption = () => canSupply() || canShield() || canEat() || canGlass() || canEye() || hookTargets().length > 0;
+const mustChoose = () => Tutorial.active() || gearOpen || !canEnd() || S.mode || S.bonus || legalSteps().length > 0 || (!S.attacked && S.enemies.some(worthHitting));
+const hasOption = () => canSupply() || canShield() || canEat() || canGlass() || canEye() || hookTargets().length > 0 || trapSpots().length > 0;
 
 function stopAuto() {
   clearTimeout(autoTimer);
@@ -300,6 +326,7 @@ function run(fn) {
   resetFx();
   const before = S.phase;
   fn();
+  if (S.phase !== 'play') gearOpen = false;
   render();
   if (S.phase === 'play' && before !== 'play') Effects.clear(); // 새 웨이브는 이전 연출을 지우고 시작
   const busy = Effects.play(FX);
@@ -311,6 +338,7 @@ function run(fn) {
     overlayTimer = setTimeout(renderOverlay, busy + 750);
   } else renderOverlay();
   startAuto(busy);
+  Tutorial.check(FX, busy);
 }
 function act(fn) { run(() => { S.notice = ''; fn(); }); }
 
@@ -330,7 +358,7 @@ for (let i = 0; i < CELLS; i++) {
   $('board').appendChild(b);
 }
 
-const BUTTONS = { fold: foldWings, roll, bonus: rollBonus, undo, end: endTurn, hook: toggleHook, eye: useEye, witch: drinkWitch, hourglass: useHourglass, shield: useShield, burger: eatBurger };
+const BUTTONS = { trap: toggleTrap, swap: openGear, roll, bonus: rollBonus, undo, end: endTurn, hook: toggleHook, eye: useEye, witch: drinkWitch, hourglass: useHourglass, shield: useShield, burger: eatBurger };
 for (const [id, fn] of Object.entries(BUTTONS)) {
   $(id).addEventListener('click', ev => { if (ev.detail > 0) $(id).blur(); act(fn); });
 }
@@ -344,7 +372,7 @@ $('supplies').addEventListener('click', ev => {
 });
 const DIALOG = {
   reward: takeReward, discard, equip: toggleEquip, weapon: equipWeapon, buy: buyWeapon, supplybuy: buySupply,
-  skip: skipReward, cancel: cancelDiscard, next: nextWave, again: newGame
+  skip: skipReward, cancel: cancelDiscard, next: nextWave, again: newGame, close: closeGear
 };
 $('dialog').addEventListener('click', ev => {
   const el = ev.target.closest('button');
@@ -355,7 +383,7 @@ $('dialog').addEventListener('click', ev => {
 
 const MOVES = { ArrowUp:[-1,0], ArrowDown:[1,0], ArrowLeft:[0,-1], ArrowRight:[0,1], KeyW:[-1,0], KeyS:[1,0], KeyA:[0,-1], KeyD:[0,1] };
 const HOTKEYS = {
-  KeyQ: foldWings, KeyR: rollBonus, KeyZ: undo, KeyH: toggleHook, KeyG: useEye, KeyV: drinkWitch, KeyT: useHourglass, KeyF: useShield, KeyC: eatBurger,
+  KeyX: toggleTrap, KeyR: rollBonus, KeyZ: undo, KeyH: toggleHook, KeyG: useEye, KeyV: drinkWitch, KeyT: useHourglass, KeyF: useShield, KeyC: eatBurger,
   Digit1: () => selectSupply(0), Digit2: () => selectSupply(1), Digit3: () => selectSupply(2)
 };
 // 효과음 설정
@@ -376,6 +404,8 @@ document.addEventListener('keydown', ev => {
   if (ev.target.tagName === 'INPUT') return;
   if (S.phase !== 'play' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   const code = ev.code; // 한글 입력 상태에서도 동작하도록 code를 쓴다
+  if (gearOpen) { if (code === 'KeyB' || code === 'Escape') act(closeGear); return; }
+  if (code === 'KeyB') { act(openGear); return; }
   if ((code === 'Space' || code === 'Enter') && ev.target.closest('button, summary')) return;
   const move = MOVES[code];
   if (move) {
@@ -390,13 +420,14 @@ document.addEventListener('keydown', ev => {
 });
 
 function boot(data) {
-  if (data && data.S && data.S.v === 3) S = data.S; else newGame();
+  if (data && data.S && data.S.v === 4) S = data.S; else newGame();
   resetFx();
   renderSound();
   renderAuto();
   render();
   stopAuto(); // 불러온 직후에는 첫 행동 뒤부터 센다
   renderOverlay();
+  if (!Tutorial.seen()) Tutorial.start(); // 처음 온 사람에게는 튜토리얼부터
 }
-window.claude?.hot?.snapshot?.(() => ({ S }));
+window.claude?.hot?.snapshot?.(() => ({ S: Tutorial.saved() || S }));
 if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data);

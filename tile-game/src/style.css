@@ -158,3 +158,25 @@ details ul{padding-left:18px;margin:8px 0 0}
 .loadout strong{display:block;font-size:.9rem;line-height:1.4}
 .loadout li span{display:block;color:var(--dim);font-size:.8rem;line-height:1.45}
 .loadout .none{margin:0;color:var(--dim);font-size:.8rem}
+h1{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 10px}
+h1 .sprite{width:30px;height:30px;align-self:center}
+h1 small{font-family:var(--body);font-size:.9rem;color:var(--dim)}
+.web{inset:2px}
+.web .sprite,.trapped .sprite{display:block;width:100%;height:100%}
+.web .sprite{opacity:.75}
+.trapped{left:14%;top:14%;width:72%;height:72%}
+.rooted{right:2px;bottom:2px;min-width:1.4em;padding:2px 3px;border-radius:3px;background:var(--accent);color:var(--panel);font-family:var(--display);font-size:11px;text-align:center}
+.boxhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.boxhead .boxtitle{margin:0}
+.boxhead .btn{padding:2px 12px;font-size:.82rem}
+.coach{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;background:var(--panel);border:3px solid var(--accent);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.coach>div:first-child{flex:1 1 280px}
+.coach strong{font-family:var(--display);font-weight:400;font-size:1.2rem}
+.coach p{margin:2px 0 0}
+.coach.done{border-color:var(--moss)}
+.coachbtns{display:flex;gap:8px;flex-wrap:wrap}
+.coachbtns .btn{padding:6px 12px;font-size:.9rem}
+.coach-on{outline:4px solid var(--magic)!important;outline-offset:2px;animation:beckon 1s ease-in-out infinite!important}
+.cell.coach-on{outline-offset:-4px}
+@keyframes beckon{50%{outline-color:var(--flame)}}
+@media (prefers-reduced-motion:reduce){.coach-on{animation:none!important}}
