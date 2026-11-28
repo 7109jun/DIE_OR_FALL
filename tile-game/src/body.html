@@ -1,0 +1,65 @@
+<div class="wrap">
+  <header class="top">
+    <h1>무너지는 던전</h1>
+    <div class="sound">
+      <button class="btn" id="mute"></button>
+      <input type="range" id="volume" min="0" max="100" aria-label="효과음 크기">
+    </div>
+  </header>
+  <div class="hud" id="hud"></div>
+  <ul class="gear" id="gear" aria-label="장비"></ul>
+  <div class="main">
+    <div class="stage" id="stage">
+      <div class="board" id="board" aria-label="7x7 게임판"></div>
+      <div class="fxlayer" id="fx" aria-hidden="true"></div>
+    </div>
+    <div class="panel">
+      <div class="box">
+        <div class="dice" id="dice"></div>
+        <div class="btns">
+          <button class="btn primary" id="roll">주사위 굴리기 (Space)</button>
+          <button class="btn" id="bonus">한 번 더 (R)</button>
+          <button class="btn" id="undo">한 칸 취소 (Z)</button>
+          <button class="btn" id="end">턴 종료 (Enter)</button>
+        </div>
+        <div class="btns auto">
+          <button class="btn" id="auto"></button>
+          <button class="btn" id="autohold" disabled>이번 턴 멈춤 (Esc)</button>
+        </div>
+        <div class="btns" id="skills">
+          <button class="btn" id="fold" hidden></button>
+          <button class="btn" id="hook" hidden></button>
+          <button class="btn" id="witch" hidden></button>
+          <button class="btn" id="hourglass" hidden></button>
+          <button class="btn" id="eye" hidden></button>
+          <button class="btn" id="shield" hidden></button>
+          <button class="btn" id="burger" hidden></button>
+        </div>
+      </div>
+      <div class="box info" id="info" aria-live="polite"></div>
+      <div class="box"><div class="boxtitle">보급품</div><div class="slots" id="supplies"></div></div>
+      <div class="box"><div class="boxtitle">장비</div><div class="loadout" id="loadout"></div></div>
+      <div class="box"><ul class="log" id="log" aria-live="polite"></ul></div>
+      <div class="box">
+        <details>
+          <summary>규칙 보기</summary>
+          <ul>
+            <li>주사위(1~3) 두 개의 합만큼 상하좌우로 걷습니다. 한 턴에 같은 칸은 다시 밟지 못합니다. 걸음이 남아 있어도 턴을 끝낼 수 있습니다.</li>
+            <li>자동 턴 종료가 켜져 있으면 걸음을 다 쓰고 공격할 적이 없을 때 잠시 뒤 턴이 넘어갑니다. 보급품이나 스킬을 쓸 수 있으면 더 기다립니다.</li>
+            <li>3과 3이 나오면 한 번 더 굴려 걸음을 더할 수 있습니다.</li>
+            <li>무기 공격은 턴당 한 번이며 이동 전, 중간, 후 모두 가능합니다. 빨간 테두리의 적을 누르세요.</li>
+            <li>점선 칸은 턴이 끝날 때 한 단계 무너지고, 두 번 무너지면 구멍이 됩니다.</li>
+            <li>무너지는 칸은 3개로 시작해 5웨이브부터 4개, 9웨이브부터 5개입니다. 구멍 한 칸의 복구는 매 턴에서 6웨이브부터 2턴마다, 11웨이브부터 3턴마다로 느려집니다.</li>
+            <li>날개를 펼친 경우가 아니면 구멍에 빠질 때 즉사합니다. 적이 빠져도 처치로 셉니다.</li>
+            <li>적 8명 처치와 열쇠 획득을 모두 채우면 체력 3을 회복하고 보상을 고른 뒤 정비합니다.</li>
+            <li>검으로 시작합니다. 5웨이브마다 골렘이 나오고, 돌파하면 상점이 열립니다.</li>
+            <li>무기는 1개, 유물은 4개, 패시브는 3개까지 장착합니다. 유물과 패시브는 각각 5개까지 소지하며 정비 화면에서 바꿉니다.</li>
+            <li>보급품은 원하는 칸에 턴당 1개 던지며 무기 공격과 별개입니다. 상점에서 사거나 가끔 떨어지는 것을 줍습니다.</li>
+            <li>붉은 칸은 다음 적 차례에 공격받는 곳입니다. 칼 표시가 있는 적 옆에서 턴을 끝내면 맞습니다.</li>
+          </ul>
+        </details>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="over" id="over" hidden><div class="dialog" id="dialog" role="dialog" aria-modal="true"></div></div>

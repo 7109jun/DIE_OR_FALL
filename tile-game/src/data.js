@@ -1,0 +1,91 @@
+// ───── 설정과 데이터 (수치 조정은 이 파일에서) ─────
+const N = 7, CELLS = N * N;
+
+const CFG = {
+  maxHp: 10, clearHeal: 3, goal: 8,
+  maxEnemies: 4, startEnemies: 3,
+  bossEvery: 5,
+  // 붕괴: collapseStep 웨이브마다 1칸 늘고, 복구: refillStep 웨이브마다 간격이 1턴 늘어난다
+  collapse: 3, collapseStep: 4, collapseMax: 5, refillStep: 5, refillMaxGap: 3,
+  wingSteps: 5, poleGap: 2,
+  golemFallDamage: 4,
+  zombieHp: 6, zombieAtk: 1, maxZombies: 2,
+  cooldown: { hook: 3, eye: 3, burger: 6, witch: 6 },
+  burgerRate: 0.7, vitalBonus: 5, eyeDice: 4,
+  witchTurns: 3, witchPower: 2, witchRange: 1,
+  limit: { relic: { equip: 4, hold: 5 }, passive: { equip: 3, hold: 5 } },
+  zix: { kill: 10, golem: 100, magnet: 1.5, emptyReward: 50 },
+  price: { weapon: 200, upgrade: [150, 250] },
+  supplySlots: 3, dropChance: 0.12,
+  bombDamage: 4, boltDamage: 5, fireDamage: 2, fireTurns: 2
+};
+
+// hp는 1~5웨이브 기준이며 5웨이브를 넘길 때마다 hpGrow만큼 늘어난다
+const TYPES = {
+  chaser: { name:'추적자', hp:2,  hpGrow:1, atk:3, desc:'매 턴 한 칸 다가오고, 옆에 있으면 공격합니다.' },
+  archer: { name:'궁수',   hp:2,  hpGrow:1, atk:3, desc:'3칸 안의 일직선에 들어오면 조준하고 다음 차례에 쏩니다. 화살은 다른 적도 맞힙니다.' },
+  ghost:  { name:'유령',   hp:2,  hpGrow:1, atk:3, desc:'구멍 위를 지나다닙니다. 흐릿한 턴에는 공격하지 못합니다.' },
+  heavy:  { name:'중갑병', hp:5,  hpGrow:1, atk:3, desc:'두 턴에 한 번 움직입니다. 파란 방패가 있는 정면의 무기 공격을 막습니다.' },
+  golem:  { name:'골렘',   hp:12, hpGrow:3, atk:4, desc:'두 턴에 한 번 상하좌우 타일을 무너뜨립니다. 발밑이 무너지면 피해 4를 입고 옮겨 갑니다.' }
+};
+
+// shape: diamond(마름모) 또는 line(직선). min~max는 닿는 거리
+const WEAPONS = {
+  sword: { label:'검', tiers: [
+    { icon:'dagger',    name:'단검',        shape:'diamond', max:2, dmg:2, desc:'피해 2. 마름모 2칸.' },
+    { icon:'longsword', name:'긴 검',       shape:'diamond', max:2, dmg:3, splash:2, desc:'피해 3. 대상의 상하좌우 적에게 피해 2.' },
+    { icon:'firesword', name:'파이어 소드', shape:'diamond', max:2, dmg:3, splash:2, crack:'target', desc:'긴 검의 효과에 더해 대상의 타일에 금을 냅니다.' }
+  ]},
+  bow: { label:'활', tiers: [
+    { icon:'bow',  name:'활',        shape:'line', min:2, max:4, dmg:2, desc:'피해 2. 직선 2~4칸의 첫 번째 적.' },
+    { icon:'ubow', name:'유니티 활', shape:'line', min:2, max:4, dmg:2, pierce:true, desc:'피해 2. 직선 4칸 안의 적을 모두 관통합니다.' },
+    { icon:'gun',  name:'총',        shape:'line', min:2, max:6, dmg:4, pierce:true, ignoreShield:true, desc:'피해 4. 직선 끝까지 관통하고 방패도 뚫습니다. 바로 옆은 조준 불가.' }
+  ]},
+  fist: { label:'주먹', tiers: [
+    { icon:'fist',    name:'주먹', shape:'line', max:1, dmg:2, push:1, desc:'피해 2. 옆의 적을 1칸 밀칩니다. 방패에 막혀도 밀립니다.' },
+    { icon:'knuckle', name:'너클', shape:'line', max:1, dmg:3, push:2, desc:'피해 3. 옆의 적을 2칸 밀칩니다. 방패에 막혀도 밀립니다.' }
+  ]},
+  spear: { label:'창', tiers: [
+    { icon:'spear',       name:'창',   shape:'line', max:2, dmg:2, pierce:true, desc:'피해 2. 직선 2칸을 동시에 찌릅니다.' },
+    { icon:'longspear',   name:'장창', shape:'line', max:3, dmg:3, pierce:true, desc:'피해 3. 직선 3칸을 동시에 찌릅니다.' },
+    { icon:'dragonspear', name:'용창', shape:'line', max:3, dmg:4, pierce:true, dash:true, desc:'피해 4. 직선 3칸을 찌르고 맞은 적 너머로 돌진합니다.' }
+  ]},
+  hammer: { label:'망치', tiers: [
+    { icon:'hammer',      name:'망치',      shape:'line', max:1, dmg:3, crack:'target', desc:'피해 3. 옆의 적을 내리치고 타일에 금을 냅니다.' },
+    { icon:'earthhammer', name:'대지 망치', shape:'line', max:1, dmg:4, crack:'cross',  desc:'피해 4. 대상과 상하좌우 타일에 금을 냅니다. 내 타일은 제외.' }
+  ]},
+  whip: { label:'채찍', tiers: [
+    { icon:'whip',      name:'채찍',      shape:'line', max:3, dmg:2, pull:1, desc:'피해 2. 직선 3칸의 적을 1칸 끌어당깁니다.' },
+    { icon:'thornwhip', name:'가시 채찍', shape:'line', max:3, dmg:3, pull:2, desc:'피해 3. 직선 3칸의 적을 2칸 끌어당깁니다.' }
+  ]},
+  boomerang: { label:'부메랑', tiers: [
+    { icon:'boomerang', name:'부메랑',   shape:'line', max:3, dmg:2, pierce:true, returns:true, desc:'피해 2. 직선 3칸을 타격하고, 턴이 끝나면 내 위치로 돌아오며 다시 타격합니다.' },
+    { icon:'twinboom',  name:'쌍부메랑', shape:'line', max:3, dmg:3, pierce:true, returns:true, both:true, desc:'피해 3. 앞뒤 두 방향으로 던지고 둘 다 돌아옵니다.' }
+  ]}
+};
+
+const ITEMS = {
+  vamp:      { type:'relic', icon:'fang',   name:'뱀파이어의 장식', desc:'무기로 피해를 준 적 하나당 체력 1 회복.' },
+  hook:      { type:'relic', icon:'hook',   name:'모험가의 갈고리', desc:'상하좌우 원하는 칸으로 직선 이동. 구멍은 넘고 적은 못 넘습니다. 쿨타임 3턴.' },
+  eye:       { type:'relic', icon:'eye',    name:'도박사의 눈',     desc:'굴린 뒤 이동 전에 4개를 더 굴려 6개 중 2개를 고릅니다. 쿨타임 3턴.' },
+  hourglass: { type:'relic', icon:'hourglass', name:'시간의 모래시계', desc:'웨이브당 1회, 이어지는 적 차례를 건너뜁니다.' },
+  wings:     { type:'relic', icon:'wings', name:'날개',            desc:'주사위 없이 매 턴 최대 5칸을 날고 구멍을 무시합니다. 펼친 동안 무기 공격 불가. 접으면 이번 웨이브는 다시 못 폅니다.' },
+  magnet:    { type:'relic', icon:'magnet', name:'ZIX$ 자석',       desc:'처치로 얻는 ZIX$가 50% 늘어납니다.' },
+  witch:     { type:'relic', icon:'potion', name:'마녀의 음료수',   desc:'굴리기 전에 마시면 3턴 동안 걸음이 절반(올림), 피해 2배, 사거리 +1. 쿨타임 6턴.' },
+  necro:     { type:'passive', icon:'staff',  name:'네크로맨서 지팡이', desc:'쓰러뜨린 적이 약한 좀비로 일어납니다. 최대 2마리. 골렘과 낙사는 제외.' },
+  shield:    { type:'passive', icon:'shield', name:'용사의 방패',   desc:'무기 공격 대신 사용해 이어지는 적 차례의 첫 공격을 패리합니다.' },
+  pole:      { type:'passive', icon:'pole',   name:'장대',          desc:'일직선의 구멍을 최대 2칸까지 뛰어넘습니다. 한 번 넘는 데 걸음 1을 씁니다.' },
+  vital:     { type:'passive', icon:'plus',   name:'체력 +5',       desc:'장착한 동안 최대 체력과 현재 체력이 5 늘어납니다.' },
+  burger:    { type:'passive', icon:'burger', name:'치즈버거',      desc:'최대 체력의 70%를 회복합니다. 쿨타임 6턴.' },
+  chain:     { type:'passive', icon:'chain',  name:'연속 베기',     desc:'공격으로 적을 처치하면 공격 기회를 한 번 더 얻습니다. 턴당 1회.' },
+  berserk:   { type:'passive', icon:'rage',   name:'광전사',        desc:'체력이 절반 이하이면 무기 피해가 1 늘어납니다.' }
+};
+
+const KIND = { relic:'유물', passive:'패시브' };
+
+const SUPPLIES = {
+  bomb:    { icon:'bomb',    name:'폭탄',          price:60, desc:'던진 다음 턴이 끝날 때 3x3 폭발. 피해 4와 타일에 금. 나도 맞습니다.' },
+  bolt:    { icon:'bolt',    name:'번개 두루마리', price:50, desc:'적 하나에게 즉시 피해 5. 방패를 무시합니다.' },
+  molotov: { icon:'molotov', name:'화염병',        price:50, desc:'십자 5칸에 2턴간 불. 불이 붙을 때와 들어설 때 피해 2. 나도 맞습니다.' },
+  repair:  { icon:'repair',  name:'복구 두루마리', price:30, desc:'2x2 타일을 완전히 복구합니다.' }
+};
