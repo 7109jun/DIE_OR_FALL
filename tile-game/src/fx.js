@@ -135,6 +135,7 @@ const Effects = (() => {
         { delay: d + 60, duration: 420, fill: 'backwards' });
       particles(e.pos, 'red', 8, d + 80);
       if (e.zix) { popText(e.pos, `+${e.zix} ZIX$`, 'zix', d + 220); SFX.play('coin', (d + 240) / 1000); }
+      if (e.dark) popText(e.pos, `+${e.dark} Dark`, 'dark', d + 520);
       SFX.play('kill', (d + 60) / 1000);
     },
     hurt: (e, d) => { flash(e.pos, 'red', d, 380); popText(e.pos, `-${e.n}`, 'dmg big', d); shake(8, d); document.body.animate?.([{ boxShadow: 'inset 0 0 90px var(--blood)' }, { boxShadow: 'inset 0 0 0 var(--blood)' }], { delay: d, duration: 350 }); SFX.play('hurt', d / 1000); },
@@ -175,6 +176,14 @@ const Effects = (() => {
     trap: (e, d) => { popText(e.pos, '덫', 'info', d); ring(e.pos, 'impact', d, 1.6); particles(e.pos, 'spark', 8, d); SFX.play('block', d / 1000); },
     charge: (e, d) => { ring(e.pos, 'impact', d, 2); shake(8, d); SFX.play('slam', d / 1000); },
     revive: (e, d) => { ring(e.pos, 'green', d + 200, 1.6); particles(e.pos, 'green', 8, d + 200); SFX.play('revive', (d + 200) / 1000); },
+    split: (e, d) => { ring(e.pos, 'green', d, 1.8); particles(e.pos, 'green', 10, d, 1.1); popText(e.pos, e.to >= 0 ? '분열' : '재생', 'heal', d + 100); SFX.play('revive', d / 1000); },
+    side: (e, d) => {
+      if (e.id === 'pistol') { beam(e.from, e.to, 'shot', d, 340); shake(5, d); SFX.play('gun', d / 1000); return; }
+      fly([e.from, e.to], e.id, d, BEAT, e.id === 'shuriken' ? 720 : 360);
+      SFX.play(e.id === 'shuriken' ? 'boomerang' : 'swing', d / 1000);
+    },
+    turret: (e, d) => { beam(e.from, e.to, 'shot', d, 260); SFX.play('gun', d / 1000); },
+    magnet: (e, d) => { ring(e.pos, 'magic', d, 5); ring(e.pos, 'magic', d + 120, 3); SFX.play('hook', d / 1000); },
     clear: (e, d) => SFX.play('clear', (d + 250) / 1000),
     dead: (e, d) => SFX.play('death', (d + 150) / 1000),
     buy: (e, d) => SFX.play('buy', d / 1000),

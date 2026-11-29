@@ -1,6 +1,6 @@
 <div class="wrap">
   <header class="top">
-    <h1 id="title">Die or Fall <small>무너지는 던전 v1.1</small></h1>
+    <h1 id="title">Die or Fall <small>무너지는 던전 v1.2</small></h1>
     <div class="sound">
       <button class="btn" id="learn">튜토리얼</button>
       <button class="btn" id="mute"></button>
@@ -36,6 +36,11 @@
           <button class="btn" id="autohold" disabled>이번 턴 멈춤 (Esc)</button>
         </div>
         <div class="btns" id="skills">
+          <button class="btn" id="side" hidden></button>
+          <button class="btn" id="turret" hidden></button>
+          <button class="btn" id="mend" hidden></button>
+          <button class="btn" id="upgrade" hidden></button>
+          <button class="btn" id="clone" hidden></button>
           <button class="btn" id="trap" hidden></button>
           <button class="btn" id="hook" hidden></button>
           <button class="btn" id="witch" hidden></button>
@@ -62,8 +67,13 @@
             <li>날개를 장착한 경우가 아니면 구멍에 빠질 때 즉사합니다. 적이 빠져도 처치로 셉니다.</li>
             <li>적 8명 처치와 열쇠 획득을 모두 채우면 체력 3을 회복하고 보상을 고른 뒤 정비합니다.</li>
             <li>복구 두루마리가 3턴마다 하나씩 바닥에 떨어집니다.</li>
-            <li>검으로 시작합니다. 5웨이브마다 보스(골렘, 거대 거미, 할로윈의 기사 순)가 나오고, 상점은 2웨이브마다 열립니다.</li>
-            <li>무기는 1개, 유물은 4개, 패시브는 3개까지 장착합니다. 유물과 패시브는 각각 5개까지 소지합니다. 장비는 정비 화면이나 전투 중 '바꾸기'에서 몇 번이든 바꿀 수 있습니다. 날개는 주사위를 굴리기 전에 장착하고, 날거나 공격하기 전에 바닥 위에서만 해제합니다.</li>
+            <li>검으로 시작합니다. 5웨이브마다 보스(골렘, 거대 거미, 할로윈의 기사 순)가 나오고, 상점은 2웨이브마다 열립니다. 30웨이브, 60웨이브처럼 30의 배수에는 전기톱의 기사가 나옵니다.</li>
+            <li>슬라임은 4웨이브부터 나옵니다. 쓰러뜨리면 갈라지거나 되살아나므로 구멍에 떨어뜨려야 죽습니다.</li>
+            <li>전기톱의 기사(체력 70)는 돌진으로만 공격하고 용병을 부릅니다. 용병은 다가온 그 턴에 바로 벱니다. 한 칸 떨어져 턴을 끝내도 맞을 수 있습니다.</li>
+            <li>보조 무기는 상점에서 사서 1개를 장착합니다. 주 무기와 별개로 턴당 한 번 쓰며 각자 쿨타임이 있습니다. 날개를 펼치면 쓸 수 없습니다.</li>
+            <li>Dark ZIX$는 주 무기로 직접 쓰러뜨렸을 때만 얻습니다. 상점 맨 끝의 Dark ZIX$ 상점에서 장착 한도, 소지 한도, 보급품 칸, 최대 체력을 늘립니다.</li>
+            <li>터렛은 옆 칸에 설치합니다. 분신은 장비 창에서 유물, 패시브, 보급품을 따로 맡깁니다. 둘 다 웨이브가 끝나면 사라집니다.</li>
+            <li>시작 한도는 무기 1개, 유물 장착 4개, 패시브 장착 3개이고, 유물과 패시브는 각각 5개까지 소지합니다. 장비는 정비 화면이나 전투 중 '바꾸기'에서 몇 번이든 바꿀 수 있습니다. 날개는 주사위를 굴리기 전에 장착하고, 날거나 공격하기 전에 바닥 위에서만 해제합니다.</li>
             <li>보급품은 원하는 칸에 턴당 1개 던지며 무기 공격과 별개입니다. 상점에서 사거나 가끔 떨어지는 것을 줍습니다.</li>
             <li>붉은 칸은 다음 적 차례에 공격받는 곳입니다. 칼 표시가 있는 적 옆에서 턴을 끝내면 맞습니다.</li>
           </ul>

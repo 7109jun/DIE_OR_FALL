@@ -180,3 +180,18 @@ h1 small{font-family:var(--body);font-size:.9rem;color:var(--dim)}
 .cell.coach-on{outline-offset:-4px}
 @keyframes beckon{50%{outline-color:var(--flame)}}
 @media (prefers-reduced-motion:reduce){.coach-on{animation:none!important}}
+
+/* 30웨이브 이후의 판: 밝은 바탕은 그대로 두고 타일 색만 붉게 바꾼다 */
+.stage.deep{--stone:#e8c7ba;--stone-hi:#f5ded5;--stone-lo:#c99a8a;--grout:#a8685c;--void:#4a2b33}
+.hud .dark b { color: var(--magic); }
+.cell .tag { position: absolute; left: 2px; top: 2px; z-index: 2; padding: 0 3px; border-radius: 3px; background: var(--magic); color: #fff; font: 700 10px/13px system-ui, sans-serif; font-style: normal; pointer-events: none; }
+.cell .tag.up { background: var(--flame); }
+.text.dark span { color: var(--magic); font-size: 1rem; }
+.dialog p.bad { color: var(--blood); }
+.cell .target.aim { border: 3px dashed var(--steel); }
+.darkentry { margin-top: 18px; }
+.darkbtn { display: inline-flex; align-items: center; gap: 8px; border-color: var(--magic); color: var(--magic); }
+.clonegear { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 8px 0; }
+.clonegear .art { width: 32px; height: 32px; }
+.clonegear label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; text-align: left; flex: 1 1 130px; }
+.clonegear select { font: inherit; font-size: 14px; padding: 6px; border-radius: 6px; border: 1px solid var(--steel); background: var(--panel); color: inherit; }

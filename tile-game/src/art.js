@@ -1,6 +1,15 @@
 // ───── 도트 그래픽 (12x12, '.'은 투명) ─────
 const PALETTE = { k:'#0b0c12', w:'#f2efe4', g:'#aab2c5', d:'#626b82', r:'#ff5d5d', y:'#ffd257', o:'#c47a2c', b:'#4f8fe0', n:'#2f4f8a', s:'#e9b98f', m:'#8a6a58', p:'#c9a6ff', t:'#9aa08a', e:'#767c68', z:'#78b86a' };
 const ART = {
+  slime: ['............','............','....kkkk....','..kkzzzzkk..','.kzwwzzzzzk.','.kzwzzzzzzk.','kzzkkzzkkzzk','kzzkkzzkkzzk','kzzzzzzzzzzk','kzzzkkkkzzzk','.kzzzzzzzzk.','..kkkkkkkk..'],
+  merc: ['...kkkk.....','..kddddk....','..kdrrdk....','..kssssk.kk.','...kssk.kwgk','..kmmmmkkgwk','.kmmmmmmkwgk','.kskmmmkokgk','..kkddkoooyk','...kddkkkkk.','...kdkdk....','..kkk.kkk...'],
+  saw: ['..k....k..kk','..kkkkkk.kwk','.kddddddkkgk','.kdrrdrrdkwk','.kddddddkkgk','..kdkkdk.kwk','.kkddddkkkgk','kddrddrddoyk','kdkrrrrkoook','.k.dddd.kkk.','..kd..dk....','.kkk..kkk...'],
+  turret: ['............','.....kkkkkkk','.....kgggggk','...kkkkkkkk.','..kdddddk...','..kdryddk...','..kdddddk...','...kkkkk....','....kok.....','...ko.ok....','..ko.k.ok...','.kk..k..kk..'],
+  lodestone: ['.....kk.....','....kppk....','...kk..kk...','..k.kkkk.k..','.kkkppppkkk.','kp.kpwwpk.pk','kp.kpwwpk.pk','.kkkppppkkk.','..k.kkkk.k..','...kk..kk...','....kppk....','.....kk.....'],
+  warp: ['............','.kkkkkkkkkk.','kwwwwwwwwwwk','.kkkkkkkkkk.','..kwwpppwk..','..kwpwwwpk..','..kwpwppwk..','..kwpwwpwk..','..kwwppwwk..','.kkkkkkkkkk.','kwwwwwwwwwwk','.kkkkkkkkkk.'],
+  shuriken: ['.....kk.....','.....kgk....','.....kgk....','....kkggk...','kk.kggggk...','kggggkkggkk.','.kkggkkggggk','...kggggk.kk','...kggkk....','....kgk.....','....kgk.....','.....kk.....'],
+  pickaxe: ['...kkkkk....','..kgggggkk..','...kkkkgggk.','.......kggk.','......kokgk.','.....kok.kk.','....kok.....','...kok......','..kok.......','.kok........','kok.........','kk..........'],
+  pistol: ['............','............','kkkkkkkkkkk.','kgggggggggdk','kdddddddddk.','.kkkddkkkk..','...kmmk.k...','..kmmk..k...','..kmmkkk....','.kmmk.......','.kmmk.......','..kk........'],
   shaman: ['....pppp....','...kppppk.y.','..kppppppkyk','..kpkkkkpkyk','..kpkykykk.k','..kppkkppk.o','..kppwwppkso','.kpppppppppo','.kpnppppnk.o','.kpppppppk.o','.kppnppnpk.o','..kkkkkkk..k'],
   sniper: ['....kkkk....','...kzzzzk...','..kzzzzzzk..','..kzsssszk..','..kzskrrkk..','...kzsszk...','kkkkkzzkkkkk','kmmddddddddk','kmmkzzzzk...','.kk.kzzzk...','....kdkdk...','...kkk.kkk..'],
   spider: ['k....kk....k','dk..kppk..kd','.dk.kppk.kd.','..dkkddkkd..','kk.kddddk.kk','.ddkdrdrkdd.','...kddddk...','.ddkdrrdkdd.','dk..kwwk..kd','k..dk..kd..k','..dk....kd..','.k........k.'],
@@ -59,6 +68,10 @@ const ART = {
   heart:  ['............','..kk...kk...','.krrk.krrk..','krwrrkrrrrk.','krrrrrrrrrk.','krrrrrrrrrk.','.krrrrrrrk..','..krrrrrk...','...krrrk....','....krk.....','.....k......','............'],
   strike: ['.........kkk','........kwwk','.......kwwk.','......kwwk..','.....kwwk...','.kk.kwwk....','.kykwwk.....','..kywk......','..koyk......','.kokkyk.....','kok..kk.....','kk..........']
 };
+// 색만 바꿔 만드는 그림
+ART.clone = ART.player.map(line => line.replace(/b/g, 'p').replace(/n/g, 'd'));
+ART.darkcoin = ART.coin.map(line => line.replace(/y/g, 'p').replace(/o/g, 'n').replace(/w/g, 'g'));
+
 const cache = {};
 function sprite(name, cls = 'sprite', attrs = '') {
   if (!cache[name]) {

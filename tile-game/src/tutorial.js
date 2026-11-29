@@ -91,7 +91,7 @@ const Tutorial = (() => {
   function redraw() {
     stopAuto();
     clearTimeout(overlayTimer);
-    gearOpen = false;
+    gearOpen = darkOpen = false;
     Effects.clear();
     resetFx();
     render();
