@@ -69,8 +69,8 @@ test('날개는 이동 전에만 교체', () => { arena(); S.items = ['wings']; 
 test('날개는 난 뒤나 구멍 위에서 벗기 불가', () => { wingArena(); S.tiles[25] = 0; step(25); assert(!canToggle('wings')); S.frozen = true; S.warn = []; endTurn(); assert(!canToggle('wings')); });
 test('날아서 취소하면 벗기 가능', () => { wingArena(); step(25); assert(!canToggle('wings')); undo(); assert(canToggle('wings')); });
 test('죽은 뒤에는 교체 불가', () => { arena(); S.items = ['vamp']; S.phase = 'dead'; toggleEquip('vamp'); assert(!has('vamp')); });
-test('보스 순서', () => { assert.deepEqual([5,10,15,20,25,30].map(f => bossType(f)), ['golem','spider','knight','golem','spider','saw']); assert.equal(bossType(35), 'golem'); assert.equal(bossType(60), 'saw'); newGame(); S.floor = 10; newFloor(); assert(S.enemies.some(e => e.type === 'spider') && !S.hasKey && S.key === null); });
-test('보스는 열쇠를 떨어뜨림', () => { for (const type of BOSSES) { arena(); const a = put(type, 10); hurt(a, 99, 'weapon'); assert(S.key !== null, type); } });
+test('보스 순서', () => { assert.deepEqual([5,10,15,20,25,30].map(f => bossType(f)), ['golem','spider','knight','bomber','shadow','saw']); assert.equal(bossType(55), 'golem'); assert.equal(bossType(60), 'saw'); newGame(); S.floor = 10; newFloor(); assert(S.enemies.some(e => e.type === 'spider') && !S.hasKey && S.key === null); });
+test('보스는 열쇠를 떨어뜨림', () => { for (const type of BOSSES.filter(t => t !== 'shadow')) { arena(); const a = put(type, 10); hurt(a, 999, 'weapon'); assert(S.key !== null, type); } });
 test('보스는 밀리지 않음', () => { arena('fist'); const a = put('spider', 25); attack(a); assert.equal(a.pos, 25); });
 test('일반 적 등장 제한', () => { for (let k = 0; k < 200; k++) { newGame(); S.floor = 4; S.enemies = []; for (let n = 0; n < 8; n++) spawn(); const c = t => S.enemies.filter(e => e.type === t).length; assert(c('sniper') <= 2 && c('shaman') <= 1); } });
 // 다음 적 차례에 새로 생긴 적이 끼어들지 않게 지정한 적만 남긴다
@@ -134,16 +134,55 @@ test('자석은 2턴마다', () => { arena('sword', 0, ['lodestone']); const a =
 test('순간이동', () => { arena(); S.key = 0; S.path = [snapshot()]; throwAt('warp', 0); assert(S.player === 0 && S.hasKey && !canUndo() && !S.supplies.length); });
 test('순간이동 불가 칸', () => { arena(); S.tiles[0] = 0; put('chaser', 1); throwAt('warp', 0); throwAt('warp', 1); assert(S.player === 24 && S.supplies.length === 1); });
 test('분신 ZIX 자석은 한 번만', () => { arena('sword', 0, ['magnet', 'clone']); setCloneGear(0, 'relic', 'magnet'); setCloneGear(1, 'relic', 'magnet'); summonClones(); S.zix = 0; hurt(put('chaser', 3), 9, 'weapon'); assert.equal(S.zix, 15); });
+// ───── v1.3 ─────
+function special(i, type, extra = {}) { S.special[i] = { type, ...extra }; }
+function bossArena(type) { newGame(); S.floor = type === 'bomber' ? 20 : 25; newFloor(); S.warn = []; }
+test('특수 타일은 2웨이브부터', () => { for (let k = 0; k < 200; k++) { newGame(); assert.equal(Object.keys(S.special).length, 0); S.floor = k % 2 ? 2 : 12; newFloor(); const keys = Object.keys(S.special).map(Number); assert(keys.length >= (k % 2 ? 4 : 6)); assert(keys.every(i => i !== S.player && i !== S.key)); const portals = keys.filter(i => S.special[i].type === 'portal'); assert(portals.length === 0 || portals.length === 2 && S.special[portals[0]].pair === portals[1]); assert(keys.filter(i => S.special[i].type === 'barrel').length <= 2); } });
+test('얼음은 한 칸 더', () => { arena(); special(25, 'ice'); ready(2); step(25); assert(S.player === 26 && S.steps === 1); undo(); assert.equal(S.player, 24); });
+test('얼음은 구멍 앞에서 멈춤', () => { arena(); special(25, 'ice'); S.tiles[26] = 0; ready(2); step(25); assert(S.player === 25 && playing()); });
+test('얼음이 이어지면 계속', () => { arena(); special(25, 'ice'); special(26, 'ice'); ready(2); step(25); assert.equal(S.player, 27); });
+test('얼음 위의 열쇠는 줍고 지나감', () => { arena(); special(25, 'ice'); S.key = 25; S.path = [snapshot()]; ready(2); step(25); assert(S.hasKey && S.player === 26); undo(); assert(!S.hasKey && S.key === 25 && S.player === 24); });
+test('밀린 적은 얼음에서 구멍으로', () => { arena('fist'); special(26, 'ice'); S.tiles[27] = 0; const a = put('heavy', 25); a.face = [1,0]; attack(a); assert.equal(S.kills, 1); });
+test('적은 스스로 구멍으로 미끄러지지 않음', () => { arena(); S.player = 24; special(25, 'ice'); S.tiles[24] = 2; const a = put('chaser', 26); S.tiles[25] = 2; assert(!deadly(a, 25)); special(33, 'ice'); const b = put('chaser', 32); S.tiles[34] = 0; assert(deadly(b, 33)); });
+test('도약판 두 칸', () => { arena(); special(23, 'spring'); ready(2); step(23); assert.equal(S.player, 21); });
+test('포탈', () => { arena(); special(25, 'portal', { pair: 3 }); special(3, 'portal', { pair: 25 }); ready(3); step(25); assert.equal(S.player, 3); });
+test('짝 포탈이 무너지면 함께 사라짐', () => { arena(); special(25, 'portal', { pair: 3 }); special(3, 'portal', { pair: 25 }); S.tiles[3] = 1; damageTile(3); assert(!S.special[25] && !S.special[3]); });
+test('유리는 한 번에 구멍', () => { arena(); special(10, 'glass'); damageTile(10); assert(S.tiles[10] === 0 && !S.special[10]); });
+test('화약통은 길을 막고 무기로 터짐', () => { arena(); special(25, 'barrel'); ready(2); assert(!legalSteps().includes(25)); assert(barrelTargets().includes(25)); const hp = S.hp; attackBarrel(25); assert(S.attacked && !S.special[25]); assert.equal(neighbors(25).concat([17,19,31,33,18,32,26,24]).filter((v, k, a) => a.indexOf(v) === k && blastCells(25).includes(v) && v !== 25 && S.tiles[v] === 1).length, 2); });
+test('화약통은 주위 2칸에 피해', () => { for (let k = 0; k < 50; k++) { arena(); S.player = 0; special(24, 'barrel'); blastCells(24).filter(i => i !== 24).forEach(i => put('heavy', i)); blowBarrel(24); assert.equal(S.enemies.filter(e => e.hp < e.maxHp).length + S.kills, 2); } });
+test('컨베이어는 턴 끝에 한 칸', () => { arena(); special(24, 'belt', { dir: [0,1] }); S.frozen = true; end(); assert.equal(S.player, 25); });
+test('컨베이어는 적을 구멍으로', () => { arena(); special(10, 'belt', { dir: [0,1] }); S.tiles[11] = 0; const a = put('heavy', 10); S.frozen = true; end(); assert(S.kills === 1 && !S.enemies.includes(a)); });
+test('컨베이어 낙사 위험 표시', () => { arena(); special(24, 'belt', { dir: [0,1] }); S.tiles[25] = 0; assert(beltRisk()); S.frozen = true; end(); assert.equal(S.phase, 'dead'); });
+test('날개는 타일 효과 없음', () => { wingArena(); special(25, 'ice'); step(25); assert.equal(S.player, 25); });
+test('마법사는 정령 2명을 부름', () => { arena(); const a = put('mage', 3); endOnly(a); assert.equal(S.enemies.filter(e => e.type === 'spirit').length, 2); assert.equal(crowd(), S.enemies.length - 2); });
+test('마법사가 쓰러지면 정령도 사라지고 처치는 1', () => { arena(); const a = put('mage', 3); endOnly(a); S.enemies = S.enemies.filter(e => e === a || e.type === 'spirit'); hurt(a, 9, 'weapon'); assert(S.enemies.length === 0 && S.kills === 1); });
+test('마법은 2칸에서 피해 2', () => { arena(); const a = put('mage', 26); a.rest = 9; endOnly(a); assert.equal(S.hp, 8); });
+test('정령은 다가와 바로 피해 3', () => { arena(); const a = put('spirit', 26); endOnly(a); assert.equal(S.hp, 7); });
+test('정령 둘', () => { arena(); const a = put('spirit', 26), b = put('spirit', 22); endOnly(a, b); assert.equal(S.hp, 4); });
+test('화염방사기는 조준 뒤 발사', () => { arena(); const a = put('flamer', 27); endOnly(a); assert(a.aim && S.hp === 10); endOnly(a); assert(S.hp <= 8 && a.aim === null && Object.values(S.fire).some(Boolean)); });
+test('화염방사기는 불에 타지 않음', () => { arena(); const a = put('flamer', 10); throwAt('molotov', 10); assert.equal(a.hp, a.maxHp); });
+test('바리케이드', () => { arena(); throwAt('barricade', 25); const a = S.allies.find(a => a.kind === 'barricade'); assert(a && a.hp === 20); ready(2); assert(!legalSteps().includes(25)); S.frozen = true; end(); assert.equal(a.hp, 19); a.hp = 1; end(); assert(!S.allies.includes(a)); });
+test('바리케이드는 적을 막고 맞음', () => { arena(); throwAt('barricade', 25); const a = S.allies[0], b = put('chaser', 26); endOnly(b); assert(a.hp < 19 && S.hp === 10); });
+test('바리케이드 빈 바닥만', () => { arena(); S.tiles[25] = 0; throwAt('barricade', 25); assert(S.supplies.length === 1 && S.allies.length === 0); });
+test('폭파달인 체력과 예고', () => { bossArena('bomber'); const e = S.enemies.find(e => e.type === 'bomber'); assert(e.hp === 150 && S.warn.length === 0); endOnly(e); assert(S.boom.length === 2); });
+test('폭파달인 자폭 피해', () => { bossArena('bomber'); const e = S.enemies.find(e => e.type === 'bomber'); S.enemies = [e]; S.special = {}; S.boom = [e.pos]; const hp = e.hp; detonate(e); assert.equal(e.hp, hp - 10); });
+test('폭파달인 처치 시 열쇠와 예고 제거', () => { bossArena('bomber'); const e = S.enemies.find(e => e.type === 'bomber'); S.boom = [0]; hurt(e, 999, 'weapon'); assert(S.key !== null && S.boom.length === 0); });
+test('그림자왕전 시작', () => { newGame(); S.weapons = { sword: 0, bow: 0 }; S.weapon = 'bow'; S.floor = 25; newFloor(); assert(shadowFight() && S.enemies.length === 1 && S.pillars.length === 8 && S.weapon === 'sword' && S.key === null && Object.keys(S.special).length === 0); assert(!spawn() && S.warn.length === 0); equipWeapon('bow'); assert.equal(S.weapon, 'sword'); damageTile(0); assert.equal(S.tiles[0], 2); assert(Array.isArray(S.beam)); });
+test('그림자왕 처치하면 돌파하고 무기 복구', () => { newGame(); S.weapons = { sword: 0, bow: 0 }; S.weapon = 'bow'; S.floor = 25; newFloor(); const e = S.enemies[0]; hurt(e, 999, 'weapon'); checkClear(); assert(S.phase === 'reward' && S.weapon === 'bow' && S.pillars.length === 0 && S.orbs.length === 0); });
+test('그림자왕 빔 4턴 뒤 구체', () => { bossArena('shadow'); const e = S.enemies[0]; for (let k = 0; k < 4; k++) { assert.equal(e.phase, 'beam'); S.hp = 10; end(); } assert(e.phase === 'orb' && S.beam === null); S.hp = 10; end(); assert(S.orbs.length === 6 || S.hp < 10); for (let k = 0; k < 3; k++) { S.hp = 10; end(); } assert(e.phase === 'beam' && S.beam); });
+test('빔 피해 3과 기둥 가림', () => { bossArena('shadow'); S.player = 27; S.pillars = []; S.beam = beamCells(2); S.enemies[0].angle = 2; S.path = [snapshot()]; end(); assert.equal(S.hp, 7); S.pillars = [25]; assert(!beamCells(2).includes(27)); });
+test('그림자왕 길게 싸워도 안전', () => { for (let k = 0; k < 100; k++) { bossArena('shadow'); for (let n = 0; n < 40 && playing(); n++) { S.hp = 10; end(); const units = [S.player, ...S.enemies.map(e => e.pos), ...S.pillars]; assert.equal(new Set(units).size, units.length); assert(S.tiles.every(t => t === 2)); assert(neighbors(S.player).some(i => !pillarAt(i))); } } });
+test('그림자왕전에는 복구 두루마리가 안 나옴', () => { bossArena('shadow'); for (let n = 0; n < 12; n++) { S.hp = 10; end(); assert(!S.drops.some(d => d.id === 'repair')); } });
 console.log('rules passed', count);
 
 // 자동 플레이
-const bad = new Set(), st = { runs: 1500, turns: 0, clears: 0, maxWave: 1, traps: 0, clones: 0, turrets: 0, side: new Set(), bosses: new Set(), weapons: new Set(), used: new Set() };
+const bad = new Set(), st = { runs: 1500, turns: 0, clears: 0, maxWave: 1, traps: 0, barrels: 0, mages: 0, clones: 0, turrets: 0, side: new Set(), bosses: new Set(), weapons: new Set(), used: new Set() };
 function check(w) {
   if (!playing()) return;
   const units = [S.player, ...S.enemies.map(e => e.pos), ...S.allies.map(a => a.pos)];
   if (new Set(units).size !== units.length) bad.add(w + ': overlap');
   if (S.tiles[S.player] <= 0 && !flying()) bad.add(w + ': player on hole');
-  if (S.enemies.some(e => e.type !== 'ghost' && S.tiles[e.pos] <= 0)) bad.add(w + ': enemy floating');
+  if (S.enemies.some(e => !flyer(e) && S.tiles[e.pos] <= 0)) bad.add(w + ': enemy floating');
   const kinds = k => S.allies.filter(a => a.kind === k).length;
   if (S.allies.some(a => S.tiles[a.pos] <= 0 && !gearHas(a, 'wings'))) bad.add(w + ': ally on hole');
   if (S.allies.some(a => !(a.hp > 0) || a.hp > (a.maxHp || 99))) bad.add(w + ': ally hp');
@@ -151,11 +190,18 @@ function check(w) {
   if (S.enemies.filter(e => e.type === 'slime').length > 4 || S.enemies.filter(e => e.type === 'merc').length > 4) bad.add(w + ': enemy count');
   if (S.zix < 0 || S.dark < 0) bad.add(w + ': money');
   if (S.key !== null && S.tiles[S.key] <= 0) bad.add(w + ': key in hole');
-  if (!S.hasKey && S.key === null && !S.enemies.some(isBoss)) bad.add(w + ': key lost');
+  if (!shadowFight() && !S.hasKey && S.key === null && !S.enemies.some(isBoss)) bad.add(w + ': key lost');
   if (S.drops.length > 6 || new Set(S.drops.map(d => d.pos)).size !== S.drops.length || S.drops.some(d => S.tiles[d.pos] <= 0)) bad.add(w + ': drops');
   if (S.traps.length > 2 || S.traps.some(i => S.tiles[i] <= 0)) bad.add(w + ': traps');
   if (S.webs.length > 8 || S.webs.some(i => S.tiles[i] <= 0)) bad.add(w + ': webs');
   if (S.enemies.some(e => !(e.hp > 0))) bad.add(w + ': dead enemy');
+  if ([...units, ...S.pillars].some(i => barrelAt(i)) || units.some(pillarAt)) bad.add(w + ': in obstacle');
+  if (Object.keys(S.special).some(i => S.tiles[i] <= 0)) bad.add(w + ': special on hole');
+  if (Object.values(S.special).some(s => s.type === 'portal' && S.special[s.pair]?.type !== 'portal')) bad.add(w + ': lonely portal');
+  if (S.key !== null && barrelAt(S.key)) bad.add(w + ': key in barrel');
+  if (S.enemies.some(e => e.type === 'spirit' && e.owner !== undefined && !S.enemies.some(m => m.id === e.owner))) bad.add(w + ': orphan spirit');
+  if (shadowFight() && (S.enemies.length > 1 || S.weapon !== 'sword' || S.tiles.some(t => t < 2))) bad.add(w + ': shadow rule');
+  if (S.orbs.some(o => pillarAt(o.pos))) bad.add(w + ': orb in pillar');
   if (S.hp > S.maxHp || !(S.hp > 0)) bad.add(w + ': hp ' + S.hp);
   if (S.supplies.length > supplySlots()) bad.add(w + ': supplies');
   if (['relic', 'passive'].some(t => worn(t).length > equipLimit(t) || held(t).length > holdLimit(t))) bad.add(w + ': limit');
@@ -165,6 +211,7 @@ for (let run = 0; run < st.runs; run++) {
   const god = run % 2 === 0;
   if (run % 5 < 2) { for (const id of run % 5 ? ['clone', 'turret', 'lodestone'] : ['clone', 'turret']) { S.items.push(id); setEquip(id, true); } }
   if (run % 10 === 0) { S.floor = 29; newFloor(); S.weapons.sword = 2; }
+  if (run % 10 === 3) { S.floor = run % 20 === 3 ? 20 : 25; newFloor(); S.weapons.sword = 2; }
   // 새 장비를 아무렇게나 써 본다
   const extras = () => {
     if (!playing()) return;
@@ -186,6 +233,7 @@ for (let run = 0; run < st.runs; run++) {
     }
     if (god) { S.hp = S.maxHp; if (Math.random() < .1 && S.supplies.length < supplySlots()) S.supplies.push(pick(Object.keys(SUPPLIES))); }
     st.weapons.add(weapon().name);
+    if (S.enemies.some(e => e.type === 'mage')) st.mages++;
     S.enemies.forEach(e => { if (isBoss(e)) st.bosses.add(e.type); });
     const hit = () => { if (Math.random() < .15) useShield(); for (let k = 0; k < 2; k++) { const e = S.enemies.find(e => !S.attacked && worthHitting(e)); if (e) { attack(e); check('attack ' + weapon().name); } } };
     if (Math.random() < .5) eatBurger();
@@ -194,6 +242,8 @@ for (let run = 0; run < st.runs; run++) {
     const swap = () => { if (S.items.length && Math.random() < .2) { toggleEquip(pick(S.items)); check('swap'); } if (Math.random() < .05) { equipWeapon(pick(Object.keys(S.weapons))); check('weapon'); } };
     swap();
     extras();
+    const boom = () => { if (Math.random() < .2 && barrelTargets().length) { attackBarrel(pick(barrelTargets())); st.barrels++; check('barrel'); } };
+    boom();
     if (Math.random() < .5 && trapSpots().length) { toggleTrap(); placeTrap(pick(trapSpots())); st.traps++; check('trap'); }
     roll(); if (Math.random() < .5) rollBonus();
     if (canEye()) { useEye(); pickDie(rand(3)); pickDie(3 + rand(3)); check('eye'); }

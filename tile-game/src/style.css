@@ -42,6 +42,9 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--steel);outlin
 .guard{inset:2px;border:4px solid var(--steel);border-radius:50%}
 .piece{position:absolute;left:9%;top:9%;width:82%;height:82%;pointer-events:none}
 .piece.faded{opacity:.4}
+.piece.king{left:-6%;top:-10%;width:112%;height:112%;z-index:1}
+.cell .num,.cell .target{z-index:2}
+.cell .piece.king~.num{top:auto;bottom:-3px;right:-3px}
 .target{inset:1px;border:3px solid var(--blood);border-radius:4px}
 .num{right:2px;top:2px;min-width:1.4em;padding:2px 3px;border-radius:3px;background:var(--blood);color:var(--panel);font-family:var(--display);font-size:11px;text-align:center}
 .num.ally{background:var(--moss)}
@@ -180,6 +183,20 @@ h1 small{font-family:var(--body);font-size:.9rem;color:var(--dim)}
 .cell.coach-on{outline-offset:-4px}
 @keyframes beckon{50%{outline-color:var(--flame)}}
 @media (prefers-reduced-motion:reduce){.coach-on{animation:none!important}}
+
+.cell.sp-ice{background-color:#b9e6fb;box-shadow:inset 0 3px 0 #e6f7ff,inset 0 -3px 0 #7fbfe0;background-image:linear-gradient(135deg,transparent 22%,#fff 23% 30%,transparent 31% 52%,#fff 53% 56%,transparent 57%)}
+.cell.sp-glass{background-color:#d9f3ee;box-shadow:inset 0 0 0 3px #5fb3a4,inset 0 0 0 6px #fff;background-image:linear-gradient(45deg,transparent 58%,#fff 59% 66%,transparent 67% 72%,#fff 73% 76%,transparent 77%)}
+.cell.sp-ice.cracked{background-image:linear-gradient(63deg,transparent 47%,var(--crack-line) 48% 51%,transparent 52%),linear-gradient(152deg,transparent 58%,var(--crack-line) 59% 61%,transparent 62%)}
+.mark{left:8%;top:8%;width:84%;height:84%}
+.mark .sprite{display:block;width:100%;height:100%}
+.cell .mark.belt{left:0;top:0;width:100%;height:100%;border-radius:4px;border-top:6px solid var(--accent);background:repeating-linear-gradient(0deg,#6a738a 0 5px,#7f889e 5px 10px)}
+.mark.belt .sprite{position:absolute;left:12%;top:8%;width:76%;height:76%}
+.risk{inset:2px;border:4px solid var(--blood);border-radius:4px;background:repeating-linear-gradient(45deg,transparent 0 6px,rgba(214,47,63,.35) 6px 12px)}
+.orb{left:30%;top:30%;width:40%;height:40%;border-radius:50%;z-index:2;background:radial-gradient(circle at 35% 35%,#fff 0 12%,var(--magic) 30%,#2b1148 75%);box-shadow:0 0 0 2px #0b0c12,0 0 8px var(--magic)}
+.orb::after{content:'';position:absolute;left:35%;top:35%;width:30%;height:30%;border-radius:50%;background:#0b0c12;transform:translate(calc(var(--dx) * 150%),calc(var(--dy) * 150%))}
+.cell.beamline{box-shadow:inset 0 0 0 4px var(--magic)}
+.flash.shadow{background:var(--magic);box-shadow:0 0 16px var(--magic)}
+.beam.magic{background:var(--panel);box-shadow:0 0 0 2px var(--magic),0 0 12px var(--magic)}
 
 /* 30웨이브 이후의 판: 밝은 바탕은 그대로 두고 타일 색만 붉게 바꾼다 */
 .stage.deep{--stone:#e8c7ba;--stone-hi:#f5ded5;--stone-lo:#c99a8a;--grout:#a8685c;--void:#4a2b33}
