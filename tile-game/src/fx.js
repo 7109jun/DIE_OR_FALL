@@ -183,6 +183,15 @@ const Effects = (() => {
       SFX.play(e.id === 'shuriken' ? 'boomerang' : 'swing', d / 1000);
     },
     turret: (e, d) => { beam(e.from, e.to, 'shot', d, 260); SFX.play('gun', d / 1000); },
+    magic: (e, d) => { beam(e.from, e.to, 'magic', d, 340); ring(e.to, 'magic', d + 80, 1.5); particles(e.to, 'magic', 8, d + 80); SFX.play('skill', d / 1000); },
+    flame: (e, d) => { e.cells.forEach((i, k) => { flash(i, 'fire', d + k * 60, 420); particles(i, 'ember', 8, d + k * 60, .9); }); SFX.play('fire', d / 1000); },
+    ray: (e, d) => { e.cells.forEach(i => flash(i, 'shadow', d, 460)); shake(6, d); SFX.play('bolt', d / 1000); },
+    orb: (e, d) => {
+      if (reduced) return;
+      const a = box(e.from), b = box(e.to);
+      document.querySelectorAll(`#board .orb[data-at="${e.to}"]`).forEach(el => el.animate([{ translate: `${a.x - b.x}px ${a.y - b.y}px` }, { translate: '0 0' }], { delay: d, duration: 200, fill: 'backwards' }));
+    },
+    orbfire: (e, d) => { ring(e.pos, 'magic', d, 2.6); SFX.play('whip', d / 1000); },
     magnet: (e, d) => { ring(e.pos, 'magic', d, 5); ring(e.pos, 'magic', d + 120, 3); SFX.play('hook', d / 1000); },
     clear: (e, d) => SFX.play('clear', (d + 250) / 1000),
     dead: (e, d) => SFX.play('death', (d + 150) / 1000),

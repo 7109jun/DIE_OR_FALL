@@ -22,6 +22,15 @@ const CFG = {
   magnetEvery: 2, magnetPush: 2, magnetPull: 4,
   // 슬라임은 slimeMax마리까지 갈라진다. 전기톱의 기사는 chainsawEvery 웨이브마다, summonEvery 턴마다 용병을 부른다
   slimeMax: 4, chainsawEvery: 30, summonEvery: 2, mercMax: 4,
+  // 특수 타일: from 웨이브부터 count곳, lateFrom부터 lateCount곳 (포탈 한 쌍은 한 곳)
+  special: { from: 2, count: 4, lateFrom: 10, lateCount: 6, maxBarrels: 2 },
+  barrelTiles: 2, barrelDamage: 3, rideMax: 6,
+  barricadeHp: 20, barricadeDecay: 1,
+  mageRange: 2, spirits: 2, spiritWait: 3,
+  // 폭파달인: 매 턴 bombs곳을 예고한다. 자기 폭탄에는 selfDamage. 싸우는 동안 바닥은 폭탄으로만 부서지고 턴마다 refill칸 복구
+  bomber: { bombs: 2, selfDamage: 10, refill: 2 },
+  // 그림자왕: 빔 beamTurns턴, 구체 발사 volleys턴을 번갈아 한다
+  shadow: { pillars: 8, beamTurns: 4, volleys: 4, orbDamage: 2 },
   // from 웨이브부터 Dark ZIX$를 얻는다 (30으로 올리면 후반 전용 재화가 된다)
   dark: { from: 1, kill: 1, boss: 10 },
   burgerRate: 0.7, vitalBonus: 5, eyeDice: 4,
@@ -46,11 +55,25 @@ const TYPES = {
   knight: { name:'할로윈의 기사', boss:true, hp:14, hpGrow:3, atk:4, desc:'일직선에 서면 돌진을 예고합니다. 돌진하다 구멍에 빠지면 피해 6을 입습니다. 정면 방패는 무기 공격을 막습니다.' },
   slime:  { name:'슬라임', hp:2,  hpGrow:1, atk:2, desc:'쓰러뜨려도 갈라지거나 되살아납니다. 구멍에 떨어뜨려야 죽습니다.' },
   merc:   { name:'전기톱 용병', hp:4, hpGrow:0, atk:3, desc:'한 칸 다가온 뒤 옆에 있으면 바로 벱니다.' },
-  saw:    { name:'전기톱의 기사', boss:true, hp:70, hpGrow:0, atk:5, desc:'돌진으로만 공격합니다. 2턴마다 전기톱 용병을 부릅니다. 돌진하다 구멍에 빠지면 피해 6을 입습니다.' }
+  saw:    { name:'전기톱의 기사', boss:true, hp:70, hpGrow:0, atk:5, desc:'돌진으로만 공격합니다. 2턴마다 전기톱 용병을 부릅니다. 돌진하다 구멍에 빠지면 피해 6을 입습니다.' },
+  mage:   { name:'마법사', hp:1,  hpGrow:0, atk:2, desc:'2칸 안의 상대에게 마법을 씁니다. 정령 2명을 부립니다. 쓰러지면 정령도 사라집니다.' },
+  spirit: { name:'정령',   hp:2,  hpGrow:0, atk:3, desc:'구멍 위를 떠다니며, 다가온 턴에 바로 때립니다.' },
+  flamer: { name:'화염방사기', hp:3, hpGrow:1, atk:2, desc:'3칸 안의 일직선에 서면 조준하고 다음 차례에 불을 뿜습니다. 불길이 남습니다. 불에 타지 않습니다.' },
+  bomber: { name:'폭파달인', boss:true, hp:150, hpGrow:0, atk:3, desc:'매 턴 십자 모양의 폭탄을 2곳에 예고합니다. 자기 폭탄에 휘말리면 피해 10을 입습니다. 싸우는 동안 바닥은 폭탄으로만 부서집니다.' },
+  shadow: { name:'그림자왕', boss:true, hp:40, hpGrow:0, atk:3, desc:'회전하는 빔(피해 3)과, 8자로 움직이며 쏘는 구체 6개(피해 2)를 번갈아 씁니다.' }
 };
 
 // 보스가 나오는 순서
-const BOSSES = ['golem', 'spider', 'knight'];
+const BOSSES = ['golem', 'spider', 'knight', 'bomber', 'shadow'];
+
+const TILES = {
+  ice:    { name:'얼음',     desc:'들어서면 가던 방향으로 한 칸 더 갑니다. 나는 구멍 앞에서 멈추지만, 밀려난 적은 빠집니다.' },
+  portal: { name:'포탈',     desc:'들어서면 짝이 되는 포탈로 옮겨 갑니다.' },
+  glass:  { name:'유리',     desc:'한 번만 무너져도 구멍이 됩니다.' },
+  barrel: { name:'화약통',   desc:'때리면 터져 주변 8칸 중 2칸의 타일을 한 단계 부수고, 그 위에 피해 3을 줍니다.' },
+  spring: { name:'도약판',   desc:'들어서면 가던 방향으로 2칸 앞에 뛰어내립니다.' },
+  belt:   { name:'컨베이어', desc:'턴이 끝나면 화살표 방향으로 한 칸 밀립니다. 구멍으로도 밀립니다.' }
+};
 
 // shape: diamond(마름모) 또는 line(직선). min~max는 닿는 거리
 const WEAPONS = {
@@ -118,7 +141,8 @@ const SUPPLIES = {
   bolt:    { icon:'bolt',    name:'번개 두루마리', price:50, desc:'적 하나에게 즉시 피해 5. 방패를 무시합니다.' },
   molotov: { icon:'molotov', name:'화염병',        price:50, desc:'십자 5칸에 2턴간 불. 불이 붙을 때와 들어설 때 피해 2. 나도 맞습니다.' },
   repair:  { icon:'repair',  name:'복구 두루마리', price:30, desc:'2x2 타일을 완전히 복구합니다.' },
-  warp:    { icon:'warp',    name:'순간이동 두루마리', price:50, desc:'원하는 빈 바닥으로 이동합니다.' }
+  warp:    { icon:'warp',    name:'순간이동 두루마리', price:50, desc:'원하는 빈 바닥으로 이동합니다.' },
+  barricade: { icon:'barricade', name:'바리케이드', price:60, desc:'빈 바닥에 세워 길을 막습니다. 체력 20, 턴마다 1씩 줄어듭니다.' }
 };
 
 // 보조 무기: 주 무기와 별개로 1개를 장착하고 턴당 한 번 쓴다

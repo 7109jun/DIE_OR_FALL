@@ -1,6 +1,43 @@
-// ───── 도트 그래픽 (12x12, '.'은 투명) ─────
-const PALETTE = { k:'#0b0c12', w:'#f2efe4', g:'#aab2c5', d:'#626b82', r:'#ff5d5d', y:'#ffd257', o:'#c47a2c', b:'#4f8fe0', n:'#2f4f8a', s:'#e9b98f', m:'#8a6a58', p:'#c9a6ff', t:'#9aa08a', e:'#767c68', z:'#78b86a' };
+// ───── 도트 그래픽 (기본 12x12, 그림자왕은 24x24. '.'은 투명) ─────
+const PALETTE = { k:'#0b0c12', w:'#f2efe4', g:'#aab2c5', d:'#626b82', r:'#ff5d5d', y:'#ffd257', o:'#c47a2c', b:'#4f8fe0', n:'#2f4f8a', s:'#e9b98f', m:'#8a6a58', p:'#c9a6ff', t:'#9aa08a', e:'#767c68', z:'#78b86a', O:'#ff8a1f' };
 const ART = {
+  mage: ['.....kk.....','....kbbk....','...kbbybk...','..kbbbbbbk..','kkkkkkkkkk.y','..ksksksk.ky','..ksssssk.o.','..kwwwwwk.o.','.kbbwwwbbso.','.kbbbwbbbko.','kbbbbbbbbbk.','kkkkkkkkkkk.'],
+  spirit: ['.....k......','....kbk.....','....kbbk....','...kbwbbk...','..kbwwwbbk..','..kbkwkwbk..','.kbwkwkwwbk.','.kbwwwwwwbk.','.kbbwkkwbbk.','..kbbwwbbk..','...kkbbkk...','.....kk.....'],
+  flamer: ['....kkkk....','...kdddk....','..kdyyydk...','..kdykykk...','..kddddk....','.ookrrrk..kk','kookrrrkkkgk','kookrrrrgggk','kooktttkkkkk','.kk.kdkdk...','....kdkdk...','...kkk.kkk..'],
+  bomber: ['........yr..','.......o....','...kkkko....','..kyyyyyk...','..kysksyk...','..kssssskk..','.kkkrrrkkkk.','kddkrrrkdddk','kdwdkrkdwddk','kddddkdddddk','.kddk.kddk..','..kk...kk...'],
+  // 보스의 보스: 24x24, 흑백에 주황색 입
+  shadow: [
+    '...........kk...........',
+    '..........kwwk..........',
+    '...k......kwwk......k...',
+    '..kwk....kwwwwk....kwk..',
+    '..kwwk...kwwwwk...kwwk..',
+    '..kwwwkkkwwwwwwkkkwwwk..',
+    '..kwwwwwwwwwwwwwwwwwwk..',
+    '..kwkwwkwwkwwkwwkwwkwk..',
+    '..kkkkkkkkkkkkkkkkkkkk..',
+    '...kkkkkkkkkkkkkkkkkk...',
+    '...kkkkkkkkkkkkkkkkkk...',
+    '...kkkkkkkkkkkkkkkkkk...',
+    '...kkkkkkkkkkkkkkkkkk...',
+    '...kkkOkkkkkkkkkkOkkk...',
+    '...kkkOkkkkkkkkkkOkkk...',
+    '...kkkOkkkkkkkkkkOkkk...',
+    '...kkkOOOOOOOOOOOOkkk...',
+    '.k..kkkkkkkkkkkkkkkk..k.',
+    'kwk..kkkkkkkkkkkkkk..kwk',
+    'kwwkkwwkkkkkkkkkkwwkkwwk',
+    'kkwwkkkwwkkwwkkwwkkkwwkk',
+    'kkkkwkkkkwwkkwwkkkkwkkkk',
+    'kkkkkkkkkkkkkkkkkkkkkkkk',
+    'kk.kkk.kkk.kk.kkk.kkk.kk',
+  ],
+  barricade: ['............','kk........kk','kokkkkkkkkok','kooooooooook','kommmmmmmmok','kokkkkkkkkok','kokkkkkkkkok','kooooooooook','kommmmmmmmok','kokkkkkkkkok','ko........ok','kk........kk'],
+  barrel: ['.......ry...','......k.....','..kkkkkkkk..','.kmmmmmmmmk.','.kkkkkkkkkk.','.krrrrrrrrk.','krrrwwwwrrrk','krrrwkkwrrrk','.krrrrrrrrk.','.kkkkkkkkkk.','.kmmmmmmmmk.','..kkkkkkkk..'],
+  spring: ['............','.....kk.....','....kzzk....','...kzzzzk...','..kkkzzkkk..','....kzzk....','....kkkk....','..kkkkkkkk..','.krryyyyrrk.','.kkkkkkkkkk.','..kk....kk..','..kk....kk..'],
+  portal: ['....kkkk....','..kkppppkk..','.kppnnnnppk.','.kpnppppnpk.','kpnpnnnnpnpk','kpnpnwwnpnpk','kpnpnwwnpnpk','kpnpnnnppnpk','.kpnppppnpk.','.kppnnnnppk.','..kkppppkk..','....kkkk....'],
+  pillar: ['.kkkkkkkkkk.','.kwwwwwwwwk.','..kkkkkkkk..','...kgwgdk...','...kgwgdk...','...kgwgdk...','...kgwgdk...','...kgwgdk...','...kgwgdk...','..kkkkkkkk..','.kggggggggk.','.kkkkkkkkkk.'],
+  belt: ['............','.....kk.....','....kyyk....','...kyyyyk...','..kyykkyyk..','..kkk..kkk..','.....kk.....','....kyyk....','...kyyyyk...','..kyykkyyk..','..kkk..kkk..','............'],
   slime: ['............','............','....kkkk....','..kkzzzzkk..','.kzwwzzzzzk.','.kzwzzzzzzk.','kzzkkzzkkzzk','kzzkkzzkkzzk','kzzzzzzzzzzk','kzzzkkkkzzzk','.kzzzzzzzzk.','..kkkkkkkk..'],
   merc: ['...kkkk.....','..kddddk....','..kdrrdk....','..kssssk.kk.','...kssk.kwgk','..kmmmmkkgwk','.kmmmmmmkwgk','.kskmmmkokgk','..kkddkoooyk','...kddkkkkk.','...kdkdk....','..kkk.kkk...'],
   saw: ['..k....k..kk','..kkkkkk.kwk','.kddddddkkgk','.kdrrdrrdkwk','.kddddddkkgk','..kdkkdk.kwk','.kkddddkkkgk','kddrddrddoyk','kdkrrrrkoook','.k.dddd.kkk.','..kd..dk....','.kkk..kkk...'],
@@ -81,6 +118,6 @@ function sprite(name, cls = 'sprite', attrs = '') {
     }));
     cache[name] = rects;
   }
-  return `<svg ${attrs} class="${cls}" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">${cache[name]}</svg>`;
+  return `<svg ${attrs} class="${cls}" viewBox="0 0 ${ART[name][0].length} ${ART[name].length}" shape-rendering="crispEdges" aria-hidden="true">${cache[name]}</svg>`;
 }
 

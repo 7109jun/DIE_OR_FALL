@@ -5,8 +5,15 @@ let best = 1, overlayHtml = '', overlayTimer = null, gearOpen = false, darkOpen 
 try { best = Number(localStorage.getItem('best-floor')) || 1; } catch (_) {}
 
 // 다음 적 차례에 옆에 있으면 때리는가
-const MELEE = { chaser: () => true, slime: () => true, merc: () => true, ghost: e => e.ready, heavy: e => e.ready, golem: e => !e.charging, spider: () => true, knight: e => !e.aim && !e.rest };
+const MELEE = { spirit: () => true, chaser: () => true, slime: () => true, merc: () => true, ghost: e => e.ready, heavy: e => e.ready, golem: e => !e.charging, spider: () => true, knight: e => !e.aim && !e.rest };
 const willStrike = e => !S.frozen && !!MELEE[e.type]?.(e);
+// 마법사는 2칸 안이면 마법을 쓴다. 정령을 부를 차례는 제외
+const willCast = e => !S.frozen && e.type === 'mage' && dist(e.pos, S.player) <= CFG.mageRange &&
+  (e.rest > 0 || S.enemies.some(o => o.type === 'spirit' && o.owner === e.id));
+
+const DIR_NAMES = { '-1,0':'위', '1,0':'아래', '0,-1':'왼쪽', '0,1':'오른쪽', '-1,1':'오른쪽 위', '1,1':'오른쪽 아래', '-1,-1':'왼쪽 위', '1,-1':'왼쪽 아래' };
+const TURN = { '-1,0':0, '1,0':180, '0,-1':-90, '0,1':90 };
+const place = i => `${row(i) + 1}행 ${col(i) + 1}열`;
 
 const supplyMode = () => S.mode?.type === 'supply' ? S.supplies[S.mode.index] : null;
 
@@ -16,6 +23,7 @@ const gearNames = n => {
   return [ITEMS[g.relic]?.name, ITEMS[g.passive]?.name, SUPPLIES[g.supply]?.name].filter(Boolean).join(', ') || '장비 없음';
 };
 function describeAlly(a) {
+  if (a.kind === 'barricade') return `바리케이드 (체력 ${a.hp}/${a.maxHp}). 길을 막고 턴마다 체력이 ${CFG.barricadeDecay} 줄어듭니다. 앞을 가로막힌 적은 바리케이드를 때립니다.`;
   if (a.kind === 'turret') return `터렛 (체력 ${a.hp}/${a.maxHp}). ${CFG.turretRange}칸 안의 가장 가까운 적에게 ${S.turretUp ? '매 턴' : `${CFG.turretEvery}턴마다`} 피해 ${CFG.turretDamage}.`;
   if (a.kind === 'clone') return `분신 ${a.n + 1} (체력 ${a.hp}/${a.maxHp}, ${gearNames(a.n)}). 스스로 움직여 싸웁니다. 밟으면 자리를 바꿉니다.`;
   return `좀비 (체력 ${a.hp}). 적에게 피해 ${CFG.zombieAtk}을 줍니다. 밟으면 자리를 바꿉니다.`;
@@ -27,6 +35,19 @@ function describe(i) {
   if (e) notes.push(`${TYPES[e.type].name} (체력 ${e.hp}/${e.maxHp}${TYPES[e.type].atk ? `, 공격 ${TYPES[e.type].atk}` : ''}). ${TYPES[e.type].desc}${e.rooted ? ` 덫에 걸려 ${e.rooted}턴 동안 움직이지 못합니다.` : ''}`);
   else if (a) notes.push(describeAlly(a));
   else if (i === S.player) notes.push('플레이어.');
+  if (pillarAt(i)) return '기둥. 이동, 구체, 빔을 모두 막습니다. 적의 차례가 끝날 때마다 다른 자리로 옮겨 갑니다.';
+  const special = S.special[i];
+  if (special) {
+    const t = TILES[special.type];
+    notes.push(`${t.name}. ${t.desc}${special.type === 'belt' ? ` 방향: ${DIR_NAMES[special.dir.join()]}.` : ''}${special.type === 'portal' ? ` 짝: ${place(special.pair)}.` : ''}`);
+    if (barrelAt(i)) return notes.join(' ');
+  }
+  for (const o of S.orbs.filter(o => o.pos === i)) notes.push(`구체. 적의 차례에 ${DIR_NAMES[o.dir.join()]}으로 한 칸 날아갑니다. 맞으면 피해 ${CFG.shadow.orbDamage}.`);
+  if (S.orbs.some(o => offset(o.pos, ...o.dir) === i)) notes.push('다음 적 차례에 구체가 날아옵니다.');
+  if (S.beam?.includes(i)) notes.push(`다음 적 차례에 그림자 빔이 지나갑니다. 피해 ${TYPES.shadow.atk}.`);
+  if (S.boom.some(c => boomCells(c).includes(i))) notes.push(`폭탄이 예고된 칸입니다. 피해 ${TYPES.bomber.atk}.`);
+  const ride = legalSteps().includes(i) ? rideEnd(i) : i;
+  if (ride !== i) notes.push(`여기로 걸으면 ${place(ride)}에 도착합니다.`);
   if (i === S.key) notes.push('열쇠. 지나가면 얻습니다.');
   if (dropAt(i)) notes.push(`보급품: ${SUPPLIES[dropAt(i).id].name}. 지나가면 줍습니다.`);
   if (trapAt(i)) notes.push('설치한 덫. 적이 밟으면 발동합니다.');
@@ -54,6 +75,9 @@ function tapCell(i) {
     else if (S.attacked) S.notice += ' 이번 턴의 공격은 이미 썼습니다.';
     else if (!canTarget(e)) S.notice += ' 지금 무기가 닿지 않습니다.';
     else { S.notice = ''; attack(e); }
+  } else if (barrelAt(i)) {
+    if (barrelTargets().includes(i)) { S.notice = ''; attackBarrel(i); }
+    else S.notice += flying() ? ' 날개를 펼친 동안에는 공격할 수 없습니다.' : S.attacked ? ' 이번 턴의 공격은 이미 썼습니다.' : ' 지금 무기가 닿지 않습니다.';
   } else if (legalSteps().includes(i)) { S.notice = ''; step(i); }
   else if (canUndo() && prev && prev.pos === i) { S.notice = ''; undo(); }
 }
@@ -66,11 +90,11 @@ function renderHud() {
     `<span class="life">${sprite('heart', 'sprite icon')}<span class="bar"><span style="width:${ratio}%"></span></span><b>${S.hp}/${S.maxHp}</b></span>` +
     `<span class="money">${sprite('coin', 'sprite icon')}<b>${S.zix} ZIX$</b></span>` +
     `<span class="money dark">${sprite('darkcoin', 'sprite icon')}<b>${S.dark} Dark ZIX$</b></span>` +
-    `<span>처치<b>${S.kills}/${CFG.goal}</b></span>` +
-    `<span>열쇠<b>${S.hasKey ? '보유' : '없음'}</b></span>` +
+    (shadowFight() ? '<span>목표<b>그림자왕 처치</b></span>' : `<span>처치<b>${S.kills}/${CFG.goal}</b></span>` +
+    `<span>열쇠<b>${S.hasKey ? '보유' : '없음'}</b></span>`) +
     `<span>턴<b>${S.turn}</b></span><span>최고<b>${best}</b></span>` +
-    `<span>붕괴<b>${collapseCount()}칸</b></span>` +
-    `<span>복구<b>${refillGap() === 1 ? '매 턴' : `${refillGap()}턴마다`}</b></span>`;
+    `<span>붕괴<b>${quietFight() ? '없음' : `${collapseCount()}칸`}</b></span>` +
+    (shadowFight() ? '' : `<span>복구<b>${bomberAlive() ? `매 턴 ${CFG.bomber.refill}칸` : refillGap() === 1 ? '매 턴' : `${refillGap()}턴마다`}</b></span>`);
   const gear = [weapon(), ...(sidearm() ? [sidearm()] : []), ...S.equipped.map(id => ITEMS[id])];
   let chips = gear.map(g => `<li title="${g.desc}">${sprite(g.icon, 'sprite icon')}${g.name}</li>`).join('');
   if (S.witch > 0) chips += `<li class="status">음료 효과 ${S.witch}턴</li>`;
@@ -88,7 +112,7 @@ function renderLoadout() {
     group('유물', items('relic'), equipLimit('relic')) + group('패시브', items('passive'), equipLimit('passive'));
 }
 
-const ALLY_ART = { zombie: 'zombie', turret: 'turret', clone: 'clone' };
+const ALLY_ART = { zombie: 'zombie', turret: 'turret', clone: 'clone', barricade: 'barricade' };
 
 function renderBoard() {
   const targeting = S.mode?.type;
@@ -103,20 +127,31 @@ function renderBoard() {
     if (e.charging) neighbors(e.pos).forEach(i => danger.add(i));
   }
   S.bombs.forEach(b => blastCells(b.pos).forEach(i => blast.add(i)));
+  S.boom.forEach(c => boomCells(c).forEach(i => danger.add(i)));
+  S.boom.forEach(c => blast.add(c));
+  S.beam?.forEach(i => danger.add(i));
+  S.orbs.forEach(o => { const j = offset(o.pos, ...o.dir); if (j >= 0 && !pillarAt(j)) danger.add(j); });
+  const barrels = new Set(targeting ? [] : barrelTargets());
+  const risk = beltRisk() ? beltNext(S.player) : -1;
   const back = new Set(S.returns.flatMap(r => returnPath(r.tip)));
   [...$('board').children].forEach((b, i) => {
     const t = S.tiles[i];
     const warned = S.warn.includes(i) && !lightFoot(i);
-    b.className = 'cell' + (t === 0 ? ' hole' : t === 1 ? ' cracked' : '') + (warned ? ' warn' : '') + (targeting === 'supply' ? ' aimable' : '');
+    const special = t > 0 ? S.special[i] : null;
+    b.className = 'cell' + (t === 0 ? ' hole' : t === 1 ? ' cracked' : '') + (special ? ` sp-${special.type}` : '') +
+      (S.beam?.includes(i) ? ' beamline' : '') + (warned ? ' warn' : '') + (targeting === 'supply' ? ' aimable' : '');
     const e = enemyAt(i), a = allyAt(i), bomb = S.bombs.find(x => x.pos === i);
     let h = '';
+    if (special?.type === 'belt') h += `<i class="mark belt" style="transform:rotate(${TURN[special.dir.join()]}deg)">${sprite('belt')}</i>`;
+    if (special?.type === 'portal' || special?.type === 'spring') h += `<i class="mark">${sprite(special.type)}</i>`;
+    if (i === risk) h += '<i class="risk"></i>';
     if (S.fire[i]) h += '<i class="flame"></i>';
     if (webAt(i)) h += `<i class="web">${sprite('web')}</i>`;
     if (trapAt(i)) h += `<i class="trapped">${sprite('trap')}</i>`;
     if (spots.has(i)) h += '<i class="hookspot"></i>';
     if (danger.has(i)) h += '<i class="danger"></i>';
     if (blast.has(i)) h += '<i class="blast"></i>';
-    if (!S.attacked && !targeting && inReach(i)) h += '<i class="range"></i>';
+    if (!S.attacked && !targeting && !pillarAt(i) && inReach(i)) h += '<i class="range"></i>';
     if (back.has(i)) h += '<i class="back"></i>';
     if (steps.has(i)) h += '<i class="step"></i>';
     if (hooks.has(i)) h += '<i class="hookspot"></i>';
@@ -130,13 +165,16 @@ function renderBoard() {
       if (a.kind === 'clone') h += `<i class="tag">${a.n + 1}</i>`;
       if (a.kind === 'turret' && S.turretUp) h += '<i class="tag up">UP</i>';
     }
+    if (special?.type === 'barrel') h += sprite('barrel', 'sprite piece') + (barrels.has(i) ? '<i class="target"></i>' : '');
+    if (pillarAt(i)) h += sprite('pillar', 'sprite piece');
+    for (const o of enemyAt(i) ? [] : S.orbs.filter(o => o.pos === i)) h += `<i class="orb" data-at="${i}" style="--dx:${o.dir[1]};--dy:${o.dir[0]}"></i>`;
     if (e) {
-      h += sprite(e.type, `sprite piece${e.type === 'ghost' && !e.ready ? ' faded' : ''}`, `data-unit="${e.id}"`);
+      h += sprite(e.type, `sprite piece${e.type === 'ghost' && !e.ready ? ' faded' : ''}${e.type === 'shadow' ? ' king' : ''}`, `data-unit="${e.id}"`);
       if (!S.attacked && !targeting && worthHitting(e)) h += '<i class="target"></i>';
       h += `<i class="num">${e.hp}</i>`;
       if (hasShield(e)) h += `<i class="face ${SIDE[e.face.join()]}"></i>`;
       if (e.rooted) h += `<i class="rooted">${e.rooted}</i>`;
-      if (willStrike(e)) h += `<i class="intent">${sprite('strike')}</i>`;
+      if (willStrike(e) || willCast(e)) h += `<i class="intent">${sprite('strike')}</i>`;
     }
     if (aims.has(i)) h += '<i class="target aim"></i>';
     if (i === S.key) h += sprite('key', e || a ? 'sprite corner' : 'sprite piece');
@@ -202,11 +240,12 @@ function renderControls() {
   }).join('');
 
   const hint = S.picking ? '주사위 2개를 고르세요.'
-    : supplyMode() ? `${SUPPLIES[supplyMode()].desc} ${supplyMode() === 'warp' ? '옮겨 갈' : '던질'} 칸을 누르세요. Esc로 취소합니다.`
+    : supplyMode() ? `${SUPPLIES[supplyMode()].desc} ${supplyMode() === 'warp' ? '옮겨 갈' : supplyMode() === 'barricade' ? '세울' : '던질'} 칸을 누르세요. Esc로 취소합니다.`
     : S.mode?.type === 'turret' ? '터렛을 놓을 옆 칸을 누르세요. Esc로 취소합니다.'
     : S.mode?.type === 'side' ? '테두리가 켜진 칸을 누르세요. Esc로 취소합니다.'
     : S.mode?.type === 'hook' ? '날아갈 칸을 누르세요. Esc로 취소합니다.'
     : S.mode?.type === 'trap' ? '덫을 놓을 칸을 누르세요. Esc로 취소합니다.'
+    : acting() && beltRisk() ? '이대로 턴을 끝내면 컨베이어에 밀려 구멍에 빠집니다.'
     : S.webbed ? '거미줄에 걸려 더 움직일 수 없습니다.'
     : flying() ? '날개로 구멍 위를 날 수 있습니다. 걸음이 남아도 턴을 끝낼 수 있습니다.'
     : !S.rolled ? '주사위를 굴리세요. 빨간 테두리의 적은 지금 공격할 수 있습니다.'
@@ -286,10 +325,14 @@ function cloneSection() {
   return `<h3>분신 장비 <em>본체와 같은 것도 장착 가능</em></h3><p class="none">보급품은 보급품 칸에서 꺼내 맡기며, 분신이 쓰면 없어집니다.</p>${rows}`;
 }
 
-const weaponSection = () => `<h3>무기 <em>1개 장착</em></h3><div class="cards">${Object.entries(S.weapons).map(([id, tier]) => {
-  const w = WEAPONS[id].tiers[tier], on = S.weapon === id;
-  return card(`data-weapon="${id}" aria-pressed="${on}"`, w.icon, on ? '장착 중' : '보관 중', w.name, w.desc, on ? 'on' : '');
-}).join('')}</div>`;
+const weaponSection = () => {
+  const locked = S.phase === 'play' && shadowFight();
+  const cards = Object.entries(S.weapons).map(([id, tier]) => {
+    const w = WEAPONS[id].tiers[tier], on = S.weapon === id;
+    return card(`data-weapon="${id}" aria-pressed="${on}" ${locked && !on ? 'disabled' : ''}`, w.icon, on ? '장착 중' : '보관 중', w.name, w.desc, on ? 'on' : '');
+  }).join('');
+  return `<h3>무기 <em>${locked ? '그림자왕전에서는 검만 쓸 수 있습니다' : '1개 장착'}</em></h3><div class="cards">${cards}</div>`;
+};
 
 function overlayContent() {
   if (gearOpen && S.phase === 'play') {
@@ -352,8 +395,8 @@ const AUTO = { quick: 1500, slow: 3000 };
 let autoOn = true, autoTimer = null, autoHeld = null;
 try { autoOn = localStorage.getItem('auto-end') !== 'off'; } catch (_) {}
 
-const mustChoose = () => Tutorial.active() || gearOpen || !canEnd() || S.mode || S.bonus || legalSteps().length > 0 || (!S.attacked && S.enemies.some(worthHitting));
-const hasOption = () => canSupply() || canShield() || canEat() || canGlass() || canEye() || hookTargets().length > 0 || trapSpots().length > 0 ||
+const mustChoose = () => Tutorial.active() || gearOpen || !canEnd() || S.mode || S.bonus || beltRisk() || legalSteps().length > 0 || (!S.attacked && S.enemies.some(worthHitting));
+const hasOption = () => barrelTargets().length > 0 || canSupply() || canShield() || canEat() || canGlass() || canEye() || hookTargets().length > 0 || trapSpots().length > 0 ||
   sideTargets().length > 0 || turretSpots().length > 0 || canMend() || canClone() || canUpgradeTurret();
 
 function stopAuto() {
@@ -511,7 +554,7 @@ document.addEventListener('keydown', ev => {
 });
 
 function boot(data) {
-  if (data && data.S && data.S.v === 5) S = data.S; else newGame();
+  if (data && data.S && data.S.v === 6) S = data.S; else newGame();
   resetFx();
   renderSound();
   renderAuto();

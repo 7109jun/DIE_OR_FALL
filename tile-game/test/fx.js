@@ -33,7 +33,7 @@ const { chromium } = require('playwright'); const path = require('path'), fs = r
     for (const id of Object.keys(SUPPLIES)) { S.supplies = [id]; S.supplied = false; S.mode = { type: 'supply', index: 0 }; act(() => useSupply(id === 'warp' ? freeTiles()[0] : S.enemies[0]?.pos ?? 3)); }
     for (const id of Object.keys(SIDEARMS)) { newFloor(); S.enemies = []; S.player = 24; spawn('slime'); S.enemies[0].pos = 26; S.sidearms = [id]; S.sidearm = id; S.path = [snapshot()]; act(() => useSide(26)); }
     const cells = [1, 2, 3];
-    resetFx(); ['dice','block','parry','strike','arrow','crack','collapse','explode','place','move','heal','skill','key','pickup','drop','slam','spawn','revive','clear','dead','buy','select','die','hurt','returning','mend','snipe','web','webbed','trap','charge','split','side','turret','magnet']
+    resetFx(); ['dice','block','parry','strike','arrow','crack','collapse','explode','place','move','heal','skill','key','pickup','drop','slam','spawn','revive','clear','dead','buy','select','die','hurt','returning','mend','snipe','web','webbed','trap','charge','split','side','turret','magnet','magic','flame','ray','orb','orbfire']
       .forEach((type, t) => emit(type, { pos: 10, from: 1, to: 2, cells, path: cells, icon: 'boomerang', kind: 'ghost', unit: 'player', n: 3, id: 'shuriken', dark: 1, zix: 10 }));
     render(); Effects.play(FX);
   });
