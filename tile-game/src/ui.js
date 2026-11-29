@@ -1,20 +1,31 @@
 // ───── 화면과 입력 ─────
 const $ = id => document.getElementById(id);
 const SIDE = { '-1,0':'up', '1,0':'down', '0,-1':'left', '0,1':'right' };
-let best = 1, overlayHtml = '', overlayTimer = null, gearOpen = false;
+let best = 1, overlayHtml = '', overlayTimer = null, gearOpen = false, darkOpen = false;
 try { best = Number(localStorage.getItem('best-floor')) || 1; } catch (_) {}
 
 // 다음 적 차례에 옆에 있으면 때리는가
-const MELEE = { chaser: () => true, ghost: e => e.ready, heavy: e => e.ready, golem: e => !e.charging, spider: () => true, knight: e => !e.aim && !e.rest };
+const MELEE = { chaser: () => true, slime: () => true, merc: () => true, ghost: e => e.ready, heavy: e => e.ready, golem: e => !e.charging, spider: () => true, knight: e => !e.aim && !e.rest };
 const willStrike = e => !S.frozen && !!MELEE[e.type]?.(e);
 
 const supplyMode = () => S.mode?.type === 'supply' ? S.supplies[S.mode.index] : null;
+
+// 분신이 들고 있는 것의 이름
+const gearNames = n => {
+  const g = S.cloneGear[n];
+  return [ITEMS[g.relic]?.name, ITEMS[g.passive]?.name, SUPPLIES[g.supply]?.name].filter(Boolean).join(', ') || '장비 없음';
+};
+function describeAlly(a) {
+  if (a.kind === 'turret') return `터렛 (체력 ${a.hp}/${a.maxHp}). ${CFG.turretRange}칸 안의 가장 가까운 적에게 ${S.turretUp ? '매 턴' : `${CFG.turretEvery}턴마다`} 피해 ${CFG.turretDamage}.`;
+  if (a.kind === 'clone') return `분신 ${a.n + 1} (체력 ${a.hp}/${a.maxHp}, ${gearNames(a.n)}). 스스로 움직여 싸웁니다. 밟으면 자리를 바꿉니다.`;
+  return `좀비 (체력 ${a.hp}). 적에게 피해 ${CFG.zombieAtk}을 줍니다. 밟으면 자리를 바꿉니다.`;
+}
 
 function describe(i) {
   const notes = [];
   const e = enemyAt(i), a = allyAt(i);
   if (e) notes.push(`${TYPES[e.type].name} (체력 ${e.hp}/${e.maxHp}${TYPES[e.type].atk ? `, 공격 ${TYPES[e.type].atk}` : ''}). ${TYPES[e.type].desc}${e.rooted ? ` 덫에 걸려 ${e.rooted}턴 동안 움직이지 못합니다.` : ''}`);
-  else if (a) notes.push(`좀비 (체력 ${a.hp}). 적에게 피해 ${CFG.zombieAtk}을 줍니다. 밟으면 자리를 바꿉니다.`);
+  else if (a) notes.push(describeAlly(a));
   else if (i === S.player) notes.push('플레이어.');
   if (i === S.key) notes.push('열쇠. 지나가면 얻습니다.');
   if (dropAt(i)) notes.push(`보급품: ${SUPPLIES[dropAt(i).id].name}. 지나가면 줍습니다.`);
@@ -24,7 +35,7 @@ function describe(i) {
   if (bomb) notes.push(bomb.fuse > 1 ? '폭탄. 다음 턴이 끝날 때 터집니다.' : '폭탄. 이번 턴이 끝나면 터집니다.');
   if (S.fire[i]) notes.push('불타는 칸입니다.');
   if (!notes.length) notes.push(['구멍입니다.', '금이 간 타일입니다. 한 번 더 무너지면 사라집니다.', '단단한 타일입니다.'][S.tiles[i]]);
-  if (S.warn.includes(i)) notes.push(has('feet') && i === S.player ? '가벼운 발 덕분에 여기서 턴을 끝내면 무너지지 않습니다.' : '이번 턴이 끝나면 타일이 한 단계 무너집니다.');
+  if (S.warn.includes(i)) notes.push(lightFoot(i) ? '가벼운 발 덕분에 여기서 턴을 끝내면 무너지지 않습니다.' : '이번 턴이 끝나면 타일이 한 단계 무너집니다.');
   return notes.join(' ');
 }
 
@@ -35,6 +46,8 @@ function tapCell(i) {
   if (S.mode?.type === 'supply') { S.notice = ''; useSupply(i); return; }
   if (S.mode?.type === 'hook') { S.notice = ''; if (hookTargets().includes(i)) hook(i); else S.mode = null; return; }
   if (S.mode?.type === 'trap') { S.notice = ''; if (trapSpots().includes(i)) placeTrap(i); else S.mode = null; return; }
+  if (S.mode?.type === 'turret') { S.notice = ''; if (turretSpots().includes(i)) placeTurret(i); else S.mode = null; return; }
+  if (S.mode?.type === 'side') { S.notice = ''; if (sideTargets().includes(i)) useSide(i); else S.mode = null; return; }
   S.notice = describe(i);
   if (e) {
     if (flying()) S.notice += ' 날개를 펼친 동안에는 공격할 수 없습니다.';
@@ -52,12 +65,13 @@ function renderHud() {
     `<span>웨이브<b>${S.floor}${isBossFloor() ? ' 보스' : ''}</b></span>` +
     `<span class="life">${sprite('heart', 'sprite icon')}<span class="bar"><span style="width:${ratio}%"></span></span><b>${S.hp}/${S.maxHp}</b></span>` +
     `<span class="money">${sprite('coin', 'sprite icon')}<b>${S.zix} ZIX$</b></span>` +
+    `<span class="money dark">${sprite('darkcoin', 'sprite icon')}<b>${S.dark} Dark ZIX$</b></span>` +
     `<span>처치<b>${S.kills}/${CFG.goal}</b></span>` +
     `<span>열쇠<b>${S.hasKey ? '보유' : '없음'}</b></span>` +
     `<span>턴<b>${S.turn}</b></span><span>최고<b>${best}</b></span>` +
     `<span>붕괴<b>${collapseCount()}칸</b></span>` +
     `<span>복구<b>${refillGap() === 1 ? '매 턴' : `${refillGap()}턴마다`}</b></span>`;
-  const gear = [weapon(), ...S.equipped.map(id => ITEMS[id])];
+  const gear = [weapon(), ...(sidearm() ? [sidearm()] : []), ...S.equipped.map(id => ITEMS[id])];
   let chips = gear.map(g => `<li title="${g.desc}">${sprite(g.icon, 'sprite icon')}${g.name}</li>`).join('');
   if (S.witch > 0) chips += `<li class="status">음료 효과 ${S.witch}턴</li>`;
   if (S.frozen) chips += '<li class="status">시간 정지</li>';
@@ -70,15 +84,18 @@ function renderLoadout() {
   const group = (title, list, limit) => `<h4>${title} <em>${list.length}/${limit}</em></h4>` +
     (list.length ? `<ul>${list.map(g => `<li>${sprite(g.icon, 'sprite icon')}<div><strong>${g.name}</strong><span>${g.desc}</span></div></li>`).join('')}</ul>` : '<p class="none">없음</p>');
   const items = type => worn(type).map(id => id === 'stone' && S.stoneUsed ? { ...ITEMS[id], name: `${ITEMS[id].name} (이번 웨이브에 사용함)` } : ITEMS[id]);
-  $('loadout').innerHTML = group('무기', [weapon()], 1) +
-    group('유물', items('relic'), CFG.limit.relic.equip) + group('패시브', items('passive'), CFG.limit.passive.equip);
+  $('loadout').innerHTML = group('무기', [weapon()], 1) + group('보조 무기', sidearm() ? [sidearm()] : [], 1) +
+    group('유물', items('relic'), equipLimit('relic')) + group('패시브', items('passive'), equipLimit('passive'));
 }
+
+const ALLY_ART = { zombie: 'zombie', turret: 'turret', clone: 'clone' };
 
 function renderBoard() {
   const targeting = S.mode?.type;
   const steps = new Set(targeting ? [] : legalSteps());
   const hooks = new Set(targeting === 'hook' ? hookTargets() : []);
-  const spots = new Set(targeting === 'trap' ? trapSpots() : []);
+  const spots = new Set(targeting === 'trap' ? trapSpots() : targeting === 'turret' ? turretSpots() : []);
+  const aims = new Set(targeting === 'side' ? sideTargets() : []);
   const trail = new Set(S.path.slice(0, -1).map(p => p.pos));
   const danger = new Set(), blast = new Set();
   for (const e of S.enemies) {
@@ -89,7 +106,7 @@ function renderBoard() {
   const back = new Set(S.returns.flatMap(r => returnPath(r.tip)));
   [...$('board').children].forEach((b, i) => {
     const t = S.tiles[i];
-    const warned = S.warn.includes(i) && !(has('feet') && i === S.player);
+    const warned = S.warn.includes(i) && !lightFoot(i);
     b.className = 'cell' + (t === 0 ? ' hole' : t === 1 ? ' cracked' : '') + (warned ? ' warn' : '') + (targeting === 'supply' ? ' aimable' : '');
     const e = enemyAt(i), a = allyAt(i), bomb = S.bombs.find(x => x.pos === i);
     let h = '';
@@ -107,7 +124,12 @@ function renderBoard() {
     if (dropAt(i)) h += `<i class="drop">${sprite(SUPPLIES[dropAt(i).id].icon)}</i>`;
     if (i === S.player && flying()) h += sprite('wings', 'sprite wingsback', 'data-unit="player"');
     if (i === S.player) h += (S.guard ? '<i class="guard"></i>' : '') + sprite('player', `sprite piece${S.witch > 0 ? ' boosted' : ''}`, 'data-unit="player"');
-    if (a) h += sprite('zombie', 'sprite piece', `data-unit="${a.id}"`) + `<i class="num ally">${a.hp}</i>`;
+    if (a) {
+      if (gearHas(a, 'wings')) h += sprite('wings', 'sprite wingsback', `data-unit="${a.id}"`);
+      h += sprite(ALLY_ART[a.kind], 'sprite piece', `data-unit="${a.id}"`) + `<i class="num ally">${a.hp}</i>`;
+      if (a.kind === 'clone') h += `<i class="tag">${a.n + 1}</i>`;
+      if (a.kind === 'turret' && S.turretUp) h += '<i class="tag up">UP</i>';
+    }
     if (e) {
       h += sprite(e.type, `sprite piece${e.type === 'ghost' && !e.ready ? ' faded' : ''}`, `data-unit="${e.id}"`);
       if (!S.attacked && !targeting && worthHitting(e)) h += '<i class="target"></i>';
@@ -116,6 +138,7 @@ function renderBoard() {
       if (e.rooted) h += `<i class="rooted">${e.rooted}</i>`;
       if (willStrike(e)) h += `<i class="intent">${sprite('strike')}</i>`;
     }
+    if (aims.has(i)) h += '<i class="target aim"></i>';
     if (i === S.key) h += sprite('key', e || a ? 'sprite corner' : 'sprite piece');
     if (bomb) h += sprite('bomb', e || a || i === S.player ? 'sprite corner' : 'sprite piece') + `<i class="fuse">${bomb.fuse}</i>`;
     b.innerHTML = h;
@@ -145,26 +168,33 @@ function renderControls() {
   $('end').disabled = !canEnd();
   $('swap').disabled = !acting();
 
+  const worth = (item, label, key, ready, cd = 0) =>
+    [item, has(item), cd > 0 ? `${label} (${cd}턴 뒤)` : `${label} (${key})`, ready];
+  const t = turret(), side = sidearm();
   const skills = [
-    ['trap', 'trap', '덫 설치', 'X', trapSpots().length > 0, S.cd.trap],
-    ['hook', 'hook', '갈고리', 'H', hookTargets().length > 0, S.cd.hook],
-    ['eye', 'eye', '도박사의 눈', 'G', canEye(), S.cd.eye],
-    ['witch', 'witch', '음료 마시기', 'V', canDrink(), S.cd.witch],
-    ['hourglass', 'hourglass', '모래시계', 'T', canGlass(), 0],
-    ['shield', 'shield', '방패 패리', 'F', canShield(), 0],
-    ['burger', 'burger', '치즈버거', 'C', canEat(), S.cd.burger]
+    ['side', !!side, side && (S.cd[S.sidearm] > 0 ? `${side.name} (${S.cd[S.sidearm]}턴 뒤)` : S.sided ? `${side.name} (사용함)` : `${side.name} (J)`), sideTargets().length > 0],
+    ['turret', has('turret') && !t, S.cd.turret > 0 ? `터렛 설치 (${S.cd.turret}턴 뒤)` : '터렛 설치 (Q)', turretSpots().length > 0],
+    ['mend', has('turret') && !!t, S.cd.mend > 0 ? `터렛 수리 (${S.cd.mend}턴 뒤)` : `터렛 수리 ${CFG.turretMendCost} ZIX$ (P)`, canMend()],
+    ['upgrade', has('turret') && !S.turretUp, `터렛 업그레이드 ${CFG.turretUpCost} ZIX$ (U)`, canUpgradeTurret()],
+    ['clone', has('clone'), S.cd.clone > 0 ? `분신 (${S.cd.clone}턴 뒤)` : '분신 (N)', canClone()],
+    ['trap', ...worth('trap', '덫 설치', 'X', trapSpots().length > 0, S.cd.trap).slice(1)],
+    ['hook', ...worth('hook', '갈고리', 'H', hookTargets().length > 0, S.cd.hook).slice(1)],
+    ['eye', ...worth('eye', '도박사의 눈', 'G', canEye(), S.cd.eye).slice(1)],
+    ['witch', ...worth('witch', '음료 마시기', 'V', canDrink(), S.cd.witch).slice(1)],
+    ['hourglass', has('hourglass'), S.glassUsed ? '모래시계 (사용함)' : '모래시계 (T)', canGlass()],
+    ['shield', ...worth('shield', '방패 패리', 'F', canShield()).slice(1)],
+    ['burger', ...worth('burger', '치즈버거', 'C', canEat(), S.cd.burger).slice(1)]
   ];
-  for (const [button, item, label, key, ready, cd] of skills) {
+  for (const [button, show, label, ready] of skills) {
     const el = $(button);
-    el.hidden = !has(item);
-    el.textContent = cd > 0 ? `${label} (${cd}턴 뒤)` : item === 'hourglass' && S.glassUsed ? `${label} (사용함)` : `${label} (${key})`;
+    el.hidden = !show;
+    el.textContent = label || '';
     el.disabled = !ready;
   }
-  $('hook').classList.toggle('on', S.mode?.type === 'hook');
-  $('trap').classList.toggle('on', S.mode?.type === 'trap');
-  $('skills').hidden = !skills.some(s => has(s[1]));
+  for (const id of ['side', 'turret', 'hook', 'trap']) $(id).classList.toggle('on', S.mode?.type === id);
+  $('skills').hidden = !skills.some(s => s[1]);
 
-  $('supplies').innerHTML = Array.from({ length: CFG.supplySlots }, (_, k) => {
+  $('supplies').innerHTML = Array.from({ length: supplySlots() }, (_, k) => {
     const item = SUPPLIES[S.supplies[k]];
     if (!item) return '<span class="slot empty">빈 칸</span>';
     const on = S.mode?.type === 'supply' && S.mode.index === k;
@@ -172,7 +202,9 @@ function renderControls() {
   }).join('');
 
   const hint = S.picking ? '주사위 2개를 고르세요.'
-    : supplyMode() ? `${SUPPLIES[supplyMode()].desc} 던질 칸을 누르세요. Esc로 취소합니다.`
+    : supplyMode() ? `${SUPPLIES[supplyMode()].desc} ${supplyMode() === 'warp' ? '옮겨 갈' : '던질'} 칸을 누르세요. Esc로 취소합니다.`
+    : S.mode?.type === 'turret' ? '터렛을 놓을 옆 칸을 누르세요. Esc로 취소합니다.'
+    : S.mode?.type === 'side' ? '테두리가 켜진 칸을 누르세요. Esc로 취소합니다.'
     : S.mode?.type === 'hook' ? '날아갈 칸을 누르세요. Esc로 취소합니다.'
     : S.mode?.type === 'trap' ? '덫을 놓을 칸을 누르세요. Esc로 취소합니다.'
     : S.webbed ? '거미줄에 걸려 더 움직일 수 없습니다.'
@@ -190,7 +222,7 @@ function card(attr, icon, tag, name, desc, extra = '') {
 const itemCard = (attr, id, tag, extra) => card(attr, ITEMS[id].icon, tag || KIND[ITEMS[id].type], ITEMS[id].name, ITEMS[id].desc, extra);
 
 function inventorySection(type) {
-  const list = held(type), limit = CFG.limit[type];
+  const list = held(type), limit = { equip: equipLimit(type), hold: holdLimit(type) };
   const cards = list.map(id => itemCard(
     `data-equip="${id}" aria-pressed="${has(id)}" ${canToggle(id) ? '' : 'disabled'}`,
     id, id === 'wings' && S.phase === 'play' && !wingsFree() ? (has(id) ? '날기 전, 바닥 위에서만 해제' : '굴리기 전에만 장착') : has(id) ? '장착 중' : '보관 중', has(id) ? 'on' : '')).join('');
@@ -206,11 +238,52 @@ function shopSection() {
     const name = owned ? `${w.tiers[S.weapons[id]].name} → ${tier.name}` : tier.name;
     return card(`data-buy="${id}" ${S.zix < price ? 'disabled' : ''}`, tier.icon, `${owned ? '업그레이드' : '새 무기'} ${price} ZIX$`, name, tier.desc);
   }).join('');
-  const full = S.supplies.length >= CFG.supplySlots;
+  const full = S.supplies.length >= supplySlots();
   const supplies = Object.entries(SUPPLIES).map(([id, s]) =>
     card(`data-supplybuy="${id}" ${S.zix < s.price || full ? 'disabled' : ''}`, s.icon, `${s.price} ZIX$`, s.name, s.desc)).join('');
+  const sides = Object.entries(SIDEARMS).filter(([id]) => !S.sidearms.includes(id)).map(([id, w]) =>
+    card(`data-sidebuy="${id}" ${S.zix < w.price ? 'disabled' : ''}`, w.icon, `${w.price} ZIX$`, w.name, w.desc)).join('');
   return `<h3>상점: 무기</h3><div class="cards">${weapons || '<p class="none">모두 샀습니다.</p>'}</div>` +
-    `<h3>상점: 보급품 <em>소지 ${S.supplies.length}/${CFG.supplySlots}</em></h3><div class="cards">${supplies}</div>`;
+    `<h3>상점: 보조 무기</h3><div class="cards">${sides || '<p class="none">모두 샀습니다.</p>'}</div>` +
+    `<h3>상점: 보급품 <em>소지 ${S.supplies.length}/${supplySlots()}</em></h3><div class="cards">${supplies}</div>` +
+    `<p class="darkentry"><button class="btn darkbtn" data-darkopen>${sprite('darkcoin', 'sprite icon')}Dark ZIX$ 상점</button></p>`;
+}
+
+function darkContent() {
+  const cards = Object.entries(DARK).map(([id, d]) => {
+    const price = darkPrice(id), n = S.perks[id];
+    return card(`data-darkbuy="${id}" ${price === null || S.dark < price ? 'disabled' : ''}`, d.icon,
+      price === null ? '모두 샀습니다' : `${price} Dark ZIX$`, `${d.name} (${n}/${d.prices.length})`, d.desc);
+  }).join('');
+  return `<h2>Dark ZIX$ 상점</h2><p><b>${S.dark} Dark ZIX$</b>. 주 무기로 직접 쓰러뜨린 적만 Dark ZIX$를 줍니다. 일반 적 ${CFG.dark.kill}, 보스 ${CFG.dark.boss}.</p>` +
+    `<div class="cards">${cards}</div><p class="go"><button class="btn primary" data-darkclose>정비로 돌아가기</button></p>`;
+}
+
+// 보조 무기: 누르면 장착, 장착한 것을 다시 누르면 해제
+function sideSection() {
+  if (!S.sidearms.length) return '';
+  const cards = S.sidearms.map(id => {
+    const w = SIDEARMS[id], on = S.sidearm === id;
+    return card(`data-side="${id}" aria-pressed="${on}"`, w.icon, on ? '장착 중' : '보관 중', w.name, w.desc, on ? 'on' : '');
+  }).join('');
+  return `<h3>보조 무기 <em>1개 장착</em></h3><div class="cards">${cards}</div>`;
+}
+
+function cloneSection() {
+  if (!has('clone')) return '';
+  const option = (value, label, now, off) => `<option value="${value}"${value === now ? ' selected' : ''}${off ? ' disabled' : ''}>${label}</option>`;
+  const box = (n, slot, title, options) => `<label>${title}<select data-clone="${n}:${slot}">${option('', '없음', S.cloneGear[n][slot] || '')}${options}</select></label>`;
+  const rows = S.cloneGear.map((g, n) => {
+    const gear = slot => held(slot).map(id => {
+      const usable = CLONE_ITEMS.includes(id);
+      return option(id, usable ? ITEMS[id].name : `${ITEMS[id].name} (분신 사용 불가)`, g[slot], !usable);
+    }).join('');
+    const bag = [...new Set([...(g.supply ? [g.supply] : []), ...S.supplies])]
+      .map(id => option(id, SUPPLIES[id].name, g.supply)).join('');
+    return `<div class="clonegear">${sprite('clone', 'sprite art')}<strong>분신 ${n + 1}</strong>` +
+      box(n, 'relic', '유물', gear('relic')) + box(n, 'passive', '패시브', gear('passive')) + box(n, 'supply', '보급품', bag) + '</div>';
+  }).join('');
+  return `<h3>분신 장비 <em>본체와 같은 것도 장착 가능</em></h3><p class="none">보급품은 보급품 칸에서 꺼내 맡기며, 분신이 쓰면 없어집니다.</p>${rows}`;
 }
 
 const weaponSection = () => `<h3>무기 <em>1개 장착</em></h3><div class="cards">${Object.entries(S.weapons).map(([id, tier]) => {
@@ -221,7 +294,8 @@ const weaponSection = () => `<h3>무기 <em>1개 장착</em></h3><div class="car
 function overlayContent() {
   if (gearOpen && S.phase === 'play') {
     return `<h2>장비 바꾸기</h2><p>카드를 눌러 장착을 바꿉니다. 턴마다 몇 번이든 바꿀 수 있습니다.</p>` +
-      weaponSection() + inventorySection('relic') + inventorySection('passive') +
+      weaponSection() + sideSection() + inventorySection('relic') + inventorySection('passive') + cloneSection() +
+      (S.notice ? `<p class="bad">${S.notice}</p>` : '') +
       '<p class="go"><button class="btn primary" data-close>닫기 (B)</button></p>';
   }
   if (S.tutorial && S.phase !== 'play') return '';
@@ -235,12 +309,14 @@ function overlayContent() {
     const item = ITEMS[S.pending], cards = held(item.type).map(id => itemCard(`data-discard="${id}"`, id, '버리기')).join('');
     return `<h2>${KIND[item.type]} 칸이 가득 찼습니다</h2><p>${item.name}을(를) 받으려면 하나를 버리세요.</p><div class="cards">${cards}</div><p><button class="btn" data-cancel>돌아가기</button></p>`;
   }
+  if (S.phase === 'camp' && darkOpen && isShopOpen()) return darkContent();
   if (S.phase === 'camp') {
     const until = CFG.shopEvery - S.floor % CFG.shopEvery;
-    return `<h2>정비</h2><p><b>${S.zix} ZIX$</b>, 체력 ${S.hp}/${S.maxHp}. 카드를 눌러 장착을 바꿉니다.</p>` +
+    return `<h2>정비</h2><p><b>${S.zix} ZIX$</b>, <b>${S.dark} Dark ZIX$</b>, 체력 ${S.hp}/${S.maxHp}. 카드를 눌러 장착을 바꿉니다.</p>` +
       (isShopOpen() ? shopSection() : `<p class="none">상점은 ${until}웨이브를 더 넘기면 열립니다.</p>`) +
-      weaponSection() +
-      inventorySection('relic') + inventorySection('passive') +
+      weaponSection() + sideSection() +
+      inventorySection('relic') + inventorySection('passive') + cloneSection() +
+      (S.notice ? `<p class="bad">${S.notice}</p>` : '') +
       `<p class="go"><button class="btn primary" data-next>${S.floor + 1}웨이브 시작</button></p>`;
   }
   if (S.phase === 'dead') {
@@ -253,7 +329,7 @@ function renderOverlay() {
   const html = overlayContent();
   $('over').hidden = !html;
   if (html === overlayHtml) return;
-  const view = gearOpen && S.phase === 'play' ? 'gear' : S.phase;
+  const view = gearOpen && S.phase === 'play' ? 'gear' : darkOpen && S.phase === 'camp' ? 'dark' : S.phase;
   const samePhase = $('dialog').dataset.phase === view;
   const scroll = $('over').scrollTop;
   overlayHtml = html;
@@ -262,7 +338,10 @@ function renderOverlay() {
   $('over').scrollTop = samePhase ? scroll : 0;
 }
 
-function render() { renderHud(); renderLoadout(); renderBoard(); renderControls(); Tutorial.highlight(); }
+function render() {
+  $('stage').classList.toggle('deep', S.floor >= CFG.chainsawEvery); // 30웨이브부터 판의 색이 달라진다
+  renderHud(); renderLoadout(); renderBoard(); renderControls(); Tutorial.highlight();
+}
 function openGear() { if (acting()) { gearOpen = true; S.mode = null; emit('select'); } }
 function closeGear() { if (gearOpen) { gearOpen = false; emit('select'); } }
 const toggleGear = () => gearOpen ? closeGear() : openGear();
@@ -274,7 +353,8 @@ let autoOn = true, autoTimer = null, autoHeld = null;
 try { autoOn = localStorage.getItem('auto-end') !== 'off'; } catch (_) {}
 
 const mustChoose = () => Tutorial.active() || gearOpen || !canEnd() || S.mode || S.bonus || legalSteps().length > 0 || (!S.attacked && S.enemies.some(worthHitting));
-const hasOption = () => canSupply() || canShield() || canEat() || canGlass() || canEye() || hookTargets().length > 0 || trapSpots().length > 0;
+const hasOption = () => canSupply() || canShield() || canEat() || canGlass() || canEye() || hookTargets().length > 0 || trapSpots().length > 0 ||
+  sideTargets().length > 0 || turretSpots().length > 0 || canMend() || canClone() || canUpgradeTurret();
 
 function stopAuto() {
   clearTimeout(autoTimer);
@@ -327,6 +407,7 @@ function run(fn) {
   const before = S.phase;
   fn();
   if (S.phase !== 'play') gearOpen = false;
+  if (S.phase !== 'camp') darkOpen = false;
   render();
   if (S.phase === 'play' && before !== 'play') Effects.clear(); // 새 웨이브는 이전 연출을 지우고 시작
   const busy = Effects.play(FX);
@@ -358,7 +439,7 @@ for (let i = 0; i < CELLS; i++) {
   $('board').appendChild(b);
 }
 
-const BUTTONS = { trap: toggleTrap, swap: openGear, roll, bonus: rollBonus, undo, end: endTurn, hook: toggleHook, eye: useEye, witch: drinkWitch, hourglass: useHourglass, shield: useShield, burger: eatBurger };
+const BUTTONS = { side: toggleSide, turret: toggleTurret, mend: mendTurret, upgrade: upgradeTurret, clone: summonClones, trap: toggleTrap, swap: openGear, roll, bonus: rollBonus, undo, end: endTurn, hook: toggleHook, eye: useEye, witch: drinkWitch, hourglass: useHourglass, shield: useShield, burger: eatBurger };
 for (const [id, fn] of Object.entries(BUTTONS)) {
   $(id).addEventListener('click', ev => { if (ev.detail > 0) $(id).blur(); act(fn); });
 }
@@ -372,7 +453,9 @@ $('supplies').addEventListener('click', ev => {
 });
 const DIALOG = {
   reward: takeReward, discard, equip: toggleEquip, weapon: equipWeapon, buy: buyWeapon, supplybuy: buySupply,
-  skip: skipReward, cancel: cancelDiscard, next: nextWave, again: newGame, close: closeGear
+  skip: skipReward, cancel: cancelDiscard, next: nextWave, again: newGame, close: closeGear,
+  sidebuy: buySide, side: equipSide, darkbuy: buyDark,
+  darkopen: () => { darkOpen = true; emit('select'); }, darkclose: () => { darkOpen = false; emit('select'); }
 };
 $('dialog').addEventListener('click', ev => {
   const el = ev.target.closest('button');
@@ -380,11 +463,19 @@ $('dialog').addEventListener('click', ev => {
   const key = Object.keys(el.dataset)[0];
   if (DIALOG[key]) act(() => DIALOG[key](el.dataset[key]));
 });
+$('dialog').addEventListener('change', ev => {
+  const el = ev.target.closest('[data-clone]');
+  if (!el) return;
+  const [n, slot] = el.dataset.clone.split(':'), value = el.value;
+  overlayHtml = ''; // 거절된 선택도 화면에 되돌려 놓는다
+  act(() => setCloneGear(Number(n), slot, value));
+});
 
 const MOVES = { ArrowUp:[-1,0], ArrowDown:[1,0], ArrowLeft:[0,-1], ArrowRight:[0,1], KeyW:[-1,0], KeyS:[1,0], KeyA:[0,-1], KeyD:[0,1] };
 const HOTKEYS = {
   KeyX: toggleTrap, KeyR: rollBonus, KeyZ: undo, KeyH: toggleHook, KeyG: useEye, KeyV: drinkWitch, KeyT: useHourglass, KeyF: useShield, KeyC: eatBurger,
-  Digit1: () => selectSupply(0), Digit2: () => selectSupply(1), Digit3: () => selectSupply(2)
+  KeyJ: toggleSide, KeyQ: toggleTurret, KeyP: mendTurret, KeyU: upgradeTurret, KeyN: summonClones,
+  Digit1: () => selectSupply(0), Digit2: () => selectSupply(1), Digit3: () => selectSupply(2), Digit4: () => selectSupply(3), Digit5: () => selectSupply(4)
 };
 // 효과음 설정
 function renderSound() {
@@ -420,7 +511,7 @@ document.addEventListener('keydown', ev => {
 });
 
 function boot(data) {
-  if (data && data.S && data.S.v === 4) S = data.S; else newGame();
+  if (data && data.S && data.S.v === 5) S = data.S; else newGame();
   resetFx();
   renderSound();
   renderAuto();
