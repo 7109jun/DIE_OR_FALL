@@ -43,8 +43,54 @@ const gearHas = (a, id) => a.kind === 'clone' && (S.cloneGear[a.n].relic === id 
 const equipLimit = type => CFG.limit[type].equip + S.perks[type];
 const holdLimit = type => CFG.limit[type].hold + S.perks.hold;
 const supplySlots = () => CFG.supplySlots + S.perks.supply;
-const has = id => S.equipped.includes(id);
-const weapon = () => WEAPONS[S.weapon].tiers[S.weapons[S.weapon]];
+const equipped = id => S.equipped.includes(id);
+// 장착했고 내구도가 남아 있으며 수리 중이 아니어야 효과가 있다. 피 섞인 검은 한 번 휘두른 턴에는 끝까지 간다
+const has = id => equipped(id) && (usable(id) || (id === 'bloodsword' && !!S.bloody));
+const wornOut = family => !usable(gearKey(family));
+// 부러졌거나 수리 중인 주 무기는 옆 칸에 피해 1만 준다
+function weapon() {
+  const tier = WEAPONS[S.weapon].tiers[S.weapons[S.weapon]];
+  if (!wornOut(S.weapon)) return tier;
+  return { icon: tier.icon, name: `${repairing(gearKey(S.weapon)) ? '수리 중인' : '부서진'} ${tier.name}`, shape: 'line', max: 1, dmg: 1, broken: true, desc: '옆 칸에 피해 1. 특수 효과가 없습니다.' };
+}
+
+// ───── 내구도 ─────
+// key는 유물, 패시브, 보조 무기의 id 또는 'w:' + 주 무기 계열. S.wear에는 닳은 양을 적는다
+const gearKey = family => `w:${family}`;
+const gearMax = key => key.startsWith('w:') ? CFG.durability.weapon : SIDEARMS[key] ? CFG.durability.side : CFG.durability[ITEMS[key].type];
+const gearTitle = key => key.startsWith('w:') ? WEAPONS[key.slice(2)].tiers[S.weapons[key.slice(2)]].name : (SIDEARMS[key] || ITEMS[key]).name;
+const durability = key => gearMax(key) - (S.wear[key] || 0);
+const repairing = key => S.repairs.some(r => r.key === key);
+const usable = key => durability(key) > 0 && !repairing(key);
+function wear(key) {
+  if (durability(key) <= 0) return;
+  S.wear[key] = (S.wear[key] || 0) + 1;
+  if (durability(key) > 0) return;
+  say(`${gearTitle(key)}의 내구도가 다 닳았습니다.`);
+  emit('broke', { pos: S.player });
+  settleGear(key);
+}
+// 장비가 멈췄을 때 뒷정리: 날개 달린 열쇠가 설 수 없는 곳에 있으면 옮긴다
+function settleGear(key) {
+  if (key === 'keyfinder' && S.key !== null && (S.tiles[S.key] <= 0 || blocked(S.key))) moveKey();
+}
+// 렌치로 고칠 수 있는 것: 가진 장비 가운데 닳았고 수리 중이 아닌 것
+const repairTargets = () => [...Object.keys(S.weapons).map(gearKey), ...S.sidearms, ...S.items].filter(key => (S.wear[key] || 0) > 0 && !repairing(key));
+function tickRepairs() {
+  for (const r of [...S.repairs]) {
+    if (--r.turns > 0) continue;
+    S.repairs.splice(S.repairs.indexOf(r), 1);
+    S.wear[r.key] = Math.max(0, (S.wear[r.key] || 0) - CFG.wrench.amount);
+    say(`${gearTitle(r.key)} 수리 완료 (내구도 ${durability(r.key)}/${gearMax(r.key)}).`);
+    emit('fixed', { pos: S.player });
+  }
+}
+
+// ───── 감옥과 석화 ─────
+const jailAt = i => S.jails.some(j => j.pos === i);
+const jailed = u => jailAt(u.pos) && S.enemies.includes(u) && !isBoss(u); // 갇힌 적은 움직이지도 공격하지도 못한다
+const stoneLocked = () => !!S.slate && (CFG.slate.turns - S.slate.turns) % 2 === 0; // 돌이 된 뒤 첫 턴, 셋째 턴은 못 움직인다
+const holdFast = i => jailAt(i) || (i === S.player && stoneLocked()); // 이 칸은 무너지지 않는다
 const isBossFloor = () => S.floor % CFG.bossEvery === 0;
 const isShopOpen = () => S.phase === 'camp' && S.floor % CFG.shopEvery === 0;
 const bossType = (floor = S.floor) => floor % CFG.chainsawEvery === 0 ? 'saw' : BOSSES[(Math.floor(floor / CFG.bossEvery) - 1) % BOSSES.length];
@@ -63,22 +109,39 @@ function heal(n) {
   S.hp = Math.min(S.maxHp, S.hp + n);
   if (S.hp > before) emit('heal', { pos: S.player, n: S.hp - before });
 }
-const flying = () => has('wings');
+// 돌은 날지 못한다. 이번 턴에 날았거나 구멍 위에 있으면 다 닳은 날개도 내려설 때까지 버틴다
+const flying = () => equipped('wings') && !S.slate && (usable('wings') || S.winged || S.tiles[S.player] <= 0);
 // 본체나 살아 있는 분신 중 누구라도 장착했으면 한 번만 적용되는 효과
 const teamHas = id => has(id) || clones().some(a => gearHas(a, id));
-const collapseCount = (floor = S.floor) => Math.min(CFG.collapseMax, CFG.collapse + Math.floor((floor - 1) / CFG.collapseStep));
+// 구역. 그림자왕전에서는 구역의 효과가 없다
+const zoneOf = (floor = S.floor) => [...ZONES].reverse().find(z => floor >= z.from);
+const zone = () => shadowFight() ? null : zoneOf().id;
+const curse = () => S.curse ? CURSES[S.curse.id] : {};
+const iced = () => S.chill > 0;
+const able = () => acting() && !iced(); // 이동, 공격, 스킬을 쓸 수 있는 상태
+// 어둠: 나와 분신 주변만 보인다
+const darkness = () => zone() === 'shade' && !S.tutorial;
+const lit = i => !darkness() || [S.player, ...clones().map(a => a.pos)].some(p => dist(p, i) <= CFG.shade.sight);
+const collapseCount = (floor = S.floor) => zoneOf(floor).id === 'shade' ? CFG.shade.collapse
+  : Math.min(CFG.collapseMax, CFG.collapse + Math.floor((floor - 1) / CFG.collapseStep));
+// 이번 턴에 실제로 무너지는 칸 수
+const crumble = () => S.tutorial || quietFight() ? 0 : collapseCount() + (curse().collapse || 0);
+const wingSteps = () => Math.max(1, CFG.wingSteps + (curse().steps || 0));
 // 구멍 한 칸이 복구되는 간격(턴)
 const refillGap = (floor = S.floor) => Math.min(CFG.refillMaxGap, 1 + Math.floor((floor - 1) / CFG.refillStep));
 const held = type => S.items.filter(id => ITEMS[id].type === type);
 const worn = type => S.equipped.filter(id => ITEMS[id].type === type);
 
 // ───── 시작과 웨이브 ─────
+const SAVE_VERSION = 9; // 저장 형식이 바뀌면 올린다. 다른 판의 저장은 버린다
+
 function newGame() {
-  S = { v: 6, savedWeapon: null, vitalDebt: 0, dark: 0, perks: { relic: 0, passive: 0, hold: 0, supply: 0, hp: 0 },
+  S = { v: SAVE_VERSION, calm: 0, curse: null, savedWeapon: null, vitalDebt: 0, dark: 0, perks: { relic: 0, passive: 0, hold: 0, supply: 0, hp: 0 },
         sidearms: [], sidearm: null, turretUp: false,
         cloneGear: Array.from({ length: CFG.cloneCount }, () => ({ relic: null, passive: null, supply: null })), phase: 'play', floor: 1, hp: CFG.maxHp, maxHp: CFG.maxHp, zix: 0,
         weapon: 'sword', weapons: { sword: 0 }, items: [], equipped: [], supplies: [],
-        nextId: 1, log: [], enemies: [], allies: [], corpses: [], choices: [], pending: null, notice: '', cause: '' };
+        nextId: 1, log: [], enemies: [], allies: [], corpses: [], choices: [], pending: null, notice: '', cause: '',
+        wear: {}, repairs: [], jails: [], slate: null, winged: false, bloody: false };
   newFloor();
 }
 
@@ -89,23 +152,27 @@ function restoreWeapon() {
 
 function newFloor() {
   restoreWeapon();
-  Object.assign(S, { special: {}, pillars: [], orbs: [], boom: [], beam: null, arena: null });
+  Object.assign(S, { special: {}, pillars: [], orbs: [], boom: [], beam: null, arena: null,
+                     layout: null, curse: null, chill: 0, idle: 0, slew: false, discs: [], fuseAt: null,
+                     wear: {}, repairs: [], jails: [], slate: null, winged: false, bloody: false });
   Object.assign(S, { phase: 'play', tiles: Array(CELLS).fill(2), fire: Array(CELLS).fill(0), player: 45,
                      enemies: [], allies: [], corpses: [], bombs: [], returns: [], drops: [], traps: [], webs: [],
-                     kills: 0, hasKey: false, key: null, turn: 1, warn: [], witch: 0, frozen: false, glassUsed: false, stoneUsed: false,
-                     cloneStone: [], cd: { hook: 0, eye: 0, burger: 0, witch: 0, trap: 0, turret: 0, mend: 0, clone: 0, shuriken: 0, pickaxe: 0, pistol: 0 } });
+                     kills: 0, hasKey: false, key: null, turn: 1, warn: [], witch: 0, frozen: false, stoneUsed: false,
+                     cloneStone: [], cd: { hook: 0, eye: 0, burger: 0, witch: 0, trap: 0, turret: 0, mend: 0, clone: 0, shield: 0, hourglass: 0, shuriken: 0, pickaxe: 0, pistol: 0 } });
   if (isBossFloor()) S.arena = bossType();
   if (shadowFight()) setupShadow();
   else {
     layTiles();
     if (isBossFloor()) spawn(bossType());
+    if (zoneOf().enemy) spawn(zoneOf().enemy); // 구역 전용 적은 처음부터 하나 있다
     while (S.enemies.length < CFG.startEnemies && spawn());
-    if (!isBossFloor()) S.key = pick(freeTiles().filter(i => dist(i, S.player) >= 3 && !S.special[i]));
+    if (!isBossFloor()) S.key = pick(freeTiles().filter(i => dist(i, S.player) >= 3 && (S.layout || !S.special[i])));
   }
   say(shadowFight() ? `${S.floor}웨이브. 그림자왕전: 바닥은 무너지지 않고 주 무기는 검만 쓸 수 있습니다.`
     : isBossFloor() ? `${S.floor}웨이브. ${iga(TYPES[bossType()].name)} 열쇠를 품고 있습니다.` : `${S.floor}웨이브 시작.`);
   if (S.floor > 1 && collapseCount() > collapseCount(S.floor - 1)) say(`바닥이 더 빨리 무너집니다. 턴마다 ${collapseCount()}칸.`);
-  if (S.floor > 1 && refillGap() > refillGap(S.floor - 1)) say(`복구가 느려집니다. ${refillGap()}턴마다 1칸.`);
+  if (S.floor > 1 && refillGap() > refillGap(S.floor - 1) && zoneOf().id !== 'shade') say(`복구가 느려집니다. ${refillGap()}턴마다 1칸.`);
+  if (zoneOf().from === S.floor && S.floor > 1) say(`${zoneOf().name} 진입. ${zoneOf().desc}`);
   startTurn();
 }
 
@@ -113,20 +180,109 @@ function startTurn() {
   if (S.turn > 1) {
     for (const id in S.cd) if (S.cd[id] > 0) S.cd[id]--;
     if (S.witch > 0) S.witch--;
+    tickRepairs();
+    if (S.slate && --S.slate.turns <= 0) { S.slate = null; say('돌에서 풀려났습니다.'); }
   }
+  tickCurse();
   Object.assign(S, { dice: [], chosen: null, steps: 0, rolled: false, bonus: false, bonusUsed: false,
-                     picking: false, picks: [], moved: false, attacked: false, chained: false,
+                     picking: false, picks: [], moved: false, attacked: false, chained: false, shots: 0, volley: null, warded: false, slew: false, winged: false, bloody: false, turnKills: S.kills,
                      supplied: false, sided: false, guard: false, webbed: false, mode: null, lock: 0 });
-  if (flying()) Object.assign(S, { rolled: true, steps: CFG.wingSteps }); // 날개는 주사위를 굴리지 않는다
+  if (flying()) Object.assign(S, { rolled: true, steps: wingSteps() }); // 날개는 주사위를 굴리지 않는다
+  if (iced() || stoneLocked()) Object.assign(S, { rolled: true, steps: 0 });
+  if (S.turn > 1 && zone() === 'cursed' && (S.turn - 1) % CFG.shuffle.every === 0) shuffleEnemies();
+  if (S.turn > 1) tinker();
   if (S.turn > 1 && !S.tutorial) {
     if (Math.random() < CFG.dropChance) dropSupply();
     if (S.turn % CFG.repairEvery === 0 && !shadowFight()) dropSupply('repair'); // 부서지지 않는 바닥에는 필요 없다
-    if (teamHas('radio')) for (let k = 0; k < CFG.radioDrops; k++) dropSupply();
+    if (teamHas('radio')) {
+      for (let k = 0; k < CFG.radioDrops; k++) dropSupply();
+      if (has('radio')) wear('radio');
+    }
+  }
+  S.fuseAt = null;
+  if (zone() === 'factory' && !S.tutorial && S.turn % CFG.factory.every === 0) {
+    const list = all().filter(barrelAt);
+    if (list.length) { S.fuseAt = pick(list); say('화약통 하나가 달아오릅니다. 이번 턴이 끝나면 터집니다.'); }
   }
   S.path = [snapshot()];
-  const pool = S.tutorial || quietFight() ? [] : all().filter(i => S.tiles[i] > 0);
+  const pool = all().filter(i => S.tiles[i] > 0);
   S.warn = [];
-  while (S.warn.length < collapseCount() && pool.length) S.warn.push(pool.splice(rand(pool.length), 1)[0]);
+  while (S.warn.length < crumble() && pool.length) S.warn.push(pool.splice(rand(pool.length), 1)[0]);
+}
+
+// 저주의 턴: 평범한 턴이 쌓이면 저주 하나가 몇 턴 동안 이어진다
+function tickCurse() {
+  if (S.curse) {
+    if (--S.curse.turns > 0) return;
+    say(`${iga(CURSES[S.curse.id].name)} 풀렸습니다.`);
+    S.curse = null;
+  } else if (!S.tutorial && S.floor >= CFG.curse.from && ++S.calm > CFG.curse.gap) {
+    S.curse = { id: pick(Object.keys(CURSES)), turns: CFG.curse.turns };
+    S.calm = 0;
+    say(`저주의 턴: ${curse().name} (${curse().desc}). ${CFG.curse.turns}턴 동안 이어집니다.`);
+    emit('curse', { pos: S.player, name: curse().name });
+  }
+}
+
+// 저주받은 곳: 적들이 서로의 자리를 바꾼다. 떠다니지 않는 적은 바닥으로만 간다
+function shuffleEnemies() {
+  const loose = S.enemies.filter(e => !jailed(e));
+  if (loose.length < 2) return;
+  const mix = list => list.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(p => p[1]);
+  const spots = mix(loose.map(e => e.pos));
+  const order = mix(loose).sort((a, b) => flyer(b) - flyer(a));
+  const holes = spots.filter(i => S.tiles[i] <= 0), floor = spots.filter(i => S.tiles[i] > 0);
+  const seats = order.map(e => holes.length ? holes.pop() : floor.pop());
+  order.forEach((e, k) => {
+    if (e.pos === seats[k]) return;
+    emit('move', { unit: e.id, from: e.pos, to: seats[k] });
+    e.pos = seats[k];
+    e.aim = null;
+  });
+  say('저주가 적들의 자리를 뒤섞었습니다.');
+  emit('shuffle', { cells: seats });
+}
+
+// 기술자: 내 차례가 시작될 때 컨베이어를 건드린다. 그래서 바뀐 방향과 함정을 보고 움직일 수 있다
+function tinker() {
+  if (!S.enemies.some(e => e.type === 'engineer' && !jailed(e))) return;
+  const pool = all().filter(i => S.special[i]?.type === 'belt'), turned = [];
+  while (turned.length < CFG.engineer.turn && pool.length) turned.push(pool.splice(rand(pool.length), 1)[0]);
+  for (const i of turned) {
+    const s = S.special[i];
+    s.dir = pick(DIRS.filter(d => offset(i, d[0], d[1]) >= 0 && d.join() !== s.dir.join()));
+  }
+  if (turned.length) { say('기술자가 컨베이어의 방향을 바꿨습니다.'); emit('rewire', { cells: turned }); }
+  if (S.turn % CFG.engineer.every || all().filter(i => S.special[i]?.trap).length >= CFG.engineer.max) return;
+  const near = all().filter(i => S.special[i]?.type === 'belt' && !S.special[i].trap && !occupied(i) && i !== S.key && !dropAt(i) && dist(i, S.player) <= 3);
+  if (!near.length) return;
+  const at = pick(near);
+  S.special[at].trap = true;
+  say('기술자가 함정 컨베이어를 놓았습니다.');
+  emit('place', { pos: at });
+}
+// 함정 컨베이어는 한 번 터지면 보통 컨베이어가 된다. 터졌으면 true
+function snap(i) {
+  if (!S.special[i]?.trap) return false;
+  delete S.special[i].trap;
+  emit('snare', { pos: i });
+  return true;
+}
+
+// 얼음 동굴: 한동안 아무도 처치하지 못하면 얼어붙는다
+function frost() {
+  if (zone() !== 'ice' || S.tutorial) return;
+  if (S.chill > 0) {
+    S.idle = 0;
+    if (--S.chill === 0) say('몸이 녹았습니다.');
+    return;
+  }
+  S.idle = S.slew ? 0 : S.idle + 1;
+  if (S.idle < CFG.frost.limit) return;
+  S.idle = 0;
+  S.chill = CFG.frost.turns;
+  say(`몸이 얼어붙었습니다. ${CFG.frost.turns}턴 동안 이동, 공격, 스킬을 쓸 수 없습니다.`);
+  emit('chill', { pos: S.player });
 }
 
 // 빈 바닥에 보급품을 떨어뜨린다. 가득 차면 가장 오래된 것이 사라진다
@@ -158,7 +314,7 @@ function checkClear() {
 
 // ───── 보상, 정비, 상점 ─────
 function setEquip(id, on) {
-  if (on === has(id) || !S.items.includes(id)) return;
+  if (on === equipped(id) || !S.items.includes(id)) return;
   if (on && worn(ITEMS[id].type).length >= equipLimit(ITEMS[id].type)) return;
   if (on) S.equipped.push(id); else S.equipped.splice(S.equipped.indexOf(id), 1);
   if (id === 'vital') {
@@ -171,25 +327,29 @@ function setEquip(id, on) {
   }
 }
 // 날개는 이번 턴에 이동도 공격도 하기 전, 바닥 위에서만 바꾼다
-const wingsFree = () => !S.attacked && S.tiles[S.player] > 0 && (flying() ? S.steps === CFG.wingSteps : !S.rolled && !S.moved);
+const wingsFree = () => !iced() && !S.slate && !S.attacked && !S.shots && S.tiles[S.player] > 0 && (flying() ? S.steps === wingSteps() : !S.rolled && !S.moved);
 const canSwap = () => S.phase === 'camp' || acting();
 const canToggle = id => canSwap() && S.items.includes(id) &&
-  (has(id) || worn(ITEMS[id].type).length < equipLimit(ITEMS[id].type)) &&
-  (id !== 'wings' || S.phase === 'camp' || wingsFree());
+  (equipped(id) || worn(ITEMS[id].type).length < equipLimit(ITEMS[id].type)) &&
+  (id !== 'wings' || S.phase === 'camp' || wingsFree()) &&
+  !(id === 'bloodsword' && S.phase !== 'camp' && equipped(id) && S.shots > 0);
 function toggleEquip(id) {
   if (!canToggle(id)) return;
-  setEquip(id, !has(id));
+  setEquip(id, !equipped(id));
   emit('select');
   if (S.phase !== 'play') return;
   S.mode = null;
-  if (id === 'witch' && !has(id)) S.witch = 0;
+  recount();
+  if (id === 'witch' && !equipped(id)) S.witch = 0;
   // 유물을 벗으면 불러낸 것도 사라진다
-  if (id === 'clone' && !has(id)) S.allies = S.allies.filter(a => a.kind !== 'clone');
-  if (id === 'turret' && !has(id) && turret()) { S.allies.splice(S.allies.indexOf(turret()), 1); S.cd.turret = CFG.cooldown.turret; }
+  if (id === 'clone' && !equipped(id)) S.allies = S.allies.filter(a => a.kind !== 'clone');
+  if (id === 'turret' && !equipped(id) && turret()) { S.allies.splice(S.allies.indexOf(turret()), 1); S.cd.turret = CFG.cooldown.turret; }
   if (id === 'wings') {
-    Object.assign(S, { dice: [], chosen: null, bonus: false, rolled: has(id), steps: has(id) ? CFG.wingSteps : 0 });
+    Object.assign(S, { dice: [], chosen: null, bonus: false, rolled: flying(), steps: flying() ? wingSteps() : 0 });
     S.path = [snapshot()];
   }
+  // 날개를 잃은 열쇠가 설 수 없는 곳에 있으면 옮긴다
+  if (!equipped(id)) settleGear(id);
   commit();
 }
 
@@ -222,14 +382,28 @@ function equipWeapon(family) {
   if (!canSwap() || !(family in S.weapons) || S.weapon === family || (playing() && shadowFight())) return;
   S.weapon = family;
   emit('select');
-  if (S.phase === 'play') { S.mode = null; commit(); }
+  if (S.phase === 'play') {
+    recount();
+    S.mode = null;
+    commit();
+  }
 }
 
 // 상점 가격. 살 수 없는 물건이면 null
 function weaponPrice(family) {
   if (!(family in S.weapons)) return CFG.price.weapon;
-  const next = S.weapons[family] + 1;
-  return next < WEAPONS[family].tiers.length ? CFG.price.upgrade[next - 1] : null;
+  const next = S.weapons[family] + 1, tier = WEAPONS[family].tiers[next];
+  return tier && !tier.master ? CFG.price.upgrade[next - 1] : null;
+}
+// 마스터 무기: 상점 등급을 끝까지 올린 주무기를 Dark ZIX$와 ZIX$로 올린다
+const masterReady = family => family in S.weapons && !!WEAPONS[family].tiers[S.weapons[family] + 1]?.master;
+const canMaster = family => isShopOpen() && masterReady(family) && S.dark >= CFG.master.dark && S.zix >= CFG.master.zix;
+function buyMaster(family) {
+  if (!canMaster(family)) return;
+  S.dark -= CFG.master.dark;
+  S.zix -= CFG.master.zix;
+  S.weapons[family]++;
+  emit('buy');
 }
 function buyWeapon(family) {
   const price = WEAPONS[family] ? weaponPrice(family) : null;
@@ -313,7 +487,7 @@ function towards(from, to) {
 
 function spawn(type) {
   if (shadowFight()) return false;
-  const free = freeTiles().filter(i => !S.fire[i] && !dropAt(i) && !trapAt(i) && !webAt(i));
+  const free = freeTiles().filter(i => !S.fire[i] && !dropAt(i) && !trapAt(i) && !webAt(i) && !jailAt(i));
   let spots = free.filter(i => dist(i, S.player) >= 3);
   if (!spots.length) spots = free.filter(i => dist(i, S.player) >= 2);
   if (!spots.length) return false;
@@ -327,6 +501,8 @@ function spawn(type) {
     if (S.floor >= 4 && count('slime') < 1) pool.push('slime');
     if (S.floor >= 5 && count('flamer') < 1) pool.push('flamer');
     if (S.floor >= 7 && count('mage') < 1) pool.push('mage');
+    const local = zoneOf().enemy;
+    if (local && count(local) < 1) pool.push(local);
     type = pick(pool);
   }
   addEnemy(type, pick(spots));
@@ -334,34 +510,59 @@ function spawn(type) {
 }
 function addEnemy(type, pos) {
   const t = TYPES[type], hp = t.hp + t.hpGrow * Math.floor((S.floor - 1) / CFG.bossEvery);
-  S.enemies.push({ id: S.nextId++, type, pos, hp, maxHp: hp, ready: type === 'ghost', charging: false, aim: null, rooted: 0, rest: 0, timer: 0, face: towards(pos, S.player) });
+  S.enemies.push({ id: S.nextId++, type, pos, hp, maxHp: hp, ready: type === 'ghost', charging: false, aim: null, mark: null, under: false, rooted: 0, rest: 0, timer: 0, face: towards(pos, S.player) });
   emit('spawn', { pos });
 }
-// 새로 나올 자리를 셀 때 갈라진 슬라임은 몇 마리든 하나로 세고, 정령은 세지 않는다
+// 새로 나올 자리를 셀 때 갈라진 슬라임은 몇 마리든 하나로 세고, 정령과 분열 개체는 세지 않는다
 function crowd() {
   const count = t => S.enemies.filter(e => e.type === t).length, slimes = count('slime');
-  return S.enemies.length - count('spirit') - slimes + Math.min(1, slimes);
+  return S.enemies.length - count('spirit') - count('umbra') - slimes + Math.min(1, slimes);
 }
 
 // ───── 특수 타일 ─────
 function layTiles() {
-  const c = CFG.special;
-  if (S.floor < c.from) return;
+  const z = zoneOf();
+  if (z.belts) { S.layout = beltLoops(); all().forEach(relay); }
   const pool = all().filter(i => dist(i, S.player) >= 2);
   const take = () => pool.splice(rand(pool.length), 1)[0];
-  let barrels = 0;
-  for (let n = S.floor >= c.lateFrom ? c.lateCount : c.count; n > 0 && pool.length > 1; n--) {
-    const types = Object.keys(TILES).filter(t => (t !== 'barrel' || barrels < c.maxBarrels) &&
-      (t !== 'portal' || !Object.values(S.special).some(s => s.type === 'portal')));
-    const type = pick(types), i = take();
-    if (type === 'portal') {
-      const j = take();
-      S.special[i] = { type, pair: j };
-      S.special[j] = { type, pair: i };
-    } else if (type === 'belt') S.special[i] = { type, dir: pick(DIRS.filter(d => offset(i, d[0], d[1]) >= 0)) };
-    else S.special[i] = { type };
-    if (type === 'barrel') barrels++;
+  for (const [type, count] of Object.entries(z.tiles)) {
+    for (let n = 0; n < count && pool.length > 1; n++) {
+      const i = take();
+      if (type === 'portal') {
+        const j = take();
+        S.special[i] = { type, pair: j, no: n + 1 };
+        S.special[j] = { type, pair: i, no: n + 1 };
+      } else if (type === 'belt') S.special[i] = { type, dir: pick(DIRS.filter(d => offset(i, d[0], d[1]) >= 0)) };
+      else S.special[i] = { type };
+    }
   }
+}
+// 팩토리의 컨베이어: 바깥부터 겹겹의 고리가 각각 아무 방향으로 돈다
+function beltLoops() {
+  const spin = [0, 1, 2].map(() => rand(2) === 0), middle = pick(DIRS);
+  return all().map(i => {
+    const r = row(i), c = col(i), k = Math.min(r, c, N - 1 - r, N - 1 - c), end = N - 1 - k;
+    if (k === (N - 1) / 2) return middle;
+    if (spin[k]) return r === k && c < end ? [0, 1] : c === end && r < end ? [1, 0] : r === end && c > k ? [0, -1] : [-1, 0];
+    return c === k && r < end ? [1, 0] : r === end && c < end ? [0, 1] : c === end && r > k ? [-1, 0] : [0, -1];
+  });
+}
+// 팩토리에서 비어 있는 바닥은 다시 컨베이어가 된다
+function relay(i) {
+  if (S.layout && S.tiles[i] > 0 && !S.special[i]) S.special[i] = { type: 'belt', dir: S.layout[i] };
+}
+// 팩토리: 예고한 화약통을 터뜨리고 새 통을 놓는다
+function factoryBlast() {
+  const at = S.fuseAt;
+  if (at === null) return;
+  S.fuseAt = null;
+  if (barrelAt(at)) blowBarrel(at);
+  const want = zoneOf().tiles.barrel;
+  const spots = freeTiles().filter(i => i !== at && dist(i, S.player) >= 2 && !S.fire[i] && !dropAt(i) && !trapAt(i) && !webAt(i) && !S.bombs.some(b => b.pos === i));
+  if (all().filter(barrelAt).length >= want || !spots.length) return;
+  const to = pick(spots);
+  S.special[to] = { type: 'barrel' };
+  emit('place', { pos: to });
 }
 function clearSpecial(i) {
   const s = S.special[i];
@@ -407,7 +608,10 @@ function rideSelf(from, to) {
   }
   return locked;
 }
-const flyer = u => u.type === 'ghost' || u.type === 'spirit' || gearHas(u, 'wings');
+const flyer = u => u.type === 'ghost' || u.type === 'spirit' || !!u.under || gearHas(u, 'wings'); // 땅속의 두더지도 바닥의 영향이 없다
+// 때리거나 겨눌 수 있는 적 (땅속의 두더지는 빠진다)
+const foeAt = i => { const e = enemyAt(i); return e && !e.under ? e : undefined; };
+const foes = () => S.enemies.filter(e => !e.under);
 // 타일에 실려 가는가. 보스, 나는 것, 고정된 것은 제외
 const rides = u => !flyer(u) && !(u.type && isBoss(u)) && !FIXED.includes(u.kind);
 // 스스로 걸어 들어가면 구멍까지 실려 가는 칸인가
@@ -426,26 +630,35 @@ function deadly(unit, to) {
 
 // 컨베이어: 턴이 끝날 때 위에 있는 것을 한 칸 옮긴다
 const beltNext = i => S.special[i]?.type === 'belt' ? offset(i, ...S.special[i].dir) : -1;
-const beltRisk = () => { const j = beltNext(S.player); return !flying() && j >= 0 && !occupied(j) && S.tiles[j] <= 0; };
+const beltRisk = () => { const j = beltNext(S.player); return !flying() && !jailAt(S.player) && j >= 0 && !occupied(j) && (S.tiles[j] <= 0 || !!S.special[j]?.trap); };
 function runBelts() {
-  const riders = [...S.enemies, ...S.allies].filter(u => rides(u) && beltNext(u.pos) >= 0).map(u => [u, u.pos]);
-  const mine = !flying() && beltNext(S.player) >= 0 ? S.player : -1;
-  if (mine >= 0) {
-    const j = beltNext(mine);
-    if (j >= 0 && !occupied(j)) {
-      emit('move', { unit: 'player', how: 'step', from: mine, to: j });
+  // 앞사람이 비켜야 뒷사람이 움직일 수 있으므로, 더 움직이는 것이 없을 때까지 돈다. 한 번씩만 옮긴다
+  // 감옥 칸 위에 있는 것은 실려 가지 않는다
+  const waiting = [...(!flying() && !jailAt(S.player) && beltNext(S.player) >= 0 ? [null] : []),
+                   ...[...S.enemies, ...S.allies].filter(u => rides(u) && !jailAt(u.pos) && beltNext(u.pos) >= 0)]
+    .map(u => ({ u, at: u ? u.pos : S.player }));
+  for (let moved = true; moved;) {
+    moved = false;
+    for (const item of [...waiting]) {
+      if (!playing()) return;
+      const { u, at } = item, j = beltNext(at);
+      const gone = u ? !alive(u) || u.pos !== at : S.player !== at;
+      if (!gone && (j < 0 || occupied(j))) continue;
+      waiting.splice(waiting.indexOf(item), 1);
+      if (gone) continue;
+      moved = true;
+      if (u) {
+        if (u.aim) u.aim = null;
+        moveUnit(u, j);
+        if (alive(u) && u.pos === j && S.tiles[j] <= 0) drop(u);
+        continue;
+      }
+      emit('move', { unit: 'player', how: 'step', from: at, to: j });
       S.player = j;
       if (S.tiles[j] <= 0) {
         if (!rescue(j)) { say('컨베이어에 밀려 떨어졌습니다.'); defeat('컨베이어에 밀려 구멍에 빠졌습니다.'); }
-      } else { arrive(j); rideSelf(mine, j); }
+      } else { arrive(j); rideSelf(at, j); }
     }
-  }
-  for (const [u, at] of riders) {
-    const j = beltNext(at);
-    if (!playing() || !alive(u) || u.pos !== at || j < 0 || occupied(j)) continue;
-    if (u.aim) u.aim = null;
-    moveUnit(u, j);
-    if (alive(u) && u.pos === j && S.tiles[j] <= 0) drop(u);
   }
 }
 
@@ -467,16 +680,18 @@ function blowBarrel(i) {
     else if (j === S.player) damagePlayer(CFG.barrelDamage, '화약통 폭발에 휘말렸습니다.', true);
     damageTile(j);
   }
+  relay(i);
   beat++;
 }
 
 function reviveCorpses() {
-  for (const pos of S.corpses) {
+  for (const { pos, own } of S.corpses) {
     if (S.allies.filter(a => a.kind === 'zombie').length >= CFG.maxZombies) break;
     if (S.tiles[pos] > 0 && !occupied(pos) && !S.fire[pos]) {
       S.allies.push({ id: S.nextId++, kind: 'zombie', pos, hp: CFG.zombieHp });
       say('쓰러진 적이 좀비로 일어났습니다.');
       emit('revive', { pos });
+      if (own) wear('necro');
     }
   }
   S.corpses = [];
@@ -485,7 +700,7 @@ function reviveCorpses() {
 // ───── 주사위와 이동 ─────
 function snapshot() {
   return { pos: S.player, hasKey: S.hasKey, key: S.key, allies: S.allies.map(a => [a.id, a.pos]),
-           supplies: [...S.supplies], drops: [...S.drops] };
+           supplies: [...S.supplies], drops: [...S.drops], worn: [S.wear.pole || 0, S.wear.wings || 0], winged: S.winged };
 }
 // 취소할 수 없는 행동 뒤에 호출한다
 function commit() {
@@ -494,11 +709,12 @@ function commit() {
 }
 
 const stepsFrom = sum => S.witch > 0 ? Math.ceil(sum / 2) : sum;
+const rolledSteps = sum => Math.max(1, stepsFrom(sum) + (curse().steps || 0)); // 저주는 턴마다 한 번만 적용한다
 
 function roll() {
   if (!acting() || S.rolled) return;
   S.dice = S.rig ? [...S.rig] : [die(), die()]; // rig는 튜토리얼에서만 쓴다
-  S.steps = stepsFrom(S.dice[0] + S.dice[1]);
+  S.steps = rolledSteps(S.dice[0] + S.dice[1]);
   S.rolled = true;
   S.bonus = S.dice[0] === 3 && S.dice[1] === 3;
   if (S.bonus) say('더블 3! 한 번 더 굴릴 수 있습니다.');
@@ -516,11 +732,12 @@ function rollBonus() {
   say(`추가 주사위로 ${n}걸음을 더 얻었습니다.`);
 }
 
-const canEye = () => acting() && !flying() && has('eye') && S.cd.eye === 0 && S.rolled && !S.moved && !S.bonusUsed && !S.chosen;
+const canEye = () => able() && !flying() && !stoneLocked() && has('eye') && S.cd.eye === 0 && S.rolled && !S.moved && !S.bonusUsed && !S.chosen;
 
 function useEye() {
   if (!canEye()) return;
   for (let k = 0; k < CFG.eyeDice; k++) S.dice.push(die());
+  wear('eye');
   S.picking = true;
   S.picks = [];
   S.mode = null;
@@ -534,7 +751,7 @@ function pickDie(k) {
   emit('select');
   if (S.picks.length < 2) return;
   S.chosen = [...S.picks];
-  S.steps = stepsFrom(S.dice[S.chosen[0]] + S.dice[S.chosen[1]]);
+  S.steps = rolledSteps(S.dice[S.chosen[0]] + S.dice[S.chosen[1]]);
   S.picking = false;
   S.cd.eye = CFG.cooldown.eye;
   say(`도박사의 눈: ${S.steps}걸음.`);
@@ -553,7 +770,7 @@ function reachFrom(i, [dr, dc], flies = flying(), vaults = has('pole')) {
 }
 
 function legalSteps() {
-  if (!acting() || !S.rolled || S.webbed || S.steps <= 0) return [];
+  if (!able() || !S.rolled || S.webbed || S.steps <= 0) return [];
   const seen = new Set(S.path.map(p => p.pos));
   const hovering = S.tiles[S.player] <= 0; // 구멍 위에서는 좀비와 자리를 바꾸지 않는다
   return DIRS.map(d => reachFrom(S.player, d))
@@ -577,6 +794,8 @@ function collect(i) {
 // 플레이어가 새 칸에 도착한 뒤의 처리. 되돌릴 수 없는 일이 생겼으면 true
 function arrive(i) {
   collect(i);
+  const caught = !flying() && snap(i);
+  if (caught) damagePlayer(CFG.engineer.damage, '함정 컨베이어를 밟았습니다.', true);
   const stuck = webAt(i);
   if (stuck) {
     S.webs.splice(S.webs.indexOf(i), 1);
@@ -584,7 +803,7 @@ function arrive(i) {
     say('거미줄에 걸려 이동이 끝났습니다.');
     emit('webbed', { pos: i });
   }
-  if (!S.fire[i]) return stuck;
+  if (!S.fire[i]) return stuck || caught;
   damagePlayer(CFG.fireDamage, '불길에 데었습니다.', true);
   return true;
 }
@@ -595,6 +814,9 @@ function step(i) {
   if (friend) { emit('move', { unit: friend.id, from: i, to: S.player }); friend.pos = S.player; } // 좀비와는 자리를 바꾼다
   const from = S.player;
   emit('move', { unit: 'player', how: dist(from, i) > 1 ? 'vault' : 'step', from, to: i });
+  // 날개는 턴에 한 번, 장대는 뛰어넘을 때마다 닳는다
+  if (flying()) { if (!S.winged && usable('wings')) { S.winged = true; wear('wings'); } }
+  else if (dist(from, i) > 1) wear('pole');
   S.player = i;
   S.steps--;
   S.moved = true;
@@ -612,19 +834,20 @@ function undo() {
   S.path.pop();
   const last = S.path[S.path.length - 1];
   emit('move', { unit: 'player', how: 'step', from: S.player, to: last.pos });
-  Object.assign(S, { player: last.pos, hasKey: last.hasKey, key: last.key, supplies: [...last.supplies], drops: [...last.drops] });
+  Object.assign(S, { player: last.pos, hasKey: last.hasKey, key: last.key, supplies: [...last.supplies], drops: [...last.drops], winged: last.winged });
+  [S.wear.pole, S.wear.wings] = last.worn;
   for (const [id, pos] of last.allies) { const a = S.allies.find(x => x.id === id); if (a) a.pos = pos; }
   S.steps++;
 }
 
 function hookTargets() {
   const list = [];
-  if (!acting() || !has('hook') || S.webbed || S.cd.hook > 0) return list;
+  if (!able() || !has('hook') || S.webbed || stoneLocked() || S.cd.hook > 0) return list;
   for (const [dr, dc] of DIRS) {
     for (let k = 1; k < N; k++) {
       const j = offset(S.player, dr * k, dc * k);
       if (j < 0 || enemyAt(j) || blocked(j)) break;
-      if (S.tiles[j] > 0 && !allyAt(j)) list.push(j);
+      if (S.tiles[j] > 0 && !allyAt(j) && lit(j)) list.push(j);
     }
   }
   return list;
@@ -642,6 +865,7 @@ function hook(i) {
   emit('move', { unit: 'player', how: 'hook', from: S.player, to: i });
   S.player = i;
   S.cd.hook = CFG.cooldown.hook;
+  wear('hook');
   S.moved = true;
   S.mode = null;
   say('갈고리로 날아갔습니다.');
@@ -652,45 +876,51 @@ function hook(i) {
 }
 
 // ───── 스킬 ─────
-const canShield = () => acting() && has('shield') && !S.attacked;
+const canShield = () => able() && has('shield') && S.cd.shield === 0 && !S.attacked && !S.shots;
 function useShield() {
   if (!canShield()) return;
   S.guard = true;
-  S.attacked = true;
+  S.cd.shield = CFG.cooldown.shield;
+  wear('shield');
+  S.warded = true; // 무기를 바꿔도 공격 기회는 돌아오지 않는다
+  recount();
   commit();
   say('방패를 들었습니다. 다음 공격 한 번을 패리합니다.');
   emit('skill', { pos: S.player });
 }
 
-const canEat = () => acting() && has('burger') && S.cd.burger === 0 && S.hp < S.maxHp;
+const canEat = () => able() && has('burger') && S.cd.burger === 0 && S.hp < S.maxHp;
 function eatBurger() {
   if (!canEat()) return;
   const before = S.hp;
   heal(Math.floor(S.maxHp * CFG.burgerRate));
   S.cd.burger = CFG.cooldown.burger;
+  wear('burger');
   say(`치즈버거로 체력 ${S.hp - before} 회복.`);
 }
 
-const canGlass = () => acting() && has('hourglass') && !S.glassUsed;
+const canGlass = () => able() && has('hourglass') && S.cd.hourglass === 0 && !S.frozen;
 function useHourglass() {
   if (!canGlass()) return;
-  S.glassUsed = true;
+  S.cd.hourglass = CFG.cooldown.hourglass;
+  wear('hourglass');
   S.frozen = true;
   say('시간이 멈췄습니다. 적이 이번 차례에 움직이지 못합니다.');
   emit('skill', { pos: S.player, sound: 'freeze' });
 }
 
-const canDrink = () => acting() && !flying() && has('witch') && S.cd.witch === 0 && !S.rolled;
+const canDrink = () => able() && !flying() && has('witch') && S.cd.witch === 0 && !S.rolled;
 function drinkWitch() {
   if (!canDrink()) return;
   S.witch = CFG.witchTurns;
   S.cd.witch = CFG.cooldown.witch;
+  wear('witch');
   say('마녀의 음료수를 마셨습니다.');
   emit('skill', { pos: S.player });
 }
 
 // ───── 덫 ─────
-const canTrap = () => acting() && has('trap') && S.cd.trap === 0;
+const canTrap = () => able() && has('trap') && S.cd.trap === 0;
 const trapSpots = () => !canTrap() ? [] : all().filter(i =>
   S.tiles[i] > 0 && dist(i, S.player) <= CFG.trapRange && !occupied(i) && !trapAt(i) && !webAt(i) && !S.fire[i] && i !== S.key);
 function toggleTrap() {
@@ -702,6 +932,7 @@ function placeTrap(i) {
   S.traps.push(i);
   if (S.traps.length > CFG.trapMax) S.traps.shift();
   S.cd.trap = CFG.cooldown.trap;
+  wear('trap');
   S.mode = null;
   say('덫을 설치했습니다.');
   emit('place', { pos: i });
@@ -718,7 +949,8 @@ function springTrap(e) {
 }
 
 // ───── 보급품 ─────
-const canSupply = () => acting() && !S.supplied && S.supplies.length > 0;
+const canSupply = () => acting() && !S.supplied && !curse().noSupply && S.supplies.length > 0;
+const skeletonSpot = i => S.tiles[i] > 0 && !occupied(i) && !S.fire[i] && i !== S.key && !S.bombs.some(b => b.pos === i);
 function selectSupply(index) {
   if (S.mode?.type === 'supply' && S.mode.index === index) S.mode = null;
   else if (canSupply() && S.supplies[index]) S.mode = { type: 'supply', index };
@@ -727,7 +959,7 @@ function selectSupply(index) {
 // i를 눌렀을 때 영향을 받는 칸
 function supplyArea(id, i) {
   if (id === 'molotov') return [i, ...neighbors(i)];
-  if (id === 'bomb') return blastCells(i);
+  if (id === 'bomb' || id === 'skeleton') return blastCells(i);
   if (id === 'repair') {
     const r = Math.min(row(i), N - 2), c = Math.min(col(i), N - 2), top = r * N + c;
     return [top, top + 1, top + N, top + N + 1];
@@ -746,7 +978,13 @@ function blastCells(i) {
 function useSupply(i) {
   if (!canSupply() || S.mode?.type !== 'supply') return;
   const { index } = S.mode, id = S.supplies[index];
-  if (id === 'bolt' && !enemyAt(i) && !barrelAt(i)) { S.notice = '번개는 적이나 화약통이 있는 칸에만 쓸 수 있습니다.'; return; }
+  if (id === 'wrench') { S.notice = '수리할 장비를 고르세요.'; return; }
+  if (id === 'jail' && (S.tiles[i] <= 0 || blocked(i) || !lit(i))) { S.notice = '감옥은 보이는 바닥에만 만들 수 있습니다.'; return; }
+  if (id === 'slate' && (i !== S.player || S.tiles[i] <= 0)) { S.notice = '슬레이트 포션은 바닥 위의 내 칸에만 쓸 수 있습니다.'; return; }
+  if (id === 'warp' && stoneLocked()) { S.notice = '돌이 되어 움직일 수 없습니다.'; return; }
+  if ((id === 'bolt' || id === 'warp') && !lit(i)) { S.notice = '어둠 속은 겨눌 수 없습니다.'; return; }
+  if (id === 'bolt' && !foeAt(i) && !barrelAt(i)) { S.notice = '번개는 적이나 화약통이 있는 칸에만 쓸 수 있습니다.'; return; }
+  if (id === 'skeleton' && !all().some(skeletonSpot)) { S.notice = '해골 병사가 설 자리가 없습니다.'; return; }
   if (id === 'barricade' && !clearSpot(i)) { S.notice = '비어 있는 바닥에만 세울 수 있습니다.'; return; }
   if (id === 'warp' && (S.tiles[i] <= 0 || occupied(i))) { S.notice = '비어 있는 바닥으로만 이동할 수 있습니다.'; return; }
   S.supplies.splice(index, 1);
@@ -757,6 +995,20 @@ function useSupply(i) {
   reviveCorpses();
   commit();
   checkClear();
+}
+
+// 렌치: 고를 장비를 정하면 수리를 시작한다
+function repairGear(key) {
+  if (!canSupply() || S.supplies[S.mode?.index] !== 'wrench' || S.mode.type !== 'supply' || !repairTargets().includes(key)) return;
+  S.supplies.splice(S.mode.index, 1);
+  S.supplied = true;
+  S.mode = null;
+  S.repairs.push({ key, turns: CFG.wrench.turns });
+  settleGear(key);
+  recount();
+  say(`${gearTitle(key)} 수리를 시작합니다. ${CFG.wrench.turns}턴이 걸립니다.`);
+  emit('place', { pos: S.player });
+  commit();
 }
 
 function warp(i) {
@@ -771,10 +1023,26 @@ function warp(i) {
 // 던지는 보급품의 효과 (본체와 분신 공통)
 function castSupply(id, i) {
   if (id === 'bomb') { S.bombs.push({ pos: i, fuse: 2 }); emit('place', { pos: i }); }
+  else if (id === 'jail') buildJail(i);
+  else if (id === 'slate') {
+    S.slate = { turns: CFG.slate.turns, hp: CFG.slate.hp };
+    Object.assign(S, { rolled: true, steps: 0, bonus: false, picking: false });
+    S.path = [snapshot()];
+    say(`몸이 돌로 변했습니다. 추가 체력 ${CFG.slate.hp}.`);
+    emit('petrify', { pos: S.player });
+  }
   else if (id === 'bolt') { emit('bolt', { pos: i }); beat++; if (barrelAt(i)) blowBarrel(i); else hurt(enemyAt(i), CFG.boltDamage, 'supply'); }
   else if (id === 'barricade') {
     S.allies.push({ id: S.nextId++, kind: 'barricade', pos: i, hp: CFG.barricadeHp, maxHp: CFG.barricadeHp });
     emit('place', { pos: i });
+  }
+  else if (id === 'skeleton') {
+    // 3x3부터 채우고, 모자라면 가까운 칸에 선다
+    const far = j => Math.max(Math.abs(row(j) - row(i)), Math.abs(col(j) - col(i))) * 100 + dist(i, j);
+    const spots = all().filter(skeletonSpot).sort((a, b) => far(a) - far(b)).slice(0, CFG.skeletons);
+    for (const j of spots) S.allies.push({ id: S.nextId++, kind: 'skeleton', pos: j, hp: 1, maxHp: 1 });
+    say(`해골 병사 ${spots.length}명이 떨어졌습니다.`);
+    emit('skeletons', { cells: spots });
   }
   else if (id === 'molotov') {
     emit('fire', { cells: supplyArea(id, i).filter(j => S.tiles[j] > 0) });
@@ -791,9 +1059,21 @@ function castSupply(id, i) {
     for (const j of lit) S.fire[j] = CFG.fireTurns; // 갈라진 슬라임이 불길로 튀지 않도록 먼저 전부 붙인다
     lit.forEach(burnUnit);
   } else {
-    for (const j of supplyArea(id, i)) S.tiles[j] = 2;
+    for (const j of supplyArea(id, i)) { S.tiles[j] = 2; relay(j); }
     emit('repair', { cells: supplyArea(id, i) });
   }
+}
+
+// 감옥: 칸을 고정한다. 안에 있는 적은 하던 공격을 거두고, 땅속의 두더지는 끌려 나온다
+function buildJail(i) {
+  const old = S.jails.find(j => j.pos === i);
+  if (old) old.turns = CFG.jail.turns; else S.jails.push({ pos: i, turns: CFG.jail.turns });
+  emit('jail', { pos: i });
+  const e = enemyAt(i);
+  if (!e) return;
+  if (isBoss(e)) { say('보스는 가둘 수 없습니다. 바닥만 고정됩니다.'); return; }
+  Object.assign(e, { under: false, aim: null, mark: null, charging: false });
+  say(`${iga(TYPES[e.type].name)} 감옥에 갇혔습니다.`);
 }
 
 function burnUnit(i) {
@@ -822,15 +1102,15 @@ function explode(bomb) {
 
 // ───── 보조 무기 ─────
 const sidearm = () => SIDEARMS[S.sidearm];
-const canSide = () => acting() && !!S.sidearm && !S.sided && !flying() && S.cd[S.sidearm] === 0;
+const canSide = () => able() && !!S.sidearm && usable(S.sidearm) && !S.sided && !flying() && S.cd[S.sidearm] === 0;
 function sideTargets() {
   if (!canSide()) return [];
   const w = sidearm();
-  if (w.dig) return shadowFight() ? [] : all().filter(i => i !== S.player && S.tiles[i] > 0 && dist(i, S.player) <= w.range);
+  if (w.dig) return shadowFight() ? [] : all().filter(i => i !== S.player && S.tiles[i] > 0 && !jailAt(i) && dist(i, S.player) <= w.range && lit(i));
   const list = [];
   for (const dir of DIRS) {
-    const at = ray(dir, w.range).find(j => enemyAt(j) || blocked(j));
-    if (at === undefined || pillarAt(at)) continue;
+    const at = ray(dir, w.range).find(j => foeAt(j) || blocked(j));
+    if (at === undefined || pillarAt(at) || !lit(at)) continue;
     const e = enemyAt(at);
     if (!e || w.ignoreShield || !shieldFaces(e, S.player)) list.push(at);
   }
@@ -851,7 +1131,12 @@ function useSide(i) {
   beat++;
   if (barrelAt(i)) blowBarrel(i);
   else if (w.dig) damageTile(i);
-  else hurt(enemyAt(i), w.dmg, 'side');
+  else {
+    const e = enemyAt(i);
+    hurt(e, Math.max(1, w.dmg + (curse().atk || 0)) * avenge(e), 'side');
+    if (e.type === 'doll') backlash(e);
+  }
+  wear(id);
   reviveCorpses();
   commit();
   checkClear();
@@ -859,7 +1144,7 @@ function useSide(i) {
 
 // ───── 터렛과 분신 ─────
 const clearSpot = i => S.tiles[i] > 0 && !occupied(i) && !trapAt(i) && !webAt(i) && !S.fire[i] && i !== S.key && !S.bombs.some(b => b.pos === i);
-const turretSpots = () => !acting() || !has('turret') || S.cd.turret > 0 || turret() ? [] : neighbors(S.player).filter(clearSpot);
+const turretSpots = () => !able() || !has('turret') || S.cd.turret > 0 || turret() ? [] : neighbors(S.player).filter(clearSpot);
 function toggleTurret() {
   if (S.mode?.type === 'turret') S.mode = null;
   else if (turretSpots().length) S.mode = { type: 'turret' };
@@ -868,11 +1153,12 @@ function placeTurret(i) {
   if (!turretSpots().includes(i)) return;
   S.allies.push({ id: S.nextId++, kind: 'turret', pos: i, hp: CFG.turretHp, maxHp: CFG.turretHp, charge: 0 });
   S.mode = null;
+  wear('turret');
   say('터렛을 설치했습니다.');
   emit('place', { pos: i });
   commit();
 }
-const canMend = () => acting() && has('turret') && !!turret() && turret().hp < turret().maxHp && S.cd.mend === 0 && S.zix >= CFG.turretMendCost;
+const canMend = () => able() && has('turret') && !!turret() && turret().hp < turret().maxHp && S.cd.mend === 0 && S.zix >= CFG.turretMendCost;
 function mendTurret() {
   if (!canMend()) return;
   const t = turret(), n = Math.min(CFG.turretMend, t.maxHp - t.hp);
@@ -883,7 +1169,7 @@ function mendTurret() {
   emit('mend', { pos: t.pos, n });
   commit();
 }
-const canUpgradeTurret = () => acting() && has('turret') && !S.turretUp && S.zix >= CFG.turretUpCost;
+const canUpgradeTurret = () => able() && has('turret') && !S.turretUp && S.zix >= CFG.turretUpCost;
 function upgradeTurret() {
   if (!canUpgradeTurret()) return;
   S.zix -= CFG.turretUpCost;
@@ -894,7 +1180,7 @@ function upgradeTurret() {
 }
 
 const cloneSpots = () => all().filter(clearSpot).sort((a, b) => dist(a, S.player) - dist(b, S.player));
-const canClone = () => acting() && has('clone') && S.cd.clone === 0 && clones().length < CFG.cloneCount && cloneSpots().length > 0;
+const canClone = () => able() && has('clone') && S.cd.clone === 0 && clones().length < CFG.cloneCount && cloneSpots().length > 0;
 function summonClones() {
   if (!canClone()) return;
   for (let n = 0; n < CFG.cloneCount; n++) {
@@ -908,6 +1194,7 @@ function summonClones() {
     emit('revive', { pos: a.pos });
   }
   S.cd.clone = CFG.cooldown.clone;
+  wear('clone');
   S.mode = null;
   say('분신이 나타났습니다.');
   commit();
@@ -917,13 +1204,23 @@ function summonClones() {
 const maxReach = () => weapon().max + (S.witch > 0 ? CFG.witchRange : 0);
 function power(base) {
   const boosted = base * (S.witch > 0 ? CFG.witchPower : 1);
-  return boosted + (has('berserk') && S.hp * 2 <= S.maxHp ? 1 : 0);
+  return Math.max(1, boosted + (has('berserk') && S.hp * 2 <= S.maxHp ? 1 : 0) + (curse().atk || 0));
 }
+// 복수: 지난 적 차례에 나를 공격한 적은 두 배로 아프다
+const vengeance = e => has('revenge') && e.grudge ? 2 : 1;
+// 실제로 때릴 때의 배율. 복수가 일했으면 닳는다
+function avenge(e) {
+  const k = vengeance(e);
+  if (k > 1) wear('revenge');
+  return k;
+}
+// 비행 방패는 날아가 있지 않은 것이 있어야 던진다
+const armed = () => !weapon().disc || S.discs.length < weapon().disc;
 
 // 무기가 닿는 칸 (표시와 판정 공통)
 function inReach(i) {
   const w = weapon(), d = dist(i, S.player);
-  if (flying() || i === S.player || d > maxReach() || d < (w.min || 1)) return false;
+  if (flying() || iced() || i === S.player || d > maxReach() || d < (w.min || 1)) return false;
   return w.shape === 'diamond' || row(i) === row(S.player) || col(i) === col(S.player);
 }
 
@@ -940,11 +1237,11 @@ function ray([dr, dc], length) {
 }
 
 function canTarget(e) {
-  if (!inReach(e.pos)) return false;
+  if (e.under || !inReach(e.pos) || !lit(e.pos) || !armed()) return false;
   const w = weapon();
   if (w.shape !== 'line') return true;
   if (w.pierce) return !ray(heading(e.pos), dist(e.pos, S.player) - 1).some(pillarAt);
-  return !ray(heading(e.pos), dist(e.pos, S.player) - 1).some(j => enemyAt(j) || blocked(j));
+  return !ray(heading(e.pos), dist(e.pos, S.player) - 1).some(j => foeAt(j) || blocked(j));
 }
 
 const hasShield = e => e.type === 'heavy' || e.type === 'knight';
@@ -959,13 +1256,55 @@ function shieldFaces(e, from) {
 }
 const isShielded = e => !weapon().ignoreShield && shieldFaces(e, S.player);
 // 공격 버튼처럼 보여 줄 수 있는지
-const worthHitting = e => canTarget(e) && (!isShielded(e) || !!(weapon().push || weapon().pull || weapon().pierce));
+const worthHitting = e => canTarget(e) && (!isShielded(e) || !!(weapon().push || weapon().pull || weapon().pierce || weapon().disc));
 
+// 방패에 막히지 않고 맞았으면 true
 function strikeEnemy(e, dmg) {
-  if (!S.enemies.includes(e)) return;
-  if (isShielded(e)) { say(`${TYPES[e.type].name}의 방패에 막혔습니다.`); emit('block', { pos: e.pos }); return; }
-  if (has('vamp')) heal(1);
-  hurt(e, dmg, 'weapon');
+  if (!S.enemies.includes(e) || e.under) return false;
+  if (isShielded(e)) { say(`${TYPES[e.type].name}의 방패에 막혔습니다.`); emit('block', { pos: e.pos }); return false; }
+  woundEnemy(e, dmg);
+  return true;
+}
+function woundEnemy(e, dmg) {
+  if (!playing() || !S.enemies.includes(e) || e.under) return;
+  if (has('vamp') && S.hp < S.maxHp) { heal(1); wear('vamp'); }
+  hurt(e, dmg * avenge(e), 'weapon');
+  if (e.type === 'doll') backlash(e);
+}
+// 저주 인형: 때리면 나도 다치고, 가끔 저주가 다른 적에게 튄다
+function backlash(doll) {
+  if (!playing()) return;
+  emit('recoil', { from: doll.pos, to: S.player });
+  damagePlayer(CFG.doll.recoil, '저주 인형의 저주가 돌아왔습니다.', true);
+  const others = foes().filter(o => o !== doll);
+  if (!playing() || !others.length || Math.random() >= CFG.doll.chance) return;
+  const o = pick(others);
+  say(`저주가 ${TYPES[o.type].name}에게 튀었습니다.`);
+  emit('recoil', { from: doll.pos, to: o.pos });
+  hurt(o, CFG.doll.damage, 'doll');
+}
+// 피 섞인 검으로 이번 턴에 할 수 있는 공격 횟수
+const bloodLimit = () => CFG.blood.attacks + CFG.blood.perKill * (S.kills - S.turnKills);
+// 이번 턴의 공격을 다 썼는가. 처음 쓴 무기로만 남은 횟수가 있다. 피 섞인 검은 어떤 무기든 정해진 횟수까지 친다
+function recount() {
+  S.attacked = S.warded || (has('bloodsword') ? S.shots >= bloodLimit()
+    : S.shots > 0 && (S.volley !== S.weapon || S.shots >= (weapon().shots || 1)));
+}
+function spendShot() {
+  // 피 섞인 검은 공격한 턴마다 한 번 닳는다
+  if (has('bloodsword') && !S.bloody) { S.bloody = true; wear('bloodsword'); }
+  S.shots++;
+  S.volley = S.weapon;
+  recount();
+}
+// 연속 베기: 처치하면 공격 기회를 하나 돌려받는다
+function chainBonus(killsBefore) {
+  if (!has('chain') || has('bloodsword') || S.chained || S.kills === killsBefore) return;
+  S.chained = true;
+  S.shots = Math.max(0, S.shots - 1);
+  S.attacked = false;
+  wear('chain');
+  say('연속 베기! 한 번 더 공격할 수 있습니다.');
 }
 
 // sign 1이면 밀치고 -1이면 끌어당긴다
@@ -1015,9 +1354,11 @@ function attack(target) {
   if (!acting() || S.attacked || !canTarget(target)) return;
   const w = weapon();
   if (!worthHitting(target)) { S.notice = '정면은 방패에 막힙니다. 옆이나 뒤로 돌아가세요.'; return; }
-  S.attacked = true;
+  spendShot();
   S.mode = null;
-  const at = target.pos, dir = heading(at), killsBefore = S.kills, dmg = power(w.dmg);
+  const at = target.pos, dir = heading(at), killsBefore = S.kills, dmg = power(w.dmg), splash = w.splash ? power(w.splash) : 0;
+  const tire = !w.broken, family = S.weapon;
+  if (has('berserk') && S.hp * 2 <= S.maxHp) wear('berserk');
   say(`${w.name} 공격.`);
   const tips = (w.both ? [dir, [-dir[0], -dir[1]]] : [dir]).map(d => ray(d, maxReach()).pop()).filter(j => j !== undefined);
   emit('attack', { icon: w.icon, pierce: !!w.pierce, from: S.player, to: at, line: w.shape === 'line' ? ray(dir, maxReach()) : [], tips });
@@ -1027,29 +1368,37 @@ function attack(target) {
     const reach = [];
     for (const d of dirs) {
       const cells = ray(d, maxReach());
-      for (const e of cells.map(enemyAt).filter(Boolean)) {
+      for (const e of cells.map(foeAt).filter(Boolean)) {
         reach.push(dist(e.pos, S.player));
-        strikeEnemy(e, dmg);
+        if (strikeEnemy(e, dmg) && w.poison && S.enemies.includes(e)) e.poison = CFG.poison.turns;
       }
       cells.forEach(blowBarrel);
       if (w.returns && cells.length) S.returns.push({ tip: cells[cells.length - 1], dmg, icon: w.icon });
     }
-    if (w.dash) dash(dir, reach);
+    if (w.dash && playing() && !stoneLocked()) dash(dir, reach);
   } else {
-    const around = w.splash ? neighbors(at).map(enemyAt).filter(Boolean) : [];
+    const around = w.splash ? neighbors(at).map(foeAt).filter(Boolean) : [];
+    const struck = [at, ...neighbors(at)].filter(foeAt); // 티타늄 합금 망치가 금을 낼 칸
     strikeEnemy(target, dmg);
-    around.forEach(e => strikeEnemy(e, power(w.splash)));
+    around.forEach(e => strikeEnemy(e, splash));
+    if (w.echo && S.enemies.includes(target)) {
+      beat++;
+      emit('wave', { from: S.player, to: target.pos });
+      beat++;
+      strikeEnemy(target, dmg);
+    }
+    if (w.disc) S.discs.push({ target: target.id, pos: at, turns: CFG.disc.turns, dmg });
     if (w.push && S.enemies.includes(target)) shove(target, w.push, 1);
     if (w.pull && S.enemies.includes(target)) shove(target, w.pull, -1);
+    if (w.stun && S.enemies.includes(target) && !isBoss(target)) target.rooted = Math.max(target.rooted, w.stun);
+    if (w.crack === 'foes') struck.forEach(damageTile);
   }
   if (w.crack === 'target') damageTile(at);
   if (w.crack === 'cross') [at, ...neighbors(at)].filter(i => i !== S.player).forEach(damageTile);
+  if (tire) wear(gearKey(family));
+  recount();
   reviveCorpses();
-  if (has('chain') && !S.chained && S.kills > killsBefore) {
-    S.chained = true;
-    S.attacked = false;
-    say('연속 베기! 한 번 더 공격할 수 있습니다.');
-  }
+  chainBonus(killsBefore);
   commit();
   checkClear();
 }
@@ -1059,19 +1408,22 @@ const barrelTargets = () => !acting() || S.attacked || flying() ? [] : all().fil
 function attackBarrel(i) {
   if (!barrelTargets().includes(i)) return;
   const w = weapon(), dir = heading(i), killsBefore = S.kills;
-  S.attacked = true;
+  spendShot();
   S.mode = null;
   emit('attack', { icon: w.icon, pierce: false, from: S.player, to: i, line: w.shape === 'line' ? ray(dir, maxReach()) : [], tips: [i] });
   beat++;
   blowBarrel(i);
+  if (!w.broken) wear(gearKey(S.weapon));
+  recount();
   reviveCorpses();
-  if (has('chain') && !S.chained && S.kills > killsBefore) { S.chained = true; S.attacked = false; say('연속 베기! 한 번 더 공격할 수 있습니다.'); }
+  chainBonus(killsBefore);
   commit();
   checkClear();
 }
 
 // ───── 피해와 지형 ─────
 function hurt(e, n, cause) {
+  if (e.under) return; // 땅속에는 닿지 않는다
   e.hp -= n;
   emit('hit', { pos: e.pos, n });
   if (e.hp > 0) return;
@@ -1090,6 +1442,8 @@ function split(e) {
   emit('split', { pos: e.pos, to });
 }
 
+const MINIONS = { mage: 'spirit', soldier: 'umbra' };
+
 // 지금 공격하고 있는 분신 (본체의 차례면 null)
 let attacker = null;
 
@@ -1097,14 +1451,20 @@ function kill(e, cause) {
   const at = S.enemies.indexOf(e);
   if (at < 0) return;
   S.enemies.splice(at, 1);
+  // 분열 개체는 처치로 세지 않고 보상도 없다
+  if (e.type === 'umbra') { emit('die', { pos: e.pos, kind: e.type, fall: cause === 'fall' }); return; }
   S.kills++;
-  // 마법사가 쓰러지면 부리던 정령은 처치로 세지 않고 사라진다
-  if (e.type === 'mage') for (const o of S.enemies.filter(o => o.type === 'spirit' && o.owner === e.id)) {
+  S.slew = true;
+  if (playing() && has('bloodsword')) recount(); // 처치하면 공격 횟수가 늘어난다
+  if (playing() && curse().killHeal) heal(curse().killHeal);
+  // 마법사의 정령과 그림자 병사의 분열 개체는 주인이 쓰러지면 처치로 세지 않고 사라진다
+  if (MINIONS[e.type]) for (const o of S.enemies.filter(o => o.type === MINIONS[e.type] && o.owner === e.id)) {
     S.enemies.splice(S.enemies.indexOf(o), 1);
     emit('die', { pos: o.pos, kind: o.type });
   }
   const base = isBoss(e) ? CFG.zix.boss : CFG.zix.kill;
-  const earned = Math.round(base * (teamHas('magnet') ? CFG.zix.magnet : 1));
+  const earned = Math.round(base * (teamHas('magnet') ? CFG.zix.magnet : 1) * (curse().zix || 1));
+  if (has('magnet')) wear('magnet');
   S.zix += earned;
   // Dark ZIX$는 주 무기로 직접 쓰러뜨렸을 때만 얻는다
   const dark = cause === 'weapon' && S.floor >= CFG.dark.from ? CFG.dark[isBoss(e) ? 'boss' : 'kill'] : 0;
@@ -1120,8 +1480,8 @@ function kill(e, cause) {
       S.key = S.tiles[e.pos] > 0 && !occupied(e.pos) ? e.pos : pick(freeTiles());
       say(`${iga(TYPES[e.type].name)} 열쇠를 떨어뜨렸습니다.`);
     }
-  } else if (['weapon', 'zombie', 'supply', 'trap', 'side', 'turret', 'clone', 'barrel'].includes(cause) &&
-             (attacker ? gearHas(attacker, 'necro') : has('necro'))) S.corpses.push(e.pos);
+  } else if (['weapon', 'zombie', 'skeleton', 'supply', 'trap', 'side', 'turret', 'clone', 'barrel', 'doll'].includes(cause) &&
+             (attacker ? gearHas(attacker, 'necro') : has('necro'))) S.corpses.push({ pos: e.pos, own: !attacker });
 }
 
 function defeat(why) {
@@ -1131,17 +1491,30 @@ function defeat(why) {
   emit('dead');
 }
 
+// 지금 행동하고 있는 적
+let striker = null;
+
 // direct는 패리할 수 없는 피해 (불, 폭발)
 function damagePlayer(n, why, direct) {
   if (!playing()) return;
+  if (striker && !direct) striker.grudge = true; // 복수의 대상
   if (S.guard && !direct) { S.guard = false; say('방패로 패리했습니다.'); emit('parry', { pos: S.player }); return; }
+  n = Math.max(1, n + (curse().hurt || 0)) * (has('bloodsword') ? CFG.bloodHurt : 1);
+  // 돌의 추가 체력이 먼저 깎인다
+  const shell = Math.min(S.slate?.hp || 0, n);
+  if (shell) {
+    S.slate.hp -= shell;
+    n -= shell;
+    emit('shell', { pos: S.player, n: shell });
+    if (!n) { say(`${why} (추가 체력 -${shell})`); return; }
+  }
   S.hp = Math.max(0, S.hp - n);
   emit('hurt', { pos: S.player, n });
   say(`${why} (-${n})`);
   if (S.hp === 0) defeat(why);
 }
 
-const ALLY_NAMES = { zombie: '좀비', turret: '터렛', clone: '분신', barricade: '바리케이드' };
+const ALLY_NAMES = { zombie: '좀비', turret: '터렛', clone: '분신', barricade: '바리케이드', skeleton: '해골 병사' };
 // direct는 방패로 막을 수 없는 피해
 function damageAlly(a, n, direct) {
   if (!S.allies.includes(a)) return;
@@ -1171,7 +1544,7 @@ function allyFall(a) {
 }
 
 function damageTile(i) {
-  if (S.tiles[i] <= 0 || shadowFight()) return; // 그림자왕전의 바닥은 부서지지 않는다
+  if (S.tiles[i] <= 0 || shadowFight() || holdFast(i)) return; // 그림자왕전의 바닥, 감옥, 못 움직이는 돌의 발밑은 부서지지 않는다
   S.tiles[i] = S.special[i]?.type === 'glass' ? 0 : S.tiles[i] - 1;
   if (S.tiles[i] > 0) { emit('crack', { pos: i }); return; }
   emit('collapse', { pos: i });
@@ -1186,12 +1559,28 @@ function damageTile(i) {
   const e = enemyAt(i);
   if (e && isBoss(e)) bossFall(e, CFG.bossFallDamage);
   else if (e && !flyer(e)) kill(e, 'fall');
-  if (S.key === i) {
-    S.key = null;
-    const spots = freeTiles();
-    if (spots.length) { S.key = pick(spots); say('열쇠가 다른 칸으로 옮겨 갔습니다.'); }
-    else S.hasKey = true;
+  if (S.key === i && !has('keyfinder')) moveKey(); // 날개 달린 열쇠는 떨어지지 않는다
+}
+function moveKey() {
+  S.key = null;
+  const spots = freeTiles();
+  if (spots.length) { S.key = pick(spots); say('열쇠가 다른 칸으로 옮겨 갔습니다.'); }
+  else S.hasKey = true;
+}
+// 열쇠찾기: 날개 달린 열쇠가 나를 따라온다
+function flyKey() {
+  if (!has('keyfinder') || S.key === null) return;
+  const from = S.key;
+  let at = from;
+  for (let k = 0; k < CFG.keySpeed && at !== S.player; k++) {
+    const dr = row(S.player) - row(at), dc = col(S.player) - col(at);
+    at = Math.abs(dr) >= Math.abs(dc) ? offset(at, Math.sign(dr), 0) : offset(at, 0, Math.sign(dc));
   }
+  if (at === from && at !== S.player) return;
+  S.key = at;
+  emit('keyfly', { from, to: at });
+  if (at === S.player) collect(at);
+  wear('keyfinder');
 }
 
 // 보스는 빠져도 피해를 입고 다른 바닥으로 옮겨 간다
@@ -1214,6 +1603,7 @@ function rescue(from) {
   if (!spots.length) return false;
   const to = spots.map(i => [risk(i), i]).sort((a, b) => a[0] - b[0])[0][1];
   S.stoneUsed = true;
+  wear('stone');
   say('부유석이 몸을 띄웠습니다.');
   emit('skill', { pos: to });
   emit('move', { unit: 'player', how: 'hook', from, to });
@@ -1227,9 +1617,11 @@ const alive = u => S.enemies.includes(u) || S.allies.includes(u);
 const drop = u => { if (S.enemies.includes(u)) kill(u, 'fall'); else allyFall(u); };
 // 한 칸 옮긴다. 덫에 걸리면 false
 function shift(unit, to) {
+  if (jailed(unit)) return false;
   emit('move', { unit: unit.id, from: unit.pos, to });
   unit.pos = to;
   if (S.fire[to]) burnUnit(to);
+  if (S.allies.includes(unit) && !flyer(unit) && snap(to)) damageAlly(unit, CFG.engineer.damage, true);
   if (trapAt(to) && S.enemies.includes(unit)) { springTrap(unit); return false; }
   return true;
 }
@@ -1237,7 +1629,7 @@ function moveUnit(unit, to) {
   const from = unit.pos;
   if (!shift(unit, to) || !rides(unit)) return;
   let a = from, b = to;
-  for (let k = 0; k < CFG.rideMax && alive(unit) && unit.pos === b; k++) {
+  for (let k = 0; k < CFG.rideMax && alive(unit) && unit.pos === b && !jailed(unit); k++) {
     const j = rideTarget(a, b, false);
     if (j === null) return;
     const portal = S.special[b].type === 'portal';
@@ -1475,7 +1867,77 @@ function jumpKing(e, to) {
   return true;
 }
 
+// 두더지가 예고한 칸에서 튀어나온다. 설 자리가 없으면 땅속에 남는다
+function erupt(e) {
+  const at = e.aim?.[0] ?? e.pos, other = enemyAt(at);
+  e.aim = null;
+  emit('erupt', { pos: at });
+  beat++;
+  if (other && other !== e) hurt(other, TYPES.mole.atk, 'arrow');
+  else if (!other) enemyHit(at, TYPES.mole.atk, '두더지가 발밑에서 튀어나왔습니다.');
+  damageTile(at);
+  if (!playing()) return;
+  const open = i => S.tiles[i] > 0 && (i === e.pos || !occupied(i));
+  const spot = [at, ...neighbors(at)].find(open) ?? all().filter(open).sort((a, b) => dist(a, at) - dist(b, at))[0];
+  if (spot === undefined) { e.aim = [targetOf(e)]; return; }
+  e.under = false;
+  if (spot !== e.pos) shift(e, spot);
+}
+
 const ACT = {
+  icemaker(e) {
+    if (e.mark !== null) {
+      const at = e.mark, other = enemyAt(at);
+      e.mark = null;
+      emit('icicle', { pos: at });
+      beat++;
+      if (other) hurt(other, CFG.icicle, 'arrow');
+      else enemyHit(at, CFG.icicle, '고드름에 맞았습니다.');
+    }
+    if (!playing() || !S.enemies.includes(e)) return;
+    if (dist(e.pos, S.player) <= 2) flee(e);
+    if (S.enemies.includes(e)) e.mark = targetOf(e);
+  },
+  engineer(e) { if (dist(e.pos, S.player) <= 2) flee(e); }, // 컨베이어는 내 차례가 시작될 때 건드린다
+  doll(e) {
+    const goal = targetOf(e);
+    if (dist(e.pos, goal) === 1) enemyHit(goal, TYPES.doll.atk, '저주 인형에게 맞았습니다.', e);
+    else approach(e, goal);
+  },
+  mole(e) {
+    if (e.under) { erupt(e); return; }
+    const goal = targetOf(e);
+    // 한 번 올라와 있다가 다음 차례에 파고든다. 덫에 걸리면 파고들지 못한다
+    if (e.timer < 1 || e.rooted > 0) {
+      e.timer++;
+      if (dist(e.pos, goal) === 1) enemyHit(goal, TYPES.mole.atk, '두더지에게 할퀴었습니다.', e);
+      else approach(e, goal);
+    } else {
+      e.under = true;
+      e.timer = 0;
+      e.aim = [goal];
+      emit('dig', { pos: e.pos });
+    }
+  },
+  soldier(e) {
+    const goal = targetOf(e);
+    if (dist(e.pos, goal) === 1) enemyHit(goal, TYPES.soldier.atk, '그림자 병사에게 베였습니다.', e);
+    else approach(e, goal);
+    if (!playing() || !S.enemies.includes(e) || ++e.timer < CFG.soldier.every) return;
+    if (S.enemies.filter(o => o.type === 'umbra' && o.owner === e.id).length >= CFG.soldier.max) return;
+    const spots = neighbors(e.pos).filter(i => S.tiles[i] > 0 && !occupied(i) && !trapAt(i) && !S.fire[i] && i !== S.key);
+    if (!spots.length) return;
+    e.timer = 0;
+    addEnemy('umbra', pick(spots));
+    S.enemies[S.enemies.length - 1].owner = e.id;
+    say('그림자 병사가 분열했습니다.');
+    emit('skill', { pos: e.pos, sound: 'revive' });
+  },
+  umbra(e) {
+    const goal = targetOf(e);
+    if (dist(e.pos, goal) === 1) enemyHit(goal, TYPES.umbra.atk, '분열 개체에게 맞았습니다.', e);
+    else approach(e, goal);
+  },
   mage(e) {
     const mine = S.enemies.some(o => o.type === 'spirit' && o.owner === e.id);
     if (!mine) {
@@ -1670,7 +2132,7 @@ const ACT = {
 function turretAct(a) {
   const every = S.turretUp ? CFG.turretUpEvery : CFG.turretEvery;
   if (++a.charge < every) return;
-  const near = S.enemies.filter(e => dist(e.pos, a.pos) <= CFG.turretRange);
+  const near = foes().filter(e => dist(e.pos, a.pos) <= CFG.turretRange);
   if (!near.length) return;
   const goal = near.reduce((m, e) => dist(a.pos, e.pos) < dist(a.pos, m.pos) ? e : m);
   a.charge = 0;
@@ -1691,11 +2153,14 @@ function cloneStrike(a, e) {
 function cloneSupply(a) {
   const g = S.cloneGear[a.n], id = g.supply;
   if (!id) return false;
-  const foe = S.enemies.length ? S.enemies.reduce((m, e) => dist(a.pos, e.pos) < dist(a.pos, m.pos) ? e : m) : null;
+  const seen = foes();
+  const foe = seen.length ? seen.reduce((m, e) => dist(a.pos, e.pos) < dist(a.pos, m.pos) ? e : m) : null;
   const friendly = cells => cells.some(i => i === S.player || allyAt(i)); // 아군이 휘말리면 던지지 않는다
   let at = -1;
   if (id === 'bolt' && foe) at = foe.pos;
   else if ((id === 'bomb' || id === 'molotov') && foe && !friendly(supplyArea(id, foe.pos))) at = foe.pos;
+  else if (id === 'skeleton' && foe) at = foe.pos;
+  else if (id === 'jail' && foe && !isBoss(foe) && !jailed(foe) && S.tiles[foe.pos] > 0) at = foe.pos;
   else if (id === 'repair') at = all().find(i => S.tiles[i] === 0 && dist(i, a.pos) <= 2) ?? -1;
   else if (id === 'barricade' && foe) at = neighbors(a.pos).filter(clearSpot).sort((x, y) => dist(x, foe.pos) - dist(y, foe.pos))[0] ?? -1;
   else if (id === 'warp' && S.tiles[a.pos] === 1 && S.warn.includes(a.pos)) {
@@ -1730,8 +2195,8 @@ function cloneAct(a) {
       emit('place', { pos: i });
     }
   }
-  if (!S.enemies.length) return;
-  const reach = () => S.enemies.find(e => dist(a.pos, e.pos) === 1 && !shieldFaces(e, a.pos));
+  if (!foes().length) return;
+  const reach = () => foes().find(e => dist(a.pos, e.pos) === 1 && !shieldFaces(e, a.pos));
   const e = reach();
   if (e) {
     const before = S.kills;
@@ -1744,7 +2209,7 @@ function cloneAct(a) {
   const ways = DIRS.map(d => reachFrom(a.pos, d, flies, gearHas(a, 'pole'))).filter(i => i >= 0 && !occupied(i) && !deadly(a, i));
   if (!ways.length) return;
   if (Math.random() < CFG.cloneMistake) { moveUnit(a, pick(ways)); return; }
-  const goal = S.enemies.reduce((m, o) => dist(a.pos, o.pos) < dist(a.pos, m.pos) ? o : m);
+  const goal = foes().reduce((m, o) => dist(a.pos, o.pos) < dist(a.pos, m.pos) ? o : m);
   const best = ways.reduce((m, i) => dist(i, goal.pos) < dist(m, goal.pos) ? i : m);
   if (dist(best, goal.pos) < dist(a.pos, goal.pos)) moveUnit(a, best); else approach(a, goal.pos, flies);
 }
@@ -1754,9 +2219,10 @@ function allyAct(a) {
   if (a.kind === 'turret') { turretAct(a); return; }
   if (a.kind === 'clone') { cloneAct(a); return; }
   if (a.kind === 'barricade') return;
-  if (!S.enemies.length) return;
-  const goal = S.enemies.reduce((m, e) => dist(a.pos, e.pos) < dist(a.pos, m.pos) ? e : m);
-  if (dist(a.pos, goal.pos) === 1) { emit('strike', { unit: a.id, from: a.pos, to: goal.pos }); hurt(goal, CFG.zombieAtk, 'zombie'); }
+  if (!foes().length) return;
+  const goal = foes().reduce((m, e) => dist(a.pos, e.pos) < dist(a.pos, m.pos) ? e : m);
+  const atk = a.kind === 'skeleton' ? CFG.skeletonAtk : CFG.zombieAtk;
+  if (dist(a.pos, goal.pos) === 1) { emit('strike', { unit: a.id, from: a.pos, to: goal.pos }); hurt(goal, atk, a.kind); }
   else approach(a, goal.pos);
 }
 
@@ -1776,10 +2242,11 @@ function magnetMove(e, sign) {
   if (S.enemies.includes(e) && e.pos === to && S.tiles[to] === 0 && !flyer(e)) kill(e, 'fall');
 }
 function magnetPulse() {
-  const movable = S.enemies.filter(e => !isBoss(e)).map(e => [e, dist(e.pos, S.player)]);
+  const movable = foes().filter(e => !isBoss(e) && !jailed(e)).map(e => [e, dist(e.pos, S.player)]);
   const push = movable.filter(([, d]) => d <= CFG.magnetPush).sort((a, b) => b[1] - a[1]);
   const pull = movable.filter(([, d]) => d > CFG.magnetPush && d <= CFG.magnetPull).sort((a, b) => a[1] - b[1]);
   if (!push.length && !pull.length) return;
+  wear('lodestone');
   say('자석이 적을 밀고 당깁니다.');
   emit('magnet', { pos: S.player });
   beat++;
@@ -1795,10 +2262,13 @@ function resolveMine() {
     const path = returnPath(r.tip);
     emit('returning', { icon: r.icon, path: [...path, S.player] });
     beat++;
-    for (const e of path.map(enemyAt).filter(Boolean)) strikeEnemy(e, r.dmg);
+    for (const e of path.map(foeAt).filter(Boolean)) strikeEnemy(e, r.dmg);
     beat++;
   }
   S.returns = [];
+  flyDiscs();
+  tickPoison();
+  if (!playing()) return;
   S.bombs.forEach(b => b.fuse--);
   const due = S.bombs.filter(b => b.fuse <= 0);
   S.bombs = S.bombs.filter(b => b.fuse > 0);
@@ -1809,19 +2279,54 @@ function resolveMine() {
   if (has('lodestone') && S.turn % CFG.magnetEvery === 0) { magnetPulse(); reviveCorpses(); }
 }
 
+// 비행 방패: 대상 주변의 다른 적을 치고, 마지막에 대상을 다시 때린 뒤 돌아온다
+function flyDiscs() {
+  for (const d of [...S.discs]) {
+    const target = S.enemies.find(e => e.id === d.target);
+    if (target) d.pos = target.pos;
+    const near = foes().filter(e => e !== target && dist(e.pos, d.pos) <= CFG.disc.range)
+      .sort((a, b) => dist(a.pos, d.pos) - dist(b.pos, d.pos)).slice(0, CFG.disc.hits);
+    if (near.length) {
+      emit('disc', { path: [d.pos, ...near.map(e => e.pos), d.pos] });
+      beat++;
+      near.forEach(e => woundEnemy(e, d.dmg));
+      beat++;
+    }
+    if (--d.turns > 0) continue;
+    if (target && S.enemies.includes(target)) { woundEnemy(target, d.dmg); beat++; }
+    emit('returning', { icon: 'disc', path: [...returnPath(d.pos), S.player] });
+    S.discs.splice(S.discs.indexOf(d), 1);
+    beat++;
+  }
+}
+function tickPoison() {
+  for (const e of S.enemies.filter(e => e.poison > 0)) {
+    if (!S.enemies.includes(e)) continue;
+    e.poison--;
+    emit('poison', { pos: e.pos });
+    hurt(e, CFG.poison.damage, 'weapon');
+  }
+}
+
 // 가벼운 발이 지켜 주는 칸
 const lightFoot = i => (has('feet') && i === S.player) || clones().some(a => a.pos === i && gearHas(a, 'feet'));
+
+// 이번 턴 끝에 복구되는 칸 수
+const mendCount = () => bomberAlive() ? CFG.bomber.refill : zone() === 'shade' ? CFG.shade.refill : S.turn % refillGap() === 0 ? 1 : 0;
 
 function endTurn() {
   if (!canEnd()) return;
   S.mode = null;
   resolveMine();
   if (!playing() || checkClear()) return;
+  for (const e of S.enemies) e.grudge = false;
   if (!S.frozen) {
     for (const e of [...S.enemies]) {
       if (!playing()) return;
       const mark = FX.length, rooted = e.rooted > 0; // 이번 차례에 새로 걸린 덫은 아직 세지 않는다
-      if (S.enemies.includes(e)) ACT[e.type](e);
+      striker = e;
+      if (S.enemies.includes(e) && !jailed(e)) ACT[e.type](e);
+      striker = null;
       if (rooted && e.rooted > 0) e.rooted--;
       nextBeat(mark);
     }
@@ -1834,8 +2339,15 @@ function endTurn() {
   runBelts();
   if (!playing()) return;
   beat++;
-  S.warn.filter(i => !lightFoot(i)).forEach(damageTile);
+  const falling = S.warn.filter(i => !lightFoot(i));
+  // 가벼운 발은 발밑을 지켜 줄 때 닳는다
+  if (S.warn.includes(S.player) && has('feet') && !flying() && !holdFast(S.player) && S.tiles[S.player] > 0) wear('feet');
+  falling.forEach(damageTile);
   beat++;
+  if (!playing()) return;
+  factoryBlast();
+  if (!playing()) return;
+  flyKey();
   reviveCorpses();
   if (!playing() || checkClear()) return;
   S.fire = S.fire.map(f => Math.max(0, f - 1));
@@ -1844,13 +2356,17 @@ function endTurn() {
     if (a.hp <= 0) { S.allies.splice(S.allies.indexOf(a), 1); emit('die', { pos: a.pos, kind: a.kind }); say('바리케이드가 무너졌습니다.'); }
   }
   const holes = all().filter(i => S.tiles[i] === 0 && !occupied(i));
-  const mend = bomberAlive() ? CFG.bomber.refill : S.turn % refillGap() === 0 ? 1 : 0;
+  const mend = mendCount();
   for (let k = 0; !S.tutorial && k < mend && holes.length; k++) {
     const back = holes.splice(rand(holes.length), 1)[0];
     S.tiles[back] = 2;
+    relay(back);
     emit('repair', { cells: [back], quiet: true }); // 턴 끝의 복구는 소리 없이 표시만
   }
   if (crowd() < CFG.maxEnemies && !S.tutorial) spawn();
+  for (const j of S.jails) j.turns--;
+  S.jails = S.jails.filter(j => j.turns > 0);
+  frost();
   S.turn++;
   startTurn();
 }

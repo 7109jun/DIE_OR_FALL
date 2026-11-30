@@ -15,15 +15,30 @@ const CFG = {
   healAmount: 1, healRange: 2, sniperKeep: 4,
   webCount: 3, webMax: 8, webBurnDamage: 4, chargeFallDamage: 6,
   zombieHp: 6, zombieAtk: 1, maxZombies: 2,
-  cooldown: { hook: 3, eye: 3, burger: 6, witch: 6, trap: 4, turret: 6, clone: 7 },
+  // 눌러 쓰는 장비는 모두 3턴마다 쓴다 (보조 무기는 SIDEARMS의 cooldown)
+  cooldown: { hook: 3, eye: 3, burger: 3, witch: 3, trap: 3, turret: 3, clone: 3, shield: 3, hourglass: 3 },
+  // 내구도: 웨이브가 시작될 때 가득 찬다. 장비가 일할 때마다 1씩 닳는다
+  durability: { weapon: 10, side: 8, relic: 6, passive: 15 },
+  wrench: { turns: 2, amount: 5 }, jail: { turns: 2 }, slate: { turns: 4, hp: 10 },
+  // 피 섞인 검: 턴마다 attacks번, 처치할 때마다 perKill번 더 공격한다
+  blood: { attacks: 4, perKill: 2 },
   turretHp: 8, turretRange: 3, turretDamage: 2, turretEvery: 2, turretUpEvery: 1,
   turretMend: 4, turretMendCost: 10, turretMendGap: 2, turretUpCost: 60,
   cloneCount: 2, cloneHp: 6, cloneDamage: 1, cloneMistake: 0.25, cloneGuardGap: 3,
   magnetEvery: 2, magnetPush: 2, magnetPull: 4,
   // 슬라임은 slimeMax마리까지 갈라진다. 전기톱의 기사는 chainsawEvery 웨이브마다, summonEvery 턴마다 용병을 부른다
   slimeMax: 4, chainsawEvery: 30, summonEvery: 2, mercMax: 4,
-  // 특수 타일: from 웨이브부터 count곳, lateFrom부터 lateCount곳 (포탈 한 쌍은 한 곳)
-  special: { from: 2, count: 4, lateFrom: 10, lateCount: 6, maxBarrels: 2 },
+  // 구역 패시브: 얼음 동굴(limit턴 동안 처치가 없으면 turns턴 동결), 팩토리(every턴마다 화약통 폭발), 저주받은 곳(every턴마다 적 자리 섞기)
+  frost: { limit: 10, turns: 3 }, factory: { every: 4 }, shuffle: { every: 2 },
+  // 그림자 지대: 무너지는 칸 collapse개, 턴마다 refill칸 복구, 나와 분신 주변 sight칸만 보인다
+  shade: { collapse: 7, refill: 2, sight: 2 },
+  // 저주의 턴: from 웨이브부터, gap턴이 지날 때마다 turns턴 동안 저주 하나
+  curse: { from: 6, gap: 10, turns: 4 },
+  skeletons: 9, skeletonAtk: 1, keySpeed: 2,
+  // 구역 전용 적. 고드름 피해 / 기술자: turn개의 방향을 바꾸고 every턴마다 함정을 max개까지 / 저주 인형: 반동 recoil, chance 확률로 다른 적에게 damage
+  icicle: 2, engineer: { turn: 9, every: 3, max: 3, damage: 5 }, doll: { recoil: 2, chance: 1 / 3, damage: 4 },
+  soldier: { every: 2, max: 4 }, bloodHurt: 3,
+  master: { dark: 35, zix: 200 }, poison: { turns: 3, damage: 1 }, disc: { range: 3, hits: 2, turns: 2 },
   barrelTiles: 2, barrelDamage: 3, rideMax: 6,
   barricadeHp: 20, barricadeDecay: 1,
   mageRange: 2, spirits: 2, spiritWait: 3,
@@ -60,7 +75,14 @@ const TYPES = {
   spirit: { name:'정령',   hp:2,  hpGrow:0, atk:3, desc:'구멍 위를 떠다니며, 다가온 턴에 바로 때립니다.' },
   flamer: { name:'화염방사기', hp:3, hpGrow:1, atk:2, desc:'3칸 안의 일직선에 서면 조준하고 다음 차례에 불을 뿜습니다. 불길이 남습니다. 불에 타지 않습니다.' },
   bomber: { name:'폭파달인', boss:true, hp:150, hpGrow:0, atk:3, desc:'매 턴 십자 모양의 폭탄을 2곳에 예고합니다. 자기 폭탄에 휘말리면 피해 10을 입습니다. 싸우는 동안 바닥은 폭탄으로만 부서집니다.' },
-  shadow: { name:'그림자왕', boss:true, hp:40, hpGrow:0, atk:3, desc:'회전하는 빔(피해 3)과, 8자로 움직이며 쏘는 구체 6개(피해 2)를 번갈아 씁니다.' }
+  shadow: { name:'그림자왕', boss:true, hp:40, hpGrow:0, atk:3, desc:'회전하는 빔(피해 3)과, 8자로 움직이며 쏘는 구체 6개(피해 2)를 번갈아 씁니다.' },
+  // 구역 전용 적
+  icemaker: { name:'고드름 제작자', hp:3, hpGrow:1, atk:2, desc:'거리를 벌리며 턴마다 고드름 하나를 예고한 칸에 떨어뜨립니다. 다른 적도 맞습니다.' },
+  engineer: { name:'기술자',       hp:3, hpGrow:1, atk:0, desc:'공격하지 않습니다. 턴마다 컨베이어 9개의 방향을 바꾸고, 3턴마다 함정 컨베이어(피해 5)를 놓습니다.' },
+  doll:     { name:'저주 인형',     hp:4, hpGrow:1, atk:2, desc:'때리면 나도 피해 2를 받습니다. 때릴 때마다 1/3 확률로 다른 적 하나가 피해 4를 받습니다.' },
+  mole:     { name:'두더지',       hp:3, hpGrow:1, atk:3, desc:'땅속에 숨었다가 예고한 칸에서 타일을 부수며 튀어나옵니다. 땅속에서는 맞지 않습니다.' },
+  soldier:  { name:'그림자 병사',   hp:4, hpGrow:1, atk:6, desc:'2턴마다 분열 개체를 만듭니다. 본체가 쓰러지면 분열 개체도 모두 사라집니다.' },
+  umbra:    { name:'분열 개체',     hp:1, hpGrow:0, atk:1, desc:'그림자 병사에게서 갈라져 나왔습니다. 쓰러뜨려도 처치로 세지 않습니다.' }
 };
 
 // 보스가 나오는 순서
@@ -75,38 +97,64 @@ const TILES = {
   belt:   { name:'컨베이어', desc:'턴이 끝나면 화살표 방향으로 한 칸 밀립니다. 구멍으로도 밀립니다.' }
 };
 
-// shape: diamond(마름모) 또는 line(직선). min~max는 닿는 거리
+// 구역: from 웨이브부터 적용. tiles는 깔리는 특수 타일 수(포탈은 쌍 수), belts는 남은 칸을 모두 컨베이어로 만든다
+const ZONES = [
+  { id:'basic',   from:1,  name:'기본 구역',   tiles:{}, desc:'특수 타일이 없습니다.' },
+  { id:'ice', enemy:'icemaker',     from:6,  name:'얼음 동굴',   tiles:{ ice:14 }, desc:'얼음이 아주 많습니다. 10턴 동안 아무도 처치하지 못하면 3턴 동안 동결됩니다.' },
+  { id:'factory', enemy:'engineer', from:11, name:'팩토리',     tiles:{ barrel:4 }, belts:true, desc:'화약통을 뺀 모든 타일이 컨베이어입니다. 4턴마다 화약통 하나가 저절로 터집니다.' },
+  { id:'cursed', enemy:'doll',  from:16, name:'저주받은 곳', tiles:{ portal:3, spring:6 }, desc:'포탈과 도약판이 아주 많습니다. 2턴마다 적들의 자리가 서로 뒤바뀝니다.' },
+  { id:'under', enemy:'mole',   from:26, name:'지하',       tiles:{ ice:2, portal:1, glass:2, barrel:2, spring:2, belt:2 }, desc:'모든 특수 타일이 골고루 있습니다.' },
+  { id:'shade', enemy:'soldier',   from:41, name:'그림자 지대', tiles:{}, desc:'바닥이 아주 빨리 무너집니다. 어둠 속에서 나와 분신의 주변만 보입니다.' }
+];
+
+// 저주의 턴: 좋은 효과와 나쁜 효과가 함께 온다
+const CURSES = {
+  haste:  { name:'질주의 저주', desc:'걸음 +3, 공격 -1', steps:3, atk:-1 },
+  frenzy: { name:'광폭의 저주', desc:'공격 +2, 받는 피해 +1', atk:2, hurt:1 },
+  iron:   { name:'철갑의 저주', desc:'받는 피해 -1, 걸음 -3', hurt:-1, steps:-3 },
+  greed:  { name:'탐욕의 저주', desc:'ZIX$ 2배, 무너지는 칸 +2', zix:2, collapse:2 },
+  blood:  { name:'흡혈의 저주', desc:'처치하면 체력 +2, 보급품 사용 불가', killHeal:2, noSupply:true }
+};
+
+// shape: diamond(마름모) 또는 line(직선). min~max는 닿는 거리. master는 Dark ZIX$ 상점에서만 올린다
 const WEAPONS = {
   sword: { label:'검', tiers: [
     { icon:'dagger',    name:'단검',        shape:'diamond', max:2, dmg:2, desc:'피해 2. 마름모 2칸.' },
     { icon:'longsword', name:'긴 검',       shape:'diamond', max:2, dmg:3, splash:2, desc:'피해 3. 대상의 상하좌우 적에게 피해 2.' },
-    { icon:'firesword', name:'파이어 소드', shape:'diamond', max:2, dmg:3, splash:2, crack:'target', desc:'긴 검의 효과에 더해 대상의 타일에 금을 냅니다.' }
+    { icon:'firesword', name:'파이어 소드', shape:'diamond', max:2, dmg:3, splash:2, crack:'target', desc:'긴 검의 효과에 더해 대상의 타일에 금을 냅니다.' },
+    { icon:'dragonsword', name:'드래곤 소드', master:true, shape:'diamond', max:2, dmg:3, splash:2, crack:'target', echo:true, desc:'파이어 소드의 효과에 더해 검기를 날려 대상을 한 번 더 때립니다.' }
   ]},
   bow: { label:'활', tiers: [
     { icon:'bow',  name:'활',        shape:'line', min:2, max:4, dmg:2, desc:'피해 2. 직선 2~4칸의 첫 번째 적.' },
     { icon:'ubow', name:'유니티 활', shape:'line', min:2, max:4, dmg:2, pierce:true, desc:'피해 2. 직선 4칸 안의 적을 모두 관통합니다.' },
-    { icon:'gun',  name:'총',        shape:'line', min:2, max:6, dmg:4, pierce:true, ignoreShield:true, desc:'피해 4. 직선 끝까지 관통하고 방패도 뚫습니다. 바로 옆은 조준 불가.' }
+    { icon:'gun',  name:'총',        shape:'line', min:2, max:6, dmg:4, pierce:true, ignoreShield:true, desc:'피해 4. 직선 끝까지 관통하고 방패도 뚫습니다. 바로 옆은 조준 불가.' },
+    { icon:'sniperbow', name:'저격 활', master:true, shape:'line', min:2, max:6, dmg:3, ignoreShield:true, shots:3, desc:'피해 3. 한 턴에 3번 저격합니다. 직선의 첫 적을 맞히고 방패를 뚫습니다. 바로 옆은 조준 불가.' }
   ]},
   fist: { label:'주먹', tiers: [
     { icon:'fist',    name:'주먹', shape:'line', max:1, dmg:2, push:1, desc:'피해 2. 옆의 적을 1칸 밀칩니다. 방패에 막혀도 밀립니다.' },
-    { icon:'knuckle', name:'너클', shape:'line', max:1, dmg:3, push:2, desc:'피해 3. 옆의 적을 2칸 밀칩니다. 방패에 막혀도 밀립니다.' }
+    { icon:'knuckle', name:'너클', shape:'line', max:1, dmg:3, push:2, desc:'피해 3. 옆의 적을 2칸 밀칩니다. 방패에 막혀도 밀립니다.' },
+    { icon:'prosthetic', name:'의수', master:true, shape:'line', max:1, dmg:4, push:4, stun:1, desc:'피해 4. 옆의 적을 4칸 밀치고, 맞은 적은 다음 차례에 움직이지 못합니다. 보스는 밀리지 않습니다.' }
   ]},
   spear: { label:'창', tiers: [
     { icon:'spear',       name:'창',   shape:'line', max:2, dmg:2, pierce:true, desc:'피해 2. 직선 2칸을 동시에 찌릅니다.' },
     { icon:'longspear',   name:'장창', shape:'line', max:3, dmg:3, pierce:true, desc:'피해 3. 직선 3칸을 동시에 찌릅니다.' },
-    { icon:'dragonspear', name:'용창', shape:'line', max:3, dmg:4, pierce:true, dash:true, desc:'피해 4. 직선 3칸을 찌르고 맞은 적 너머로 돌진합니다.' }
+    { icon:'dragonspear', name:'용창', shape:'line', max:3, dmg:4, pierce:true, dash:true, desc:'피해 4. 직선 3칸을 찌르고 맞은 적 너머로 돌진합니다.' },
+    { icon:'venomspear', name:'독창', master:true, shape:'line', max:3, dmg:3, pierce:true, poison:true, desc:'피해 3. 직선 3칸을 찌릅니다. 맞은 적은 3턴 동안 턴이 끝날 때마다 피해 1을 더 받습니다.' }
   ]},
   hammer: { label:'망치', tiers: [
     { icon:'hammer',      name:'망치',      shape:'line', max:1, dmg:3, crack:'target', desc:'피해 3. 옆의 적을 내리치고 타일에 금을 냅니다.' },
-    { icon:'earthhammer', name:'대지 망치', shape:'line', max:1, dmg:4, crack:'cross',  desc:'피해 4. 대상과 상하좌우 타일에 금을 냅니다. 내 타일은 제외.' }
+    { icon:'earthhammer', name:'대지 망치', shape:'line', max:1, dmg:4, crack:'cross',  desc:'피해 4. 대상과 상하좌우 타일에 금을 냅니다. 내 타일은 제외.' },
+    { icon:'titanium', name:'티타늄 합금 망치', master:true, shape:'line', max:1, dmg:5, crack:'foes', desc:'피해 5. 대상과 상하좌우 중 적이 있는 타일에만 금을 냅니다.' }
   ]},
   whip: { label:'채찍', tiers: [
     { icon:'whip',      name:'채찍',      shape:'line', max:3, dmg:2, pull:1, desc:'피해 2. 직선 3칸의 적을 1칸 끌어당깁니다.' },
-    { icon:'thornwhip', name:'가시 채찍', shape:'line', max:3, dmg:3, pull:2, desc:'피해 3. 직선 3칸의 적을 2칸 끌어당깁니다.' }
+    { icon:'thornwhip', name:'가시 채찍', shape:'line', max:3, dmg:3, pull:2, desc:'피해 3. 직선 3칸의 적을 2칸 끌어당깁니다.' },
+    { icon:'abysswhip', name:'심연의 채찍', master:true, shape:'line', max:6, dmg:4, pull:4, desc:'피해 4. 직선 끝까지 닿고 적을 4칸 끌어당깁니다.' }
   ]},
   boomerang: { label:'부메랑', tiers: [
     { icon:'boomerang', name:'부메랑',   shape:'line', max:3, dmg:2, pierce:true, returns:true, desc:'피해 2. 직선 3칸을 타격하고, 턴이 끝나면 내 위치로 돌아오며 다시 타격합니다.' },
-    { icon:'twinboom',  name:'쌍부메랑', shape:'line', max:3, dmg:3, pierce:true, returns:true, both:true, desc:'피해 3. 앞뒤 두 방향으로 던지고 둘 다 돌아옵니다.' }
+    { icon:'twinboom',  name:'쌍부메랑', shape:'line', max:3, dmg:3, pierce:true, returns:true, both:true, desc:'피해 3. 앞뒤 두 방향으로 던지고 둘 다 돌아옵니다.' },
+    { icon:'disc', name:'비행 방패', master:true, shape:'diamond', max:5, dmg:3, disc:2, desc:'피해 3. 마름모 5칸. 던진 방패가 2턴 동안 대상 3칸 안의 다른 적을 2명까지 치고, 대상을 다시 때린 뒤 돌아옵니다. 방패는 2개입니다.' }
   ]}
 };
 
@@ -114,24 +162,27 @@ const ITEMS = {
   vamp:      { type:'relic', icon:'fang',   name:'뱀파이어의 장식', desc:'무기로 피해를 준 적 하나당 체력 1 회복.' },
   hook:      { type:'relic', icon:'hook',   name:'모험가의 갈고리', desc:'상하좌우 원하는 칸으로 직선 이동. 구멍은 넘고 적은 못 넘습니다. 쿨타임 3턴.' },
   eye:       { type:'relic', icon:'eye',    name:'도박사의 눈',     desc:'굴린 뒤 이동 전에 4개를 더 굴려 6개 중 2개를 고릅니다. 쿨타임 3턴.' },
-  hourglass: { type:'relic', icon:'hourglass', name:'시간의 모래시계', desc:'웨이브당 1회, 이어지는 적 차례를 건너뜁니다.' },
+  hourglass: { type:'relic', icon:'hourglass', name:'시간의 모래시계', desc:'이어지는 적 차례를 건너뜁니다. 쿨타임 3턴.' },
   wings:     { type:'relic', icon:'wings', name:'날개',            desc:'주사위 없이 매 턴 최대 5칸을 날고 구멍을 무시합니다. 장착한 동안 무기 공격 불가.' },
   stone:     { type:'relic', icon:'stone',  name:'부유석',          desc:'웨이브당 1회, 발밑이 무너지면 가까운 바닥으로 올라옵니다.' },
-  trap:      { type:'relic', icon:'trap',   name:'덫',              desc:'2칸 안의 빈 바닥에 설치합니다. 밟은 적은 피해 3을 입고 5턴 동안 못 움직입니다. 최대 2개, 쿨타임 4턴.' },
-  turret:    { type:'relic', icon:'turret', name:'터렛',           desc:'옆 칸에 설치합니다. 2턴마다 3칸 안의 적에게 피해 2. 10 ZIX$로 수리, 60 ZIX$로 한 번 업그레이드(매 턴 발사). 부서지면 쿨타임 6턴.' },
-  clone:     { type:'relic', icon:'clone',  name:'분신',            desc:'체력 6의 분신 2명을 만듭니다. 장비 창에서 분신의 장비를 따로 정합니다. 쿨타임 7턴.' },
+  trap:      { type:'relic', icon:'trap',   name:'덫',              desc:'2칸 안의 빈 바닥에 설치합니다. 밟은 적은 피해 3을 입고 5턴 동안 못 움직입니다. 최대 2개, 쿨타임 3턴.' },
+  turret:    { type:'relic', icon:'turret', name:'터렛',           desc:'옆 칸에 설치합니다. 2턴마다 3칸 안의 적에게 피해 2. 10 ZIX$로 수리, 60 ZIX$로 한 번 업그레이드(매 턴 발사). 부서지면 쿨타임 3턴.' },
+  clone:     { type:'relic', icon:'clone',  name:'분신',            desc:'체력 6의 분신 2명을 만듭니다. 장비 창에서 분신의 장비를 따로 정합니다. 쿨타임 3턴.' },
   magnet:    { type:'relic', icon:'magnet', name:'ZIX$ 자석',       desc:'처치로 얻는 ZIX$가 50% 늘어납니다.' },
-  witch:     { type:'relic', icon:'potion', name:'마녀의 음료수',   desc:'굴리기 전에 마시면 3턴 동안 걸음이 절반(올림), 피해 2배, 사거리 +1. 쿨타임 6턴.' },
+  witch:     { type:'relic', icon:'potion', name:'마녀의 음료수',   desc:'굴리기 전에 마시면 3턴 동안 걸음이 절반(올림), 피해 2배, 사거리 +1. 쿨타임 3턴.' },
+  bloodsword: { type:'relic', icon:'bloodsword', name:'피 섞인 검', desc:'무기 공격을 턴마다 4번 하고, 처치할 때마다 2번 더 합니다. 대신 받는 모든 피해가 3배입니다. 이번 턴에 공격했으면 벗을 수 없습니다.' },
+  revenge:   { type:'relic', icon:'revenge', name:'복수',           desc:'지난 적 차례에 나를 공격한 적에게는 무기와 보조 무기의 피해가 2배입니다.' },
   necro:     { type:'passive', icon:'staff',  name:'네크로맨서 지팡이', desc:'쓰러뜨린 적이 약한 좀비로 일어납니다. 최대 2마리. 보스와 낙사는 제외.' },
-  shield:    { type:'passive', icon:'shield', name:'용사의 방패',   desc:'무기 공격 대신 사용해 이어지는 적 차례의 첫 공격을 패리합니다.' },
+  shield:    { type:'passive', icon:'shield', name:'용사의 방패',   desc:'무기 공격 대신 사용해 이어지는 적 차례의 첫 공격을 패리합니다. 쿨타임 3턴.' },
   pole:      { type:'passive', icon:'pole',   name:'장대',          desc:'일직선의 구멍을 최대 2칸까지 뛰어넘습니다. 한 번 넘는 데 걸음 1을 씁니다.' },
   feet:      { type:'passive', icon:'boot',   name:'가벼운 발',     desc:'턴을 끝낸 발밑 칸은 턴 끝 붕괴를 받지 않습니다.' },
   lodestone: { type:'passive', icon:'lodestone', name:'자석',      desc:'2턴마다 2칸 이내의 적은 1칸 밀고, 3~4칸의 적은 1칸 당깁니다. 구멍에 빠지면 낙사. 보스 제외.' },
   radio:     { type:'passive', icon:'radio',  name:'무전기',        desc:'턴마다 보급품 2개가 바닥에 떨어집니다. 바닥에는 6개까지 남습니다.' },
   vital:     { type:'passive', icon:'plus',   name:'체력 +5',       desc:'장착한 동안 최대 체력과 현재 체력이 5 늘어납니다.' },
-  burger:    { type:'passive', icon:'burger', name:'치즈버거',      desc:'최대 체력의 70%를 회복합니다. 쿨타임 6턴.' },
+  burger:    { type:'passive', icon:'burger', name:'치즈버거',      desc:'최대 체력의 70%를 회복합니다. 쿨타임 3턴.' },
   chain:     { type:'passive', icon:'chain',  name:'연속 베기',     desc:'공격으로 적을 처치하면 공격 기회를 한 번 더 얻습니다. 턴당 1회.' },
-  berserk:   { type:'passive', icon:'rage',   name:'광전사',        desc:'체력이 절반 이하이면 무기 피해가 1 늘어납니다.' }
+  berserk:   { type:'passive', icon:'rage',   name:'광전사',        desc:'체력이 절반 이하이면 무기 피해가 1 늘어납니다.' },
+  keyfinder: { type:'passive', icon:'keywing', name:'열쇠찾기',     desc:'열쇠에 날개가 돋아 턴이 끝날 때마다 2칸씩 나를 따라옵니다. 구멍도 넘고, 닿으면 얻습니다.' }
 };
 
 const KIND = { relic:'유물', passive:'패시브' };
@@ -142,14 +193,18 @@ const SUPPLIES = {
   molotov: { icon:'molotov', name:'화염병',        price:50, desc:'십자 5칸에 2턴간 불. 불이 붙을 때와 들어설 때 피해 2. 나도 맞습니다.' },
   repair:  { icon:'repair',  name:'복구 두루마리', price:30, desc:'2x2 타일을 완전히 복구합니다.' },
   warp:    { icon:'warp',    name:'순간이동 두루마리', price:50, desc:'원하는 빈 바닥으로 이동합니다.' },
-  barricade: { icon:'barricade', name:'바리케이드', price:60, desc:'빈 바닥에 세워 길을 막습니다. 체력 20, 턴마다 1씩 줄어듭니다.' }
+  barricade: { icon:'barricade', name:'바리케이드', price:60, desc:'빈 바닥에 세워 길을 막습니다. 체력 20, 턴마다 1씩 줄어듭니다.' },
+  skeleton:  { icon:'skeleton', name:'해골 병사', price:100, desc:'3x3에 해골 병사 9명이 떨어져 싸웁니다. 체력 1, 피해 1. 자리가 모자라면 가까운 칸에 섭니다.' },
+  jail:      { icon:'jail',     name:'감옥',          price:70, desc:'바닥 한 칸에 2턴 동안 감옥을 만듭니다. 갇힌 적은 움직이지도 공격하지도 못합니다. 감옥 칸은 무너지지 않습니다. 보스는 가둘 수 없습니다.' },
+  slate:     { icon:'slate',    name:'슬레이트 포션', price:80, desc:'내 칸에 씁니다. 4턴 동안 돌이 되어 추가 체력 10을 얻고, 2턴에 한 번만 움직입니다.' },
+  wrench:    { icon:'wrench',   name:'렌치',          price:60, desc:'장비 하나를 고쳐 내구도 5를 회복합니다. 2턴이 걸리고 그동안 그 장비는 쓸 수 없습니다.' }
 };
 
 // 보조 무기: 주 무기와 별개로 1개를 장착하고 턴당 한 번 쓴다
 const SIDEARMS = {
-  shuriken: { icon:'shuriken', name:'표창',   price:100, cooldown:2,  dmg:2, range:3, desc:'직선 3칸의 첫 적에게 피해 2. 쿨타임 2턴.' },
-  pickaxe:  { icon:'pickaxe',  name:'곡괭이', price:100, cooldown:4,  range:3, dig:true, desc:'3칸 안의 타일을 한 단계 부숩니다. 쿨타임 4턴.' },
-  pistol:   { icon:'pistol',   name:'권총',   price:200, cooldown:15, dmg:5, range:N, ignoreShield:true, desc:'직선 끝까지의 첫 적에게 피해 5. 방패 무시. 쿨타임 15턴.' }
+  shuriken: { icon:'shuriken', name:'표창',   price:100, cooldown:3,  dmg:2, range:3, desc:'직선 3칸의 첫 적에게 피해 2. 쿨타임 3턴.' },
+  pickaxe:  { icon:'pickaxe',  name:'곡괭이', price:100, cooldown:3,  range:3, dig:true, desc:'3칸 안의 타일을 한 단계 부숩니다. 쿨타임 3턴.' },
+  pistol:   { icon:'pistol',   name:'권총',   price:200, cooldown:3,  dmg:5, range:N, ignoreShield:true, desc:'직선 끝까지의 첫 적에게 피해 5. 방패 무시. 쿨타임 3턴.' }
 };
 
 // 분신이 장착하면 효과가 있는 장비. ZIX$ 자석과 무전기는 여럿이 장착해도 한 번만 적용된다

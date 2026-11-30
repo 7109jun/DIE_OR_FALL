@@ -105,7 +105,9 @@ const Effects = (() => {
     spear: ['thrust', 'thrust'], longspear: ['thrust', 'thrust'], dragonspear: ['thrust', 'thrust'],
     hammer: ['smash', 'smash'], earthhammer: ['smash', 'smash'],
     whip: ['whip', 'lash'], thornwhip: ['whip', 'lash'],
-    boomerang: ['boomerang', 'throw'], twinboom: ['boomerang', 'throw']
+    boomerang: ['boomerang', 'throw'], twinboom: ['boomerang', 'throw'],
+    dragonsword: ['swing', 'slash'], sniperbow: ['gun', 'arrow'], prosthetic: ['punch', 'punch'], venomspear: ['thrust', 'thrust'],
+    titanium: ['smash', 'smash'], abysswhip: ['whip', 'lash'], disc: ['boomerang', 'fling']
   };
 
   function attack(ev, delay) {
@@ -113,13 +115,14 @@ const Effects = (() => {
     SFX.play(sound, delay / 1000);
     const far = ev.line.length ? ev.line[ev.line.length - 1] : ev.to;
     const angle = to => { const a = box(ev.from), b = box(to); return Math.atan2(b.cy - a.cy, b.cx - a.cx) * 180 / Math.PI + 45; };
-    if (style === 'slash') { slashArc(ev.to, delay); if (ev.icon === 'firesword') particles(ev.to, 'ember', 10, delay + 60, 1.2); }
+    if (style === 'slash') { slashArc(ev.to, delay); if (ev.icon === 'firesword' || ev.icon === 'dragonsword') particles(ev.to, 'ember', 10, delay + 60, 1.2); }
     else if (style === 'arrow') { const end = ev.pierce ? far : ev.to; fly([ev.from, end], 'arrow', delay, BEAT, 0, angle(end)); }
     else if (style === 'shot') { beam(ev.from, far, 'shot', delay, 300); shake(3, delay); }
     else if (style === 'punch') { ring(ev.to, 'impact', delay + 60, 1.3); shake(3, delay + 60); }
     else if (style === 'thrust') beam(ev.from, far, 'thrust', delay);
     else if (style === 'smash') { ring(ev.to, 'impact', delay + 80, 2.4); particles(ev.to, 'stone', 8, delay + 80); shake(7, delay + 80); }
     else if (style === 'lash') beam(ev.from, ev.to, 'lash', delay, 320);
+    else if (style === 'fling') fly([ev.from, ev.to], ev.icon, delay, BEAT * 1.2, 720);
     else for (const tip of ev.tips) fly([ev.from, tip], ev.icon, delay, BEAT * 1.5, 720);
   }
 
@@ -193,6 +196,34 @@ const Effects = (() => {
     },
     orbfire: (e, d) => { ring(e.pos, 'magic', d, 2.6); SFX.play('whip', d / 1000); },
     magnet: (e, d) => { ring(e.pos, 'magic', d, 5); ring(e.pos, 'magic', d + 120, 3); SFX.play('hook', d / 1000); },
+    wave: (e, d) => {
+      const a = box(e.from), b = box(e.to);
+      fly([e.from, e.to], 'wave', d, BEAT * 1.2, 0, Math.atan2(b.cy - a.cy, b.cx - a.cx) * 180 / Math.PI);
+      slashArc(e.to, d + BEAT); particles(e.to, 'ember', 8, d + BEAT, 1.1); SFX.play('swing', d / 1000);
+    },
+    disc: (e, d) => { fly(e.path, 'disc', d, BEAT * 1.8, 900); SFX.play('boomerang', d / 1000); },
+    poison: (e, d) => { ring(e.pos, 'green', d, 1.2); particles(e.pos, 'green', 5, d, .7); },
+    keyfly: (e, d) => { fly([e.from, e.to], 'keywing', d, BEAT * 1.6); SFX.play('pickup', d / 1000); },
+    skeletons: (e, d) => { e.cells.forEach((i, k) => { ring(i, 'steel', d + k * 40, 1.3); particles(i, 'stone', 3, d + k * 40, .6); }); shake(5, d); SFX.play('revive', d / 1000); },
+    curse: (e, d) => { popText(e.pos, '저주의 턴', 'info', d); ring(e.pos, 'magic', d, 5); particles(e.pos, 'magic', 14, d, 1.6); SFX.play('skill', d / 1000); },
+    shuffle: (e, d) => { e.cells.forEach(i => ring(i, 'magic', d, 1.8)); SFX.play('hook', d / 1000); },
+    chill: (e, d) => { popText(e.pos, '동결', 'info', d); ring(e.pos, 'steel', d, 2.6); particles(e.pos, 'spark', 12, d, 1.2); SFX.play('freeze', d / 1000); },
+    icicle: (e, d) => {
+      const b = box(e.pos);
+      spawnNode('flyer', b, sprite('icicle', 'sprite'),
+        [{ opacity: 1, transform: `translateY(-${b.y + b.s}px)` }, { opacity: 1, transform: 'translateY(0)' }], { delay: d, duration: BEAT, easing: 'ease-in' });
+      ring(e.pos, 'steel', d + BEAT, 1.8); particles(e.pos, 'spark', 9, d + BEAT); shake(4, d + BEAT); SFX.play('freeze', (d + BEAT) / 1000);
+    },
+    rewire: (e, d) => { e.cells.forEach(i => ring(i, 'steel', d, 1.1)); SFX.play('block', d / 1000); },
+    snare: (e, d) => { ring(e.pos, 'impact', d, 2.2); particles(e.pos, 'spark', 12, d, 1.2); popText(e.pos, '함정', 'info', d); SFX.play('slam', d / 1000); },
+    dig: (e, d) => { particles(e.pos, 'stone', 9, d, .9); popText(e.pos, '잠복', 'info', d); SFX.play('crack', d / 1000); },
+    erupt: (e, d) => { ring(e.pos, 'impact', d, 2.6); particles(e.pos, 'stone', 12, d, 1.4); shake(9, d); SFX.play('slam', d / 1000); },
+    recoil: (e, d) => { if (e.from !== e.to) beam(e.from, e.to, 'magic', d, 340); ring(e.to, 'magic', d + 80, 1.6); particles(e.to, 'magic', 7, d + 80); SFX.play('skill', d / 1000); },
+    broke: (e, d) => { popText(e.pos, '내구도 0', 'info', d + 120); particles(e.pos, 'spark', 8, d + 120); SFX.play('crack', (d + 120) / 1000); },
+    fixed: (e, d) => { popText(e.pos, '수리 완료', 'heal', d); ring(e.pos, 'green', d, 1.5); SFX.play('repair', d / 1000); },
+    jail: (e, d) => { ring(e.pos, 'steel', d, 1.9); particles(e.pos, 'stone', 6, d + 60, .8); shake(5, d); SFX.play('slam', d / 1000); },
+    petrify: (e, d) => { popText(e.pos, '석화', 'info', d); ring(e.pos, 'steel', d, 2.2); particles(e.pos, 'stone', 12, d, 1.1); SFX.play('block', d / 1000); },
+    shell: (e, d) => { popText(e.pos, `-${e.n}`, 'info', d); ring(e.pos, 'steel', d, 1.5); particles(e.pos, 'stone', 5, d, .7); SFX.play('block', d / 1000); },
     clear: (e, d) => SFX.play('clear', (d + 250) / 1000),
     dead: (e, d) => SFX.play('death', (d + 150) / 1000),
     buy: (e, d) => SFX.play('buy', d / 1000),

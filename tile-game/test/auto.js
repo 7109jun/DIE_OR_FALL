@@ -1,10 +1,15 @@
 // node test/auto.js : 자동 턴 종료가 맞는 때에만 동작하는지 확인
 const { chromium } = require('playwright'); const path = require('path');
+// file:// 주소는 헤드리스 크로미움에서 저장소가 가끔 비어 돌아오므로 로컬 서버로 연다
+const serve = () => new Promise(done => {
+  const s = require('http').createServer((q, r) => { r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(require('fs').readFileSync(path.resolve(__dirname, '../index.html'))); });
+  s.listen(0, () => done(s));
+});
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 940, height: 860 } });
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   await p.addInitScript(() => localStorage.setItem('tutorial-done', '1'));
-  const url = 'file://' + path.resolve(__dirname, '../index.html');
+  const server = await serve(), url = `http://localhost:${server.address().port}/`;
   await p.goto(url, { waitUntil: 'domcontentloaded' });
   // 마지막 한 걸음만 남긴 상황을 만든다
   const setup = (opt = {}) => p.evaluate(o => { act(newGame); act(() => {
@@ -40,9 +45,11 @@ const { chromium } = require('playwright'); const path = require('path');
   await check('끄면 대기', {}, walk, [false, false, false]);
   await p.reload({ waitUntil: 'domcontentloaded' });
   results['설정 저장'] = (await p.textContent('#auto')).includes('꺼짐') ? 'ok' : 'FAIL';
+  await p.click('[data-resume]'); // 진행한 판이 있으면 이어하기를 묻는다
   await p.click('#auto'); await check('다시 켜면 동작', {}, walk, [false, true, true]);
   await p.setViewportSize({ width: 390, height: 844 });
   const overflow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   console.log({ errors, overflow, results });
   await b.close();
+  server.close();
 })();

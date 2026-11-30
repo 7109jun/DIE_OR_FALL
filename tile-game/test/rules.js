@@ -26,7 +26,7 @@ test('쌍부메랑 양방향', () => { arena('boomerang', 1); const a = put('hea
 test('연속 베기 1회', () => { arena('sword', 0, ['chain']); attack(put('chaser', 25)); assert(!S.attacked); attack(put('chaser', 23)); assert(S.attacked); });
 test('광전사', () => { arena('sword', 0, ['berserk']); S.hp = 5; const a = put('heavy', 25); attack(a); assert.equal(a.hp, 2); });
 test('마녀의 음료수', () => { arena('sword', 0, ['witch']); drinkWitch(); assert(inReach(21)); roll(); assert.equal(S.steps, Math.ceil((S.dice[0] + S.dice[1]) / 2)); const a = put('heavy', 25); attack(a); assert.equal(a.hp, 1); });
-test('음료 3턴 지속', () => { arena('sword', 0, ['witch']); drinkWitch(); for (let k = 0; k < 3; k++) { assert(S.witch > 0); S.enemies = []; end(); } assert.equal(S.witch, 0); assert(S.cd.witch > 0); });
+test('음료 3턴 지속', () => { arena('sword', 0, ['witch']); drinkWitch(); for (let k = 0; k < 3; k++) { assert(S.witch > 0); S.enemies = []; end(); } assert.equal(S.witch, 0); assert.equal(S.cd.witch, 0); });
 test('모래시계', () => { arena('sword', 0, ['hourglass']); put('chaser', 25); useHourglass(); end(); assert.equal(S.hp, 10); assert(!canGlass()); });
 test('ZIX와 자석', () => { arena(); attack(put('chaser', 25)); assert.equal(S.zix, 10); arena('sword', 0, ['magnet']); attack(put('chaser', 25)); assert.equal(S.zix, 15); });
 test('폭탄 다음 턴 폭발', () => { arena(); const a = put('heavy', 10); throwAt('bomb', 10); S.frozen = true; end(); assert(S.enemies.includes(a)); a.pos = 10; S.frozen = true; end(); assert.equal(a.hp, 1); assert.equal(S.tiles[9], 1); });
@@ -82,7 +82,7 @@ test('무전기는 매 턴 2개, 바닥에 6개까지', () => { const keep = CFG
 test('저격수는 이동, 조준, 발사', () => { arena(); const a = put('sniper', 3); endOnly(a); assert(!a.aim && dist(a.pos, 24) > 3 && S.hp === 10); endOnly(a); assert.deepEqual([...a.aim].sort((x, y) => x - y), [17,23,24,25,31]); assert.equal(S.hp, 10); endOnly(a); assert(S.hp === 6 && !a.aim); });
 test('저격은 피할 수 있음', () => { arena(); const a = put('sniper', 0); endOnly(a); endOnly(a); S.player = 40; S.path = [snapshot()]; endOnly(a); assert.equal(S.hp, 10); });
 test('주술사는 회복만', () => { arena(); const h = put('heavy', 1); h.hp = 2; put('shaman', 0); end(); assert.equal(h.hp, 3); arena(); const s = put('shaman', 25); end(); assert(S.hp === 10 && dist(s.pos, 24) > 1); });
-test('덫: 피해 3과 5턴 속박', () => { arena('sword', 0, ['trap']); toggleTrap(); placeTrap(26); assert(S.traps.length === 1 && S.cd.trap === 4 && !canTrap()); const h = put('heavy', 27); h.ready = true; endOnly(h); assert(h.pos === 26 && h.hp === 2 && h.rooted === 5 && !S.traps.length); for (let k = 5; k > 0; k--) { endOnly(h); assert(h.pos === 26 && h.rooted === k - 1, k + ' ' + h.rooted); } endOnly(h); endOnly(h); assert.notEqual(h.pos, 26); });
+test('덫: 피해 3과 5턴 속박', () => { arena('sword', 0, ['trap']); toggleTrap(); placeTrap(26); assert(S.traps.length === 1 && S.cd.trap === 3 && !canTrap()); const h = put('heavy', 27); h.ready = true; endOnly(h); assert(h.pos === 26 && h.hp === 2 && h.rooted === 5 && !S.traps.length); for (let k = 5; k > 0; k--) { endOnly(h); assert(h.pos === 26 && h.rooted === k - 1, k + ' ' + h.rooted); } endOnly(h); endOnly(h); assert.notEqual(h.pos, 26); });
 test('덫 범위와 최대 2개', () => { arena('sword', 0, ['trap']); assert(trapSpots().every(i => dist(i, 24) <= 2 && i !== 24)); for (const i of [23, 25, 17]) { S.cd.trap = 0; placeTrap(i); } assert.deepEqual(S.traps, [25, 17]); });
 test('밀쳐도 덫 발동, 처치는 좀비로', () => { arena('fist', 0, ['trap', 'necro']); S.traps = [26]; const a = put('chaser', 25); a.hp = a.maxHp = 4; attack(a); assert(!S.enemies.length && S.allies.length === 1); });
 test('부유석은 웨이브당 한 번', () => { arena('sword', 0, ['stone']); S.tiles[24] = 1; damageTile(24); assert(playing() && S.stoneUsed && S.tiles[S.player] > 0 && dist(S.player, 24) === 1); S.tiles[S.player] = 1; damageTile(S.player); assert.equal(S.phase, 'dead'); });
@@ -111,16 +111,16 @@ test('부메랑 귀환 처치도 Dark ZIX', () => { arena('boomerang'); const a 
 test('Dark ZIX 상점', () => { newGame(); S.dark = 999; S.phase = 'camp'; S.floor = 3; buyDark('relic'); assert.equal(equipLimit('relic'), 4); S.floor = 4; for (const id in DARK) for (let k = 0; k < 6; k++) buyDark(id); assert(equipLimit('relic') === 6 && equipLimit('passive') === 5 && holdLimit('relic') === 8 && supplySlots() === 5 && S.maxHp === 16 && S.hp === 16); assert.equal(S.dark, 999 - Object.values(DARK).reduce((n, d) => n + d.prices.reduce((a, b) => a + b), 0)); S.zix = 999; for (let k = 0; k < 9; k++) buySupply('repair'); assert.equal(S.supplies.length, 5); });
 test('보조 무기 구매와 장착', () => { newGame(); S.zix = 999; S.phase = 'camp'; S.floor = 2; buySide('pistol'); buySide('pistol'); buySide('shuriken'); assert(S.zix === 699 && S.sidearm === 'pistol'); equipSide('shuriken'); assert.equal(S.sidearm, 'shuriken'); equipSide('shuriken'); assert.equal(S.sidearm, null); });
 const arm = id => { S.sidearms = [id]; S.sidearm = id; };
-test('표창: 3칸, 방패에 막힘, 쿨 2', () => { arena(); arm('shuriken'); const far = put('chaser', 3); assert(sideTargets().includes(3)); far.pos = 48; assert(!sideTargets().length); const a = put('heavy', 27); a.face = [0,-1]; assert(!sideTargets().includes(27)); a.face = [0,1]; useSide(27); assert(a.hp === 3 && !S.attacked && S.cd.shuriken === 2 && !sideTargets().length); endOnly(); assert.equal(S.cd.shuriken, 1); });
-test('곡괭이: 타일 부수기', () => { arena(); arm('pickaxe'); useSide(26); assert(S.tiles[26] === 1 && S.cd.pickaxe === 4); S.sided = false; S.cd.pickaxe = 0; const a = put('chaser', 26); useSide(26); assert(!S.enemies.includes(a) && S.kills === 1); });
-test('권총: 끝까지, 방패 무시, 쿨 15', () => { arena(); arm('pistol'); const a = put('heavy', 27); a.face = [0,-1]; useSide(27); assert(!S.enemies.length && S.cd.pistol === 15); });
+test('표창: 3칸, 방패에 막힘, 쿨 3', () => { arena(); arm('shuriken'); const far = put('chaser', 3); assert(sideTargets().includes(3)); far.pos = 48; assert(!sideTargets().length); const a = put('heavy', 27); a.face = [0,-1]; assert(!sideTargets().includes(27)); a.face = [0,1]; useSide(27); assert(a.hp === 3 && !S.attacked && S.cd.shuriken === 3 && !sideTargets().length); endOnly(); assert.equal(S.cd.shuriken, 2); });
+test('곡괭이: 타일 부수기', () => { arena(); arm('pickaxe'); useSide(26); assert(S.tiles[26] === 1 && S.cd.pickaxe === 3); S.sided = false; S.cd.pickaxe = 0; const a = put('chaser', 26); useSide(26); assert(!S.enemies.includes(a) && S.kills === 1); });
+test('권총: 끝까지, 방패 무시, 쿨 3', () => { arena(); arm('pistol'); const a = put('heavy', 27); a.face = [0,-1]; useSide(27); assert(!S.enemies.length && S.cd.pistol === 3); });
 test('날개 중 보조 무기 불가', () => { wingArena(); arm('pistol'); put('chaser', 25); assert(!sideTargets().length); });
 test('터렛: 옆에 설치, 2턴마다 발사', () => { arena('sword', 0, ['turret']); toggleTurret(); assert(turretSpots().every(i => dist(i, 24) === 1)); placeTurret(23); const t = turret(); assert(t.hp === 8 && !turretSpots().length && !legalSteps().includes(23)); const a = put('heavy', 2); a.rooted = 99; endOnly(a); assert.equal(a.hp, 5); endOnly(a); assert.equal(a.hp, 3); });
 test('터렛 업그레이드는 한 번, 유지됨', () => { arena('sword', 0, ['turret']); placeTurret(23); S.zix = 200; upgradeTurret(); upgradeTurret(); assert.equal(S.zix, 140); const a = put('heavy', 2); a.rooted = 99; endOnly(a); assert.equal(a.hp, 3); newFloor(); assert(S.turretUp && !turret()); });
 test('터렛 수리', () => { arena('sword', 0, ['turret']); placeTurret(23); S.zix = 50; turret().hp = 1; mendTurret(); assert(turret().hp === 5 && S.zix === 40 && !canMend()); endOnly(); assert(!canMend()); endOnly(); assert(canMend()); });
-test('터렛이 부서지면 쿨타임', () => { arena('sword', 0, ['turret']); placeTurret(23); damageTile(23); damageTile(23); assert(!turret() && S.cd.turret === 6 && !turretSpots().length); });
+test('터렛이 부서지면 쿨타임', () => { arena('sword', 0, ['turret']); placeTurret(23); damageTile(23); damageTile(23); assert(!turret() && S.cd.turret === 3 && !turretSpots().length); });
 function cloneArena(items = []) { arena('sword', 0, ['clone', ...items]); summonClones(); }
-test('분신 2명, 체력 6, 쿨 7', () => { cloneArena(); assert(clones().length === 2 && clones().every(a => a.hp === 6) && S.cd.clone === 7 && !canClone()); S.cd.clone = 0; assert(!canClone()); });
+test('분신 2명, 체력 6, 쿨 3', () => { cloneArena(); assert(clones().length === 2 && clones().every(a => a.hp === 6) && S.cd.clone === 3 && !canClone()); S.cd.clone = 0; assert(!canClone()); });
 test('분신 장비는 중복 가능, 따로 장착', () => { arena('sword', 0, ['clone', 'vital', 'shield']); setCloneGear(0, 'passive', 'vital'); setCloneGear(1, 'passive', 'vital'); summonClones(); assert(clones().every(a => a.maxHp === 11)); setCloneGear(0, 'passive', 'shield'); const a = clones().find(c => c.n === 0); assert(a.maxHp === 6 && a.hp === 6); damageAlly(a, 3); assert.equal(a.hp, 6); damageAlly(a, 3); assert.equal(a.hp, 3); });
 test('분신이 못 쓰는 유물은 거절', () => { arena('sword', 0, ['clone', 'hook']); setCloneGear(0, 'relic', 'hook'); setCloneGear(0, 'relic', 'clone'); assert.equal(S.cloneGear[0].relic, null); });
 test('분신 보급품은 칸에서 옮겨 가고 돌아옴', () => { arena(); S.supplies = ['bolt', 'repair']; setCloneGear(0, 'supply', 'bolt'); assert.deepEqual(S.supplies, ['repair']); setCloneGear(0, 'supply', 'repair'); assert.deepEqual(S.supplies, ['bolt']); setCloneGear(0, 'supply', ''); assert.deepEqual(S.supplies.sort(), ['bolt', 'repair']); });
@@ -137,7 +137,6 @@ test('분신 ZIX 자석은 한 번만', () => { arena('sword', 0, ['magnet', 'cl
 // ───── v1.3 ─────
 function special(i, type, extra = {}) { S.special[i] = { type, ...extra }; }
 function bossArena(type) { newGame(); S.floor = type === 'bomber' ? 20 : 25; newFloor(); S.warn = []; }
-test('특수 타일은 2웨이브부터', () => { for (let k = 0; k < 200; k++) { newGame(); assert.equal(Object.keys(S.special).length, 0); S.floor = k % 2 ? 2 : 12; newFloor(); const keys = Object.keys(S.special).map(Number); assert(keys.length >= (k % 2 ? 4 : 6)); assert(keys.every(i => i !== S.player && i !== S.key)); const portals = keys.filter(i => S.special[i].type === 'portal'); assert(portals.length === 0 || portals.length === 2 && S.special[portals[0]].pair === portals[1]); assert(keys.filter(i => S.special[i].type === 'barrel').length <= 2); } });
 test('얼음은 한 칸 더', () => { arena(); special(25, 'ice'); ready(2); step(25); assert(S.player === 26 && S.steps === 1); undo(); assert.equal(S.player, 24); });
 test('얼음은 구멍 앞에서 멈춤', () => { arena(); special(25, 'ice'); S.tiles[26] = 0; ready(2); step(25); assert(S.player === 25 && playing()); });
 test('얼음이 이어지면 계속', () => { arena(); special(25, 'ice'); special(26, 'ice'); ready(2); step(25); assert.equal(S.player, 27); });
@@ -173,23 +172,149 @@ test('그림자왕 빔 4턴 뒤 구체', () => { bossArena('shadow'); const e = 
 test('빔 피해 3과 기둥 가림', () => { bossArena('shadow'); S.player = 27; S.pillars = []; S.beam = beamCells(2); S.enemies[0].angle = 2; S.path = [snapshot()]; end(); assert.equal(S.hp, 7); S.pillars = [25]; assert(!beamCells(2).includes(27)); });
 test('그림자왕 길게 싸워도 안전', () => { for (let k = 0; k < 100; k++) { bossArena('shadow'); for (let n = 0; n < 40 && playing(); n++) { S.hp = 10; end(); const units = [S.player, ...S.enemies.map(e => e.pos), ...S.pillars]; assert.equal(new Set(units).size, units.length); assert(S.tiles.every(t => t === 2)); assert(neighbors(S.player).some(i => !pillarAt(i))); } } });
 test('그림자왕전에는 복구 두루마리가 안 나옴', () => { bossArena('shadow'); for (let n = 0; n < 12; n++) { S.hp = 10; end(); assert(!S.drops.some(d => d.id === 'repair')); } });
+
+// ── v1.4 ──
+const floorAt = f => { newGame(); S.floor = f; newFloor(); };
+const tileCount = t => Object.values(S.special).filter(v => v.type === t).length;
+test('구역 구간', () => assert.deepEqual([1,5,6,10,11,15,16,25,26,40,41,50,60].map(f => zoneOf(f).id), ['basic','basic','ice','ice','factory','factory','cursed','cursed','under','under','shade','shade','shade']));
+test('기본 구역은 특수 타일 없음', () => { for (let f = 1; f <= 5; f++) { floorAt(f); assert.equal(Object.keys(S.special).length, 0); } });
+test('구역별 타일', () => { for (let k = 0; k < 60; k++) {
+  floorAt(7); assert.equal(tileCount('ice'), 14);
+  floorAt(12); assert.equal(tileCount('barrel'), 4); assert.equal(tileCount('belt'), 45); assert(S.key !== null && !barrelAt(S.key));
+  floorAt(17); assert(tileCount('portal') === 6 && tileCount('spring') === 6);
+  for (const i in S.special) if (S.special[i].type === 'portal') assert.equal(S.special[S.special[i].pair].pair, +i);
+  floorAt(27); assert.deepEqual(['ice','portal','glass','barrel','spring','belt'].map(tileCount), [2,2,2,2,2,2]);
+  floorAt(42); assert.equal(Object.keys(S.special).length, 0); assert.equal(crumble() >= 7, true); assert.equal(mendCount(), 2);
+  for (const f of [12, 27]) { floorAt(f); assert(Object.keys(S.special).every(i => +i !== S.player && +i !== S.key || S.special[i].type === 'belt')); }
+} });
+test('컨베이어 고리는 판 안에서 돈다', () => { for (let k = 0; k < 40; k++) { const l = beltLoops(); l.forEach((d, i) => { const j = offset(i, ...d); assert(j >= 0, 'out ' + i); if (i !== 24) { const ring = n => Math.min(row(n), col(n), 6 - row(n), 6 - col(n)); assert.equal(ring(j), ring(i)); } }); assert.equal(new Set(l.map((d, i) => offset(i, ...d)).filter((_, i) => i !== 24)).size, 48); } });
+test('컨베이어에서 줄지어 이동', () => { arena(); for (const i of [21, 22, 23]) special(i, 'belt', { dir: [0,1] }); S.player = 23; const a = put('heavy', 22), b = put('heavy', 21); S.frozen = true; end(); assert.deepEqual([S.player, a.pos, b.pos], [24, 23, 22]); });
+test('팩토리 화약통 예고와 폭발', () => { floorAt(12); S.enemies = []; for (let k = 1; k < 4; k++) { S.hp = 10; S.frozen = true; S.player = 45; S.tiles.fill(2); end(); if (S.turn < 4) assert.equal(S.fuseAt, null); S.enemies = []; } assert(S.turn === 4 && barrelAt(S.fuseAt)); const at = S.fuseAt; S.warn = []; S.frozen = true; S.hp = 10; ready(); endTurn(); assert(!barrelAt(at) && all().filter(barrelAt).length >= 1 && S.fuseAt === null); });
+test('팩토리 복구하면 컨베이어', () => { floorAt(12); const i = all().find(i => S.special[i]?.type === 'belt' && i !== S.player && !occupied(i) && i !== S.key); S.tiles[i] = 1; damageTile(i); assert(!S.special[i]); S.supplies = ['repair']; selectSupply(0); useSupply(i); assert.equal(S.special[i].type, 'belt'); assert.deepEqual(S.special[i].dir, S.layout[i]); });
+test('얼음 동굴 동결', () => { arena(); S.floor = 7; S.enemies = []; for (let k = 0; k < 10; k++) { assert.equal(S.chill, 0); S.hp = 10; S.frozen = true; S.player = 24; end(); S.enemies = []; } assert.equal(S.chill, 3); assert(S.rolled && S.steps === 0 && legalSteps().length === 0 && canEnd()); const a = put('heavy', 25); assert(!canTarget(a) && !canShield() && hookTargets().length === 0 && !canToggle('wings')); S.supplies = ['bolt']; assert(canSupply()); for (let k = 0; k < 3; k++) { S.frozen = true; S.hp = 10; end(); } assert(S.chill === 0 && !S.rolled && S.idle === 0); });
+test('처치하면 동결 계산 초기화', () => { arena(); S.floor = 7; S.idle = 9; const a = put('chaser', 25); a.hp = 1; attack(a); S.frozen = true; end(); assert(S.idle === 0 && S.chill === 0); });
+test('다른 구역은 얼지 않음', () => { arena(); S.floor = 3; S.idle = 9; end(); assert.equal(S.chill, 0); });
+test('저주받은 곳은 2턴마다 자리 섞기', () => { let moved = 0; for (let k = 0; k < 40; k++) { arena(); S.floor = 17; const list = [put('heavy', 3), put('heavy', 10), put('ghost', 12)]; S.tiles[12] = 0; S.turn = 3; startTurn(); assert.deepEqual(list.map(e => e.pos).sort((a, b) => a - b), [3, 10, 12]); assert(list.every(e => flyer(e) || S.tiles[e.pos] > 0)); if (list[0].pos !== 3) moved++; } assert(moved > 0); arena(); S.floor = 17; const a = put('heavy', 3); put('heavy', 10); S.turn = 2; startTurn(); assert.equal(a.pos, 3); });
+test('어둠은 주변 2칸만', () => { arena('bow'); S.floor = 42; assert(lit(26) && !lit(27)); const a = put('chaser', 27); assert(!canTarget(a)); S.supplies = ['bolt']; selectSupply(0); useSupply(27); assert.equal(S.supplies.length, 1); S.allies.push({ id: 50, kind: 'clone', n: 0, pos: 34, hp: 6, maxHp: 6 }); assert(lit(27) && canTarget(a)); });
+test('그림자왕전에는 어둠이 없음', () => { floorAt(50); assert(shadowFight() && lit(0) && lit(48)); });
+test('저주의 턴 주기', () => { arena(); S.floor = 8; let seen = 0, first = 0; for (let t = 1; t <= 30; t++) { S.turn++; startTurn(); if (S.curse && !first) first = t; if (S.curse) seen++; } assert.equal(first, CFG.curse.gap + 1); assert.equal(seen, 8); arena(); S.floor = 3; for (let t = 0; t < 30; t++) { startTurn(); assert.equal(S.curse, null); } });
+test('질주의 저주', () => { arena(); S.curse = { id: 'haste', turns: 4 }; S.rig = [1, 2]; roll(); assert.equal(S.steps, 6); const a = put('heavy', 25); attack(a); assert.equal(a.hp, 4); });
+test('광폭과 철갑', () => { arena(); S.curse = { id: 'frenzy', turns: 4 }; const a = put('heavy', 25); attack(a); assert.equal(a.hp, 1); damagePlayer(2, 'x'); assert.equal(S.hp, 7); S.curse = { id: 'iron', turns: 4 }; damagePlayer(1, 'x'); assert.equal(S.hp, 6); S.rig = [1, 1]; roll(); assert.equal(S.steps, 1); });
+test('탐욕과 흡혈', () => { arena(); S.curse = { id: 'greed', turns: 4 }; S.floor = 1; assert.equal(crumble(), 5); attack(put('chaser', 25)); assert.equal(S.zix, 20); arena(); S.curse = { id: 'blood', turns: 4 }; S.hp = 4; attack(put('chaser', 25)); assert.equal(S.hp, 6); S.supplies = ['bomb']; assert(!canSupply()); });
+test('웨이브가 바뀌면 저주 해제', () => { arena(); S.curse = { id: 'haste', turns: 4 }; S.floor = 7; newFloor(); assert.equal(S.curse, null); });
+test('복수는 나를 때린 적에게 2배', () => { arena('sword', 0, ['revenge']); const a = put('chaser', 25), b = put('heavy', 3); a.hp = a.maxHp = 20; end(); assert(a.grudge && !b.grudge); a.pos = 25; S.player = 24; const hp = a.hp; attack(a); assert.equal(hp - a.hp, 4); S.frozen = true; end(); assert(!a.grudge); });
+test('패리해도 복수 대상', () => { arena('sword', 0, ['revenge', 'shield']); const a = put('chaser', 25); useShield(); S.rolled = true; S.warn = []; endTurn(); assert(a.grudge && S.hp === 10); });
+test('열쇠찾기', () => { arena('sword', 0, ['keyfinder']); S.key = 3; S.tiles[10] = 0; S.frozen = true; end(); assert(dist(S.key, 24) === 1 && !S.hasKey); S.frozen = true; end(); assert(S.hasKey && S.key === null); });
+test('날개 열쇠는 구멍에서도 남고, 벗으면 바닥으로', () => { arena('sword', 0, ['keyfinder']); S.key = 3; S.tiles[3] = 1; damageTile(3); assert.equal(S.key, 3); toggleEquip('keyfinder'); assert(S.key !== null && S.tiles[S.key] > 0); });
+test('해골 병사 9명', () => { arena(); throwAt('skeleton', 10); const s = S.allies.filter(a => a.kind === 'skeleton'); assert(s.length === 9 && s.every(a => a.hp === 1 && blastCells(10).includes(a.pos))); arena(); const e = put('heavy', 0); throwAt('skeleton', 0); const t = S.allies.filter(a => a.kind === 'skeleton'); assert(t.length === 9 && new Set(t.map(a => a.pos)).size === 9 && !t.some(a => a.pos === 0)); const hp = e.hp; S.frozen = true; ready(); S.warn = []; endTurn(); assert(e.hp < hp || !S.enemies.includes(e)); floorAt(3); assert(!S.allies.some(a => a.kind === 'skeleton')); });
+test('마스터 무기 구매', () => { newGame(); S.phase = 'camp'; S.floor = 6; S.zix = 1000; S.dark = 34; S.weapons.sword = 2; assert.equal(weaponPrice('sword'), null); buyMaster('sword'); assert.equal(S.weapons.sword, 2); S.dark = 35; buyMaster('sword'); assert(S.weapons.sword === 3 && S.dark === 0 && S.zix === 800); buyMaster('sword'); assert.equal(S.weapons.sword, 3); S.dark = 99; S.weapons.fist = 0; buyMaster('fist'); assert.equal(S.weapons.fist, 0); buyWeapon('fist'); assert.equal(S.weapons.fist, 1); assert.equal(weaponPrice('fist'), null); });
+test('모든 무기에 마스터', () => { for (const w of Object.values(WEAPONS)) assert(w.tiers.at(-1).master && w.tiers.filter(t => t.master).length === 1); });
+test('드래곤 소드 검기', () => { arena('sword', 3); const a = put('heavy', 25); a.hp = a.maxHp = 20; attack(a); assert.equal(a.hp, 14); assert(S.attacked); });
+test('저격 활 3번', () => { arena('bow', 3); const a = put('heavy', 26); a.hp = a.maxHp = 20; attack(a); assert(!S.attacked); attack(a); assert(!S.attacked); attack(a); assert(S.attacked && a.hp === 11); attack(a); assert.equal(a.hp, 11); });
+test('저격 활 쏘다가 바꿔 치기 불가', () => { arena('bow', 3); S.weapons.sword = 0; const a = put('heavy', 26); a.hp = a.maxHp = 20; attack(a); equipWeapon('sword'); assert(S.attacked && !canShield()); equipWeapon('bow'); assert(!S.attacked); });
+test('다른 무기로 때린 뒤 저격 활 불가', () => { arena(); S.weapons.bow = 3; const a = put('heavy', 26); a.hp = a.maxHp = 20; attack(a); equipWeapon('bow'); assert(S.attacked); });
+test('방패 든 뒤 무기 바꿔도 공격 불가', () => { arena('sword', 0, ['shield']); S.weapons.bow = 3; useShield(); equipWeapon('bow'); assert(S.attacked); });
+test('의수', () => { arena('fist', 2); S.player = 21; const a = put('heavy', 22); a.hp = a.maxHp = 20; attack(a); assert(a.pos === 26 && a.hp === 16 && a.rooted === 1); S.hp = 10; end(); assert(a.pos === 26 && a.rooted === 0); });
+test('독창', () => { arena('spear', 3); const a = put('heavy', 27); a.hp = a.maxHp = 20; attack(a); assert.equal(a.hp, 17); for (const hp of [16, 15, 14, 14]) { S.frozen = true; S.hp = 10; end(); assert.equal(a.hp, hp); } });
+test('독으로 처치해도 Dark ZIX', () => { arena('spear', 3); const a = put('chaser', 27); a.hp = 4; attack(a); S.frozen = true; end(); assert(!S.enemies.includes(a) && S.dark === 1); });
+test('티타늄 합금 망치', () => { arena('hammer', 2); const a = put('heavy', 25); a.hp = a.maxHp = 20; put('heavy', 18); attack(a); assert.deepEqual([25, 18, 32, 26].map(i => S.tiles[i]), [1, 1, 2, 2]); assert.equal(a.hp, 15); });
+test('심연의 채찍', () => { arena('whip', 2); S.player = 21; const a = put('heavy', 27); a.hp = a.maxHp = 20; assert(canTarget(a)); attack(a); assert.equal(a.pos, 23); });
+test('비행 방패', () => { arena('boomerang', 2); const a = put('heavy', 10), b = put('heavy', 9), c = put('heavy', 11), d = put('heavy', 17); [a,b,c,d].forEach(e => { e.hp = e.maxHp = 30; e.face = [-1,0]; }); S.player = 38; attack(a); assert.equal(a.hp, 27); assert.equal(S.discs.length, 1); S.frozen = true; ready(); S.warn = []; endTurn(); assert.equal([b,c,d].filter(e => e.hp === 27).length, 2); assert.equal(a.hp, 27); S.frozen = true; ready(); S.warn = []; endTurn(); assert.equal(a.hp, 24); assert.equal(S.discs.length, 0); });
+test('비행 방패는 2개까지', () => { arena('boomerang', 2); const a = put('heavy', 10); a.hp = a.maxHp = 90; a.face = [-1,0]; S.player = 38; attack(a); S.attacked = false; S.shots = 0; attack(a); assert.equal(S.discs.length, 2); S.attacked = false; S.shots = 0; assert(!canTarget(a)); S.frozen = true; end(); S.frozen = true; end(); assert(canTarget(a) || !inReach(a.pos)); assert.equal(S.discs.length, 0); });
+// ───── v1.5 ─────
+const only = (...keep) => { S.enemies = S.enemies.filter(e => keep.includes(e)); };
+test('구역 전용 적은 처음부터 하나', () => { for (const [f, t] of [[7,'icemaker'],[12,'engineer'],[17,'doll'],[27,'mole'],[42,'soldier'],[10,'engineer'],[15,'doll']]) for (let k = 0; k < 20; k++) { floorAt(f); const z = zoneOf(f).enemy; assert.equal(S.enemies.filter(e => e.type === z).length, 1, f + ' ' + z); } floorAt(3); assert(!S.enemies.some(e => ['icemaker','engineer','doll','mole','soldier'].includes(e.type))); floorAt(50); assert.equal(S.enemies.length, 1); });
+test('고드름: 예고한 칸에 피해 2', () => { quiet(); const a = put('icemaker', 3); endOnly(a); assert(a.mark === 24 && S.hp === 10); endOnly(a); assert.equal(S.hp, 8); assert.equal(a.mark, 24); S.player = 45; S.path = [snapshot()]; endOnly(a); assert.equal(S.hp, 8); });
+test('고드름은 다른 적도 맞힘', () => { quiet(); const a = put('icemaker', 3); const h = put('heavy', 40); a.mark = 40; S.frozen = false; endOnly(a, h); assert(h.hp === 3 || h.hp === h.maxHp - 2, 'hp ' + h.hp); });
+test('기술자: 컨베이어 9개 방향 변경', () => { floorAt(12); const dirs = () => all().map(i => S.special[i]?.dir?.join() || ''); const before = dirs(); S.turn = 2; startTurn(); const after = dirs(); assert.equal(before.filter((d, i) => d !== after[i]).length, CFG.engineer.turn); for (const i of all()) if (S.special[i]?.type === 'belt') assert(offset(i, ...S.special[i].dir) >= 0); only(); S.turn = 3; startTurn(); assert.deepEqual(dirs(), after); });
+test('기술자: 함정은 3턴마다, 최대 3개', () => { floorAt(12); const traps = () => all().filter(i => S.special[i]?.trap); for (let t = 2; t <= 30; t++) { S.turn = t; startTurn(); assert(traps().length <= 3 && traps().length === Math.min(3, Math.floor(t / 3)), t + ':' + traps().length); assert(traps().every(i => i !== S.player && i !== S.key)); } });
+test('함정 컨베이어: 밟으면 5, 한 번', () => { quiet(); S.special[25] = { type: 'belt', dir: [1,0], trap: true }; ready(3); step(25); assert(S.hp === 5 && !S.special[25].trap && S.special[25].type === 'belt' && !canUndo()); });
+test('함정 컨베이어: 실려 가도 피해, 위험 표시', () => { quiet(); S.special[24] = { type: 'belt', dir: [0,1] }; S.special[25] = { type: 'belt', dir: [0,1], trap: true }; assert(beltRisk()); calm(); assert(S.player === 25 && S.hp === 5); });
+test('함정 컨베이어: 날면 안전, 적은 무시, 아군은 피해', () => { arena('sword', 0, ['wings']); startTurn(); S.warn = []; S.special[25] = { type: 'belt', dir: [1,0], trap: true }; step(25); assert(S.hp === 10 && S.special[25].trap); quiet(); S.special[10] = { type: 'belt', dir: [1,0], trap: true }; const h = put('heavy', 9); shift(h, 10); assert(h.hp === h.maxHp && S.special[10].trap); S.allies = [{ id: 99, kind: 'zombie', pos: 3, hp: 6 }]; shift(S.allies[0], 10); assert(S.allies[0].hp === 1 && !S.special[10].trap); });
+test('저주 인형: 반동 2', () => { quiet(); const keep = CFG.doll.chance; CFG.doll.chance = 0; const d = put('doll', 25); d.hp = d.maxHp = 20; attack(d); assert(S.hp === 8 && d.hp === 18); CFG.doll.chance = keep; });
+test('저주 인형: 다른 적에게 4', () => { quiet(); const keep = CFG.doll.chance; CFG.doll.chance = 1; const d = put('doll', 25), h = put('heavy', 3); d.hp = d.maxHp = h.hp = h.maxHp = 20; attack(d); assert.equal(h.hp, 16); arena(); const e = put('doll', 25); e.hp = 20; attack(e); assert.equal(S.hp, 8); CFG.doll.chance = keep; });
+test('저주 인형: 확률은 약 1/3', () => { const keep = CFG.dropChance; let n = 0; for (let k = 0; k < 3000; k++) { arena(); const d = put('doll', 25), h = put('heavy', 3); h.hp = h.maxHp = 20; backlash(d); if (h.hp < 20) n++; } assert(n > 880 && n < 1120, 'n ' + n); });
+test('저주 인형: 보조 무기도 반동, 반동으로 죽으면 패배', () => { arena(); S.sidearms = ['pistol']; S.sidearm = 'pistol'; const d = put('doll', 26); d.hp = 20; toggleSide(); useSide(26); assert.equal(S.hp, 8); quiet(); S.hp = 2; const e = put('doll', 25); e.hp = 1; attack(e); assert(S.phase === 'dead' && !S.enemies.includes(e)); });
+test('저주 인형: 아군 공격은 반동 없음', () => { quiet(); const d = put('doll', 10); hurt(d, 1, 'zombie'); assert.equal(S.hp, 10); });
+test('두더지: 파고들고 튀어나오며 타일 파괴', () => { quiet(); const m = put('mole', 3); endOnly(m); assert(!m.under); endOnly(m); assert(m.under && m.aim[0] === 24 && !canTarget(m)); const at = m.pos; m.pos = 3; S.player = 24; endOnly(m); assert(!m.under && S.hp === 7 && S.tiles[24] === 1 && dist(m.pos, 24) === 1, S.hp + ' ' + m.pos); });
+test('두더지: 땅속에서는 맞지 않음', () => { quiet(); const m = put('mole', 25); m.under = true; m.aim = [3]; assert(!canTarget(m)); hurt(m, 99, 'barrel'); assert(S.enemies.includes(m) && m.hp === m.maxHp); S.tiles[25] = 1; damageTile(25); damageTile(25); assert(S.enemies.includes(m)); S.sidearms = ['pistol']; S.sidearm = 'pistol'; assert(!sideTargets().includes(25)); S.supplies = ['bolt']; selectSupply(0); useSupply(25); assert.equal(S.supplies.length, 1); });
+test('두더지: 피하면 빈칸에서 나옴', () => { quiet(); const m = put('mole', 3); m.under = true; m.aim = [10]; endOnly(m); assert(!m.under && m.pos === 10 && S.tiles[10] === 1 && S.hp === 10); });
+test('두더지: 속박되면 파고들지 못함', () => { quiet(); const m = put('mole', 3); m.timer = 1; m.rooted = 3; endOnly(m); assert(!m.under); });
+test('그림자 병사: 피해 6', () => { quiet(); const s = put('soldier', 25); endOnly(s); assert.equal(S.hp, 4); });
+test('그림자 병사: 2턴마다 분열, 최대 4', () => { quiet(); const s = put('soldier', 0); S.player = 48; S.path = [snapshot()]; const kids = () => S.enemies.filter(e => e.type === 'umbra'); for (let t = 0; t < 20; t++) { S.hp = 10; S.enemies = [s, ...kids()]; S.player = 48; s.pos = 8; kids().forEach((k, n) => k.pos = n); S.frozen = false; S.tiles.fill(2); end(); assert(kids().length <= 4); } assert(kids().length === 4 && kids().every(k => k.hp === 1 && k.owner === s.id)); });
+test('분열 개체: 피해 1, 처치로 안 셈', () => { quiet(); const u = put('umbra', 25); endOnly(u); assert.equal(S.hp, 9); const k = S.kills, z = S.zix; u.pos = 25; S.player = 24; attack(u); assert(!S.enemies.includes(u) && S.kills === k && S.zix === z); });
+test('본체가 죽으면 분열 개체도 사라짐', () => { quiet(['necro']); const s = put('soldier', 25); for (const p of [3, 10]) { const u = put('umbra', p); u.owner = s.id; } const k = S.kills; s.hp = 1; attack(s); assert(!S.enemies.some(e => e.type === 'umbra') && S.kills === k + 1); quiet(); const t = put('soldier', 10); put('umbra', 3).owner = t.id; S.tiles[10] = 1; damageTile(10); assert.equal(S.enemies.length, 0); });
+test('분열 개체는 자리 계산에서 제외', () => { quiet(); put('soldier', 0); const n = crowd(); put('umbra', 3); assert.equal(crowd(), n); });
+test('피 섞인 검: 4번, 무기를 바꿔도 이어짐', () => { quiet(['bloodsword']); const a = put('heavy', 25); a.hp = a.maxHp = 40; attack(a); attack(a); S.weapons.spear = 0; equipWeapon('spear'); assert(!S.attacked); attack(a); attack(a); assert(S.attacked && a.hp === 32); attack(a); assert.equal(a.hp, 32); S.frozen = true; end(); assert(!S.attacked && S.shots === 0); });
+test('피 섞인 검: 처치할 때마다 2번 더', () => { quiet(['bloodsword']); const big = put('heavy', 25); big.hp = big.maxHp = 90; const small = put('chaser', 23); attack(small); assert.equal(bloodLimit(), 6); let n = 1; while (!S.attacked) { attack(big); n++; } assert.equal(n, 6); });
+test('피 섞인 검: 받는 피해 3배', () => { quiet(['bloodsword']); damagePlayer(2, 'x'); assert.equal(S.hp, 4); S.hp = 10; S.fire[25] = 2; ready(2); step(25); assert.equal(S.hp, 4); });
+test('피 섞인 검: 공격한 턴에는 못 벗음', () => { quiet(['bloodsword']); const a = put('heavy', 25); a.hp = 30; assert(canToggle('bloodsword')); attack(a); assert(!canToggle('bloodsword')); toggleEquip('bloodsword'); assert(has('bloodsword')); S.frozen = true; end(); assert(canToggle('bloodsword')); toggleEquip('bloodsword'); assert(!has('bloodsword')); });
+test('피 섞인 검을 나중에 껴도 이어서 공격', () => { quiet(); S.items = ['bloodsword']; const a = put('heavy', 25); a.hp = a.maxHp = 40; attack(a); assert(S.attacked); toggleEquip('bloodsword'); assert(!S.attacked); attack(a); assert.equal(a.hp, 36); });
+test('방패를 든 턴에는 피 섞인 검도 공격 불가', () => { quiet(['shield']); S.items.push('bloodsword'); useShield(); toggleEquip('bloodsword'); assert(has('bloodsword') && S.attacked); });
+// ───── v1.6 ─────
+test('눌러 쓰는 장비는 쿨타임 3', () => { assert(Object.values(CFG.cooldown).every(v => v === 3)); assert(Object.values(SIDEARMS).every(w => w.cooldown === 3)); });
+test('방패와 모래시계도 3턴마다', () => { quiet(['shield', 'hourglass']); useShield(); useHourglass(); for (let k = 0; k < 3; k++) { assert(!canShield() && !canGlass(), 'turn ' + S.turn); calm(); } assert(canShield() && canGlass()); });
+test('내구도 기본값', () => { arena(); S.items = ['vamp', 'feet']; S.sidearms = ['pistol']; assert.deepEqual(['w:sword', 'pistol', 'vamp', 'feet'].map(durability), [10, 8, 6, 15]); });
+test('주 무기는 공격마다 닳고 부서지면 옆 칸 피해 1', () => { quiet(); const a = put('heavy', 25); a.hp = a.maxHp = 90; for (let k = 0; k < 10; k++) { S.attacked = false; S.shots = 0; attack(a); } assert(a.hp === 70 && durability('w:sword') === 0 && weapon().broken && weapon().dmg === 1); S.attacked = false; S.shots = 0; attack(a); assert.equal(a.hp, 69); S.attacked = false; S.shots = 0; assert(!canTarget(put('chaser', 26))); });
+test('웨이브가 바뀌면 내구도 회복', () => { arena(); S.wear = { 'w:sword': 10 }; S.floor = 2; newFloor(); assert(durability('w:sword') === 10 && !weapon().broken); });
+test('다른 무기는 따로 닳음', () => { quiet(); S.weapons.spear = 0; const a = put('heavy', 25); a.hp = a.maxHp = 90; attack(a); equipWeapon('spear'); assert(durability('w:spear') === 10 && durability('w:sword') === 9); });
+test('화약통을 때려도 닳음', () => { quiet(); S.special[25] = { type: 'barrel' }; S.player = 24; attackBarrel(25); assert.equal(durability('w:sword'), 9); });
+test('보조 무기 8번', () => { quiet(); S.sidearms = ['shuriken']; S.sidearm = 'shuriken'; const a = put('heavy', 26); a.hp = a.maxHp = 90; for (let k = 0; k < 9; k++) { S.sided = false; S.cd.shuriken = 0; toggleSide(); useSide(26); } assert(durability('shuriken') === 0 && a.hp === 74 && !canSide()); });
+test('유물은 쓸 때마다, 다 닳으면 멈춤', () => { quiet(['burger', 'hook']); S.items.push('hourglass'); toggleEquip('hourglass'); for (let k = 0; k < 6; k++) { S.cd.hourglass = 0; S.frozen = false; useHourglass(); } assert(durability('hourglass') === 0 && !has('hourglass') && equipped('hourglass')); S.cd.hourglass = 0; S.frozen = false; assert(!canGlass()); toggleEquip('hourglass'); assert(!equipped('hourglass')); toggleEquip('hourglass'); assert(equipped('hourglass') && !has('hourglass')); S.hp = 1; eatBurger(); assert.equal(durability('burger'), 14); hook(27); assert.equal(durability('hook'), 5); });
+test('흡혈은 회복할 때만 닳음', () => { quiet(['vamp']); const a = put('heavy', 25); a.hp = a.maxHp = 90; attack(a); assert.equal(durability('vamp'), 6); S.hp = 5; S.attacked = false; S.shots = 0; attack(a); assert(S.hp === 6 && durability('vamp') === 5); });
+test('복수, 광전사, 연속 베기, 자석 내구도', () => { quiet(['revenge', 'berserk', 'chain', 'magnet']); S.hp = 4; const a = put('chaser', 25); a.grudge = true; attack(a); assert.deepEqual(['revenge', 'berserk', 'chain', 'magnet'].map(durability), [5, 14, 14, 5]); });
+test('방패, 덫, 터렛, 분신, 음료, 눈', () => { quiet(['shield', 'trap', 'turret', 'clone']); useShield(); toggleTrap(); placeTrap(26); toggleTurret(); placeTurret(turretSpots()[0]); summonClones(); assert.deepEqual(['shield', 'trap', 'turret', 'clone'].map(durability), [14, 5, 5, 5]); quiet(['witch', 'eye']); drinkWitch(); roll(); useEye(); assert.deepEqual(['witch', 'eye'].map(durability), [5, 5]); });
+test('장대와 날개는 이동 취소하면 돌려받음', () => { quiet(['pole']); S.tiles[25] = 0; ready(2); step(26); assert.equal(durability('pole'), 14); undo(); assert.equal(durability('pole'), 15); arena('sword', 0, ['wings']); startTurn(); S.warn = []; step(25); step(26); assert.equal(durability('wings'), 5); undo(); undo(); assert.equal(durability('wings'), 6); });
+test('간식 뒤 취소해도 내구도는 그대로', () => { quiet(['burger']); ready(2); step(25); S.hp = 2; eatBurger(); undo(); assert.equal(durability('burger'), 14); });
+test('날개는 구멍 위에서 닳아도 내려설 때까지', () => { arena('sword', 0, ['wings']); S.wear.wings = 5; startTurn(); S.warn = []; S.tiles[25] = 0; step(25); assert(durability('wings') === 0 && flying() && playing()); S.frozen = true; S.warn = []; endTurn(); assert(flying() && playing() && S.steps === 5); step(26); assert(!flying() && playing()); S.frozen = true; S.warn = []; endTurn(); assert(!flying() && !S.rolled); });
+test('가벼운 발, 부유석, 무전기, 자석, 열쇠찾기', () => { const keep = CFG.dropChance; quiet(['feet']); ready(); S.warn = [24]; S.frozen = true; endTurn(); assert(durability('feet') === 14 && S.tiles[24] === 2); quiet(['stone']); S.tiles[24] = 1; damageTile(24); assert.equal(durability('stone'), 5); quiet(['radio']); calm(); assert.equal(durability('radio'), 14); quiet(['lodestone']); put('chaser', 26); S.turn = 2; calm; resolveMine(); assert.equal(durability('lodestone'), 14); quiet(['keyfinder']); S.key = 0; S.frozen = true; end(); assert.equal(durability('keyfinder'), 14); CFG.dropChance = keep; });
+test('열쇠찾기가 멈추면 구멍 위의 열쇠는 옮겨짐', () => { quiet(['keyfinder']); S.tiles[3] = 0; S.key = 3; S.wear.keyfinder = 14; wear('keyfinder'); assert(S.key !== 3 && (S.key === null || S.tiles[S.key] > 0)); });
+test('네크로맨서는 좀비가 일어날 때', () => { quiet(['necro']); attack(put('chaser', 25)); assert(S.allies.length === 1 && durability('necro') === 14); });
+test('렌치: 2턴 뒤 5 회복, 그동안 사용 불가', () => { quiet(['vamp']); S.wear = { 'w:sword': 8 }; S.supplies = ['wrench']; selectSupply(0); assert.deepEqual(repairTargets(), ['w:sword']); useSupply(24); assert.equal(S.supplies.length, 1); repairGear('w:sword'); assert(!S.supplies.length && S.supplied && weapon().broken && durability('w:sword') === 2); calm(); assert(weapon().broken); calm(); assert(!weapon().broken && durability('w:sword') === 7 && !S.repairs.length); });
+test('렌치: 부서진 유물 고치기, 최대치까지만', () => { quiet(['hourglass']); S.wear = { hourglass: 6, 'w:sword': 2 }; assert(!has('hourglass')); S.supplies = ['wrench']; selectSupply(0); repairGear('hourglass'); calm(); calm(); assert(has('hourglass') && durability('hourglass') === 5); S.supplies = ['wrench']; selectSupply(0); repairGear('w:sword'); calm(); calm(); assert.equal(durability('w:sword'), 10); });
+test('렌치: 닳지 않은 것은 못 고침', () => { quiet(); S.supplies = ['wrench']; selectSupply(0); assert.deepEqual(repairTargets(), []); repairGear('w:sword'); assert.equal(S.supplies.length, 1); });
+test('감옥: 적은 2턴 동안 못 움직이고 못 때림', () => { quiet(); const a = put('chaser', 25), b = put('chaser', 3); throwAt('jail', 25); throwAt; S.supplied = false; throwAt('jail', 3); endOnly(a, b); assert(S.hp === 10 && a.pos === 25 && b.pos === 3 && S.jails.length === 2); endOnly(a, b); assert(S.hp === 10 && b.pos === 3 && !S.jails.length); endOnly(a, b); assert(S.hp < 10 && b.pos !== 3); });
+test('감옥: 예고한 공격이 취소됨', () => { quiet(); const a = put('archer', 3); a.aim = [10, 17, 24]; throwAt('jail', 3); assert.equal(a.aim, null); endOnly(a); assert.equal(S.hp, 10); });
+test('감옥: 밀리지 않고 떨어지지 않음', () => { quiet(); S.weapon = 'fist'; S.weapons.fist = 1; const a = put('heavy', 25); a.hp = a.maxHp = 20; S.tiles[26] = 0; throwAt('jail', 25); attack(a); assert(a.pos === 25 && a.hp === 17 && S.enemies.includes(a)); S.tiles[25] = 1; damageTile(25); assert(S.tiles[25] === 1 && S.enemies.includes(a)); });
+test('감옥: 내 발밑도 안 무너짐', () => { quiet(); S.tiles[24] = 1; throwAt('jail', 24); ready(); S.warn = [24]; S.frozen = true; endTurn(); assert(playing() && S.tiles[24] === 1); ready(); S.warn = [24]; S.frozen = true; endTurn(); assert(playing() && !S.jails.length); ready(); S.warn = [24]; endTurn(); assert.equal(S.phase, 'dead'); });
+test('감옥: 구멍에는 불가, 보스는 못 가둠', () => { quiet(); S.tiles[25] = 0; S.supplies = ['jail']; selectSupply(0); useSupply(25); assert.equal(S.supplies.length, 1); S.mode = null; const g = put('golem', 3); throwAt('jail', 3); assert(S.jails.length === 1 && !jailed(g)); });
+test('감옥: 컨베이어와 자리 섞기에서 고정', () => { quiet(); S.special[25] = { type: 'belt', dir: [0,1] }; const a = put('heavy', 25); put('heavy', 3); put('heavy', 45); throwAt('jail', 25); for (let k = 0; k < 20; k++) shuffleEnemies(); assert.equal(a.pos, 25); runBelts(); assert.equal(a.pos, 25); });
+test('감옥: 땅속 두더지를 끌어냄', () => { quiet(); const m = put('mole', 3); m.under = true; m.aim = [24]; throwAt('jail', 3); assert(!m.under && !m.aim && canTarget === canTarget); endOnly(m); assert(S.hp === 10 && m.pos === 3); });
+test('감옥: 갇힌 기술자는 컨베이어를 못 바꿈', () => { floorAt(12); const e = S.enemies.find(e => e.type === 'engineer'); S.jails = [{ pos: e.pos, turns: 2 }]; const before = JSON.stringify(S.special); S.turn = 3; startTurn(); assert.equal(JSON.stringify(S.special), before); });
+test('슬레이트: 추가 체력 10', () => { quiet(); throwAt('slate', 24); assert(S.slate.hp === 10 && S.steps === 0); damagePlayer(4, 'x'); assert(S.hp === 10 && S.slate.hp === 6); damagePlayer(9, 'x'); assert(S.hp === 7 && S.slate.hp === 0); });
+test('슬레이트: 2턴에 한 번 이동, 4턴 지속', () => { quiet(); throwAt('slate', 24); const seen = []; for (let k = 0; k < 6; k++) { roll(); seen.push(legalSteps().length > 0 ? 1 : 0); S.frozen = true; S.enemies = []; S.warn = []; S.tiles.fill(2); endTurn(); } assert.deepEqual(seen, [0, 1, 0, 1, 1, 1]); assert.equal(S.slate, null); });
+test('슬레이트: 못 움직이는 턴에는 발밑이 안 무너짐', () => { quiet(); S.tiles[24] = 1; throwAt('slate', 24); S.warn = [24]; S.frozen = true; endTurn(); assert(playing() && S.tiles[24] === 1); });
+test('슬레이트: 공격은 가능, 갈고리와 순간이동은 불가', () => { quiet(['hook', 'eye']); throwAt('slate', 24); assert(!hookTargets().length && !canEye()); const a = put('heavy', 25); attack(a); assert(a.hp < a.maxHp); S.supplied = false; S.supplies = ['warp']; selectSupply(0); useSupply(0); assert(S.player === 24 && S.supplies.length === 1); });
+test('슬레이트: 날개는 접힘', () => { arena('sword', 0, ['wings']); startTurn(); S.warn = []; throwAt('slate', 24); assert(!flying() && !canToggle('wings') && S.steps === 0); S.frozen = true; end(); assert(!flying() && !S.rolled); });
+test('슬레이트: 구멍 위나 다른 칸에는 불가', () => { quiet(); S.supplies = ['slate']; selectSupply(0); useSupply(25); assert(!S.slate); S.tiles[24] = 0; useSupply(24); assert(!S.slate); });
+test('분신은 감옥을 씀', () => { quiet(['clone']); summonClones(); const c = clones()[0]; S.cloneGear[c.n].supply = 'jail'; const a = put('heavy', 0); assert(cloneSupply(c) && jailAt(a.pos)); });
 console.log('rules passed', count);
 
 // 자동 플레이
-const bad = new Set(), st = { runs: 1500, turns: 0, clears: 0, maxWave: 1, traps: 0, barrels: 0, mages: 0, clones: 0, turrets: 0, side: new Set(), bosses: new Set(), weapons: new Set(), used: new Set() };
+const bad = new Set(), st = { broke: new Set(), repairs: 0, kinds: new Set(), buried: 0, chills: 0, curses: new Set(), zones: new Set(), runs: 1500, turns: 0, clears: 0, maxWave: 1, traps: 0, barrels: 0, mages: 0, clones: 0, turrets: 0, side: new Set(), bosses: new Set(), weapons: new Set(), used: new Set() };
 function check(w) {
   if (!playing()) return;
+  for (const [key, used] of Object.entries(S.wear)) { if (used < 0 || used > gearMax(key)) bad.add(w + ': wear ' + key + ' ' + used); if (used === gearMax(key)) st.broke.add(key); }
+  if (S.jails.some(j => S.tiles[j.pos] <= 0)) bad.add(w + ': jail on hole');
+  if (S.slate && (S.slate.hp < 0 || S.slate.turns <= 0)) bad.add(w + ': slate');
+  if (S.slate && S.tiles[S.player] <= 0) bad.add(w + ': stone on hole');
+  S.enemies.forEach(e => st.kinds.add(e.type));
+  if (S.enemies.some(e => e.under)) st.buried++;
   const units = [S.player, ...S.enemies.map(e => e.pos), ...S.allies.map(a => a.pos)];
   if (new Set(units).size !== units.length) bad.add(w + ': overlap');
   if (S.tiles[S.player] <= 0 && !flying()) bad.add(w + ': player on hole');
   if (S.enemies.some(e => !flyer(e) && S.tiles[e.pos] <= 0)) bad.add(w + ': enemy floating');
+  if (S.enemies.some(e => e.type === 'umbra' && !S.enemies.some(m => m.id === e.owner && m.type === 'soldier'))) bad.add(w + ': orphan umbra');
+  if (S.enemies.some(e => e.under && (e.type !== 'mole' || !e.aim))) bad.add(w + ': buried');
+  if (all().filter(i => S.special[i]?.trap).length > CFG.engineer.max) bad.add(w + ': belt traps');
+  if (Object.entries(S.special).some(([i, s]) => s.type === 'belt' && offset(+i, ...s.dir) < 0)) bad.add(w + ': belt off board');
   const kinds = k => S.allies.filter(a => a.kind === k).length;
   if (S.allies.some(a => S.tiles[a.pos] <= 0 && !gearHas(a, 'wings'))) bad.add(w + ': ally on hole');
   if (S.allies.some(a => !(a.hp > 0) || a.hp > (a.maxHp || 99))) bad.add(w + ': ally hp');
   if (kinds('zombie') > 2 || kinds('clone') > 2 || kinds('turret') > 1 || new Set(clones().map(a => a.n)).size !== clones().length) bad.add(w + ': ally count');
   if (S.enemies.filter(e => e.type === 'slime').length > 4 || S.enemies.filter(e => e.type === 'merc').length > 4) bad.add(w + ': enemy count');
   if (S.zix < 0 || S.dark < 0) bad.add(w + ': money');
-  if (S.key !== null && S.tiles[S.key] <= 0) bad.add(w + ': key in hole');
+  if (S.key !== null && S.tiles[S.key] <= 0 && !has('keyfinder')) bad.add(w + ': key in hole');
   if (!shadowFight() && !S.hasKey && S.key === null && !S.enemies.some(isBoss)) bad.add(w + ': key lost');
   if (S.drops.length > 6 || new Set(S.drops.map(d => d.pos)).size !== S.drops.length || S.drops.some(d => S.tiles[d.pos] <= 0)) bad.add(w + ': drops');
   if (S.traps.length > 2 || S.traps.some(i => S.tiles[i] <= 0)) bad.add(w + ': traps');
@@ -198,7 +323,9 @@ function check(w) {
   if ([...units, ...S.pillars].some(i => barrelAt(i)) || units.some(pillarAt)) bad.add(w + ': in obstacle');
   if (Object.keys(S.special).some(i => S.tiles[i] <= 0)) bad.add(w + ': special on hole');
   if (Object.values(S.special).some(s => s.type === 'portal' && S.special[s.pair]?.type !== 'portal')) bad.add(w + ': lonely portal');
-  if (S.key !== null && barrelAt(S.key)) bad.add(w + ': key in barrel');
+  if (S.key !== null && barrelAt(S.key) && !has('keyfinder')) bad.add(w + ': key in barrel');
+  if (S.discs.length > 2 || S.chill < 0 || S.shots < 0) bad.add(w + ': counters');
+  if (S.layout && all().some(i => S.tiles[i] > 0 && !S.special[i])) bad.add(w + ': bare factory floor');
   if (S.enemies.some(e => e.type === 'spirit' && e.owner !== undefined && !S.enemies.some(m => m.id === e.owner))) bad.add(w + ': orphan spirit');
   if (shadowFight() && (S.enemies.length > 1 || S.weapon !== 'sword' || S.tiles.some(t => t < 2))) bad.add(w + ': shadow rule');
   if (S.orbs.some(o => pillarAt(o.pos))) bad.add(w + ': orb in pillar');
@@ -212,6 +339,8 @@ for (let run = 0; run < st.runs; run++) {
   if (run % 5 < 2) { for (const id of run % 5 ? ['clone', 'turret', 'lodestone'] : ['clone', 'turret']) { S.items.push(id); setEquip(id, true); } }
   if (run % 10 === 0) { S.floor = 29; newFloor(); S.weapons.sword = 2; }
   if (run % 10 === 3) { S.floor = run % 20 === 3 ? 20 : 25; newFloor(); S.weapons.sword = 2; }
+  if (run % 10 >= 4) { S.floor = [6, 11, 16, 26, 41, 49][run % 6]; newFloor(); for (const f in WEAPONS) if (Math.random() < .5) S.weapons[f] = rand(WEAPONS[f].tiers.length); const f = pick(Object.keys(S.weapons)); S.weapons[f] = WEAPONS[f].tiers.length - 1; equipWeapon(f); S.path = [snapshot()]; }
+  if (run % 4 === 1) { for (const id of (run % 8 === 1 ? ['revenge', 'keyfinder'] : ['bloodsword'])) { S.items.push(id); setEquip(id, true); } }
   // 새 장비를 아무렇게나 써 본다
   const extras = () => {
     if (!playing()) return;
@@ -227,12 +356,16 @@ for (let run = 0; run < st.runs; run++) {
     if (S.phase === 'reward') { takeReward(pick(S.choices)); st.clears++; continue; }
     if (S.phase === 'discard') { discard(pick(held(ITEMS[S.pending].type))); continue; }
     if (S.phase === 'camp') {
-      if (isShopOpen()) { if (god) S.zix += 300; for (let k = 0; k < 6; k++) { buyWeapon(pick(Object.keys(WEAPONS))); buySupply(pick(Object.keys(SUPPLIES))); buySide(pick(Object.keys(SIDEARMS))); if (god) S.dark += 5; buyDark(pick(Object.keys(DARK))); setCloneGear(rand(2), pick(['relic', 'passive']), pick(['', ...S.items])); setCloneGear(rand(2), 'supply', pick(['', ...S.supplies])); } }
+      if (isShopOpen()) { if (god) S.zix += 300; for (let k = 0; k < 6; k++) { buyWeapon(pick(Object.keys(WEAPONS))); buySupply(pick(Object.keys(SUPPLIES))); buySide(pick(Object.keys(SIDEARMS))); if (god) S.dark += 5; buyDark(pick(Object.keys(DARK))); if (god) S.dark += 20; buyMaster(pick(Object.keys(WEAPONS))); setCloneGear(rand(2), pick(['relic', 'passive']), pick(['', ...S.items])); setCloneGear(rand(2), 'supply', pick(['', ...S.supplies])); } }
       S.items.forEach(id => { if (Math.random() < .3) toggleEquip(id); });
       equipWeapon(pick(Object.keys(S.weapons))); nextWave(); st.maxWave = Math.max(st.maxWave, S.floor); check('camp'); continue;
     }
     if (god) { S.hp = S.maxHp; if (Math.random() < .1 && S.supplies.length < supplySlots()) S.supplies.push(pick(Object.keys(SUPPLIES))); }
     st.weapons.add(weapon().name);
+    st.zones.add(zone());
+    if (S.chill) st.chills++;
+    if (Math.random() < .03 && !S.curse) S.curse = { id: pick(Object.keys(CURSES)), turns: 1 + rand(4) };
+    if (S.curse) st.curses.add(S.curse.id);
     if (S.enemies.some(e => e.type === 'mage')) st.mages++;
     S.enemies.forEach(e => { if (isBoss(e)) st.bosses.add(e.type); });
     const hit = () => { if (Math.random() < .15) useShield(); for (let k = 0; k < 2; k++) { const e = S.enemies.find(e => !S.attacked && worthHitting(e)); if (e) { attack(e); check('attack ' + weapon().name); } } };
@@ -247,7 +380,7 @@ for (let run = 0; run < st.runs; run++) {
     if (Math.random() < .5 && trapSpots().length) { toggleTrap(); placeTrap(pick(trapSpots())); st.traps++; check('trap'); }
     roll(); if (Math.random() < .5) rollBonus();
     if (canEye()) { useEye(); pickDie(rand(3)); pickDie(3 + rand(3)); check('eye'); }
-    if (canSupply() && Math.random() < .6) { selectSupply(rand(S.supplies.length)); const id = S.supplies[S.mode.index]; st.used.add(id); useSupply(id === 'bolt' && S.enemies.length ? pick(S.enemies).pos : rand(CELLS)); S.mode = null; check('supply ' + id); }
+    if (canSupply() && Math.random() < .6) { selectSupply(rand(S.supplies.length)); const id = S.supplies[S.mode.index]; st.used.add(id); if (id === 'wrench') { if (repairTargets().length) { repairGear(pick(repairTargets())); st.repairs++; } } else useSupply(id === 'slate' ? S.player : (id === 'bolt' || id === 'jail') && S.enemies.length ? pick(S.enemies).pos : rand(CELLS)); S.mode = null; check('supply ' + id); }
     hit();
     if (playing() && Math.random() < .4 && hookTargets().length) { hook(pick(hookTargets())); check('hook'); }
     let g = 0;
@@ -260,6 +393,6 @@ for (let run = 0; run < st.runs; run++) {
     if (playing()) { roll(); if (!canEnd()) { bad.add('stuck'); break; } endTurn(); st.turns++; check('end'); }
   }
 }
-console.log({ ...st, weapons: st.weapons.size, bosses: [...st.bosses].join(), used: [...st.used].join(), side: [...st.side].join(), bad: [...bad] });
+console.log({ ...st, broke: [...st.broke].join(), kinds: [...st.kinds].join(), weapons: st.weapons.size, bosses: [...st.bosses].join(), curses: [...st.curses].join(), zones: [...st.zones].join(), used: [...st.used].join(), side: [...st.side].join(), bad: [...bad] });
 if (bad.size) process.exitCode = 1;
 `);
