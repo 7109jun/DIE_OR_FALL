@@ -109,9 +109,10 @@ details ul{padding-left:18px;margin:8px 0 0}
 .slot.on{border:3px solid var(--magic)}
 .slot:disabled{opacity:.45;cursor:default}
 .top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
-.sound{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.sound{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:8px}
 .sound .btn{padding:4px 12px;font-size:.85rem}
-.sound input{width:110px;accent-color:var(--accent)}
+.sound input{width:90px;accent-color:var(--accent)}
+.track{margin:-4px 0 8px;font-size:.8rem;color:var(--dim)}
 .wrap{overflow-x:clip}
 .stage{position:relative;min-width:0}
 .fxlayer{position:absolute;inset:0;pointer-events:none;overflow:visible;z-index:4}
@@ -247,3 +248,5 @@ h1 small{font-family:var(--body);font-size:.9rem;color:var(--dim)}
 .cell .jail { position: absolute; inset: 1px; z-index: 2; pointer-events: none; border-block: 5px solid #3b4154; border-radius: 4px; background: linear-gradient(90deg, #3b4154 0 4px, transparent 4px) 0 0 / calc((100% - 4px) / 3) 100%; }
 .cell .jail b { position: absolute; left: 50%; bottom: -3px; transform: translateX(-50%); min-width: 14px; border-radius: 3px; background: #3b4154; color: #fff; font: 700 10px/13px system-ui, sans-serif; text-align: center; }
 .piece.stoned { filter: grayscale(1) brightness(.82) contrast(1.15); }
+.drop.chest { border-color: var(--accent); }
+.dice .mod { font-size: .85rem; color: var(--blood); font-weight: 700; }

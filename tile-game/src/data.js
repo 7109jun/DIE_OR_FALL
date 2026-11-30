@@ -20,6 +20,10 @@ const CFG = {
   // 내구도: 웨이브가 시작될 때 가득 찬다. 장비가 일할 때마다 1씩 닳는다
   durability: { weapon: 10, side: 8, relic: 6, passive: 15 },
   wrench: { turns: 2, amount: 5 }, jail: { turns: 2 }, slate: { turns: 4, hp: 10 },
+  // 과부하: 0은 평소. cost는 공격 한 번에 닳는 내구도(공격분 포함), mult는 피해 배수
+  overload: [{ cost: 1, mult: 1 }, { cost: 3, mult: 1.5 }, { cost: 6, mult: 2 }, { cost: 8, mult: 2.5 }],
+  // 도박사의 상자: 웨이브마다 max개까지. odds는 내용물의 비중, zix와 dark는 [최소, 최대], heal은 최대 체력 비율, spare는 줄 장비가 없을 때의 ZIX$
+  chest: { max: 12, odds: { zix: 40, heal: 25, buff: 20, dark: 10, gear: 5 }, zix: [10, 30], dark: [1, 3], heal: 0.3, spare: 50 },
   // 피 섞인 검: 턴마다 attacks번, 처치할 때마다 perKill번 더 공격한다
   blood: { attacks: 4, perKill: 2 },
   turretHp: 8, turretRange: 3, turretDamage: 2, turretEvery: 2, turretUpEvery: 1,
@@ -186,6 +190,20 @@ const ITEMS = {
 };
 
 const KIND = { relic:'유물', passive:'패시브' };
+
+// 직업: hp는 시작 체력에, steps는 주사위 걸음에 더한다. innate는 칸과 내구도 없이 늘 가진 능력
+const JOBS = {
+  adventurer: { icon:'player',  name:'모험가', hp:0,  steps:0,  innate:[], desc:'특별한 장점도 단점도 없습니다.' },
+  giant:      { icon:'giant',   name:'거인',   hp:10, steps:-3, innate:[], desc:'체력 +10으로 시작합니다. 주사위 걸음에서 3을 뺍니다(최소 1걸음).' },
+  gambler:    { icon:'gambler', name:'도박사', hp:0,  steps:0,  innate:['eye'], chests:true, desc:'도박사의 눈을 타고납니다(칸과 내구도 없음). 적을 처치하면 상자가 떨어집니다.' }
+};
+
+// 상자에서 나오는 버프. turns는 얻은 턴을 포함해 이어지는 턴 수
+const BUFFS = {
+  power: { name:'힘',     amount:1, turns:3, desc:'무기와 보조 무기의 피해 +1.' },
+  speed: { name:'신속',   amount:2, turns:3, desc:'걸음 +2.' },
+  guard: { name:'단단함', amount:1, turns:3, desc:'받는 피해 -1 (최소 1).' }
+};
 
 const SUPPLIES = {
   bomb:    { icon:'bomb',    name:'폭탄',          price:60, desc:'던진 다음 턴이 끝날 때 3x3 폭발. 피해 4와 타일에 금. 나도 맞습니다.' },

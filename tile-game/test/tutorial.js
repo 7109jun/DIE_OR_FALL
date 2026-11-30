@@ -32,9 +32,12 @@ const { chromium } = require('playwright'); const path = require('path'), assert
   await p.keyboard.press('ArrowRight'); await passed(8); await next();
   assert.equal(await p.textContent('#coachNext'), '게임 시작'); await shot('tut9'); await next();
   assert(await p.isHidden('#coach'));
+  assert.equal(await p.getAttribute('#dialog', 'data-phase'), 'job', '튜토리얼 뒤에는 직업 선택');
+  await p.click('[data-job="adventurer"]');
   assert.equal(await p.evaluate(() => [!!S.tutorial, S.floor, S.turn, S.enemies.length, localStorage.getItem('tutorial-done')].join()), 'false,1,1,3,1');
   await p.reload({ waitUntil: 'domcontentloaded' });
   assert(await p.isHidden('#coach'), '두 번째 방문에는 자동 시작 안 함');
+  await p.click('[data-job="adventurer"]');
 
   // 하던 게임 보관과 복원
   await p.evaluate(() => act(() => { S.floor = 7; S.zix = 123; S.hp = 4; }));

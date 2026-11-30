@@ -290,14 +290,60 @@ test('슬레이트: 공격은 가능, 갈고리와 순간이동은 불가', () =
 test('슬레이트: 날개는 접힘', () => { arena('sword', 0, ['wings']); startTurn(); S.warn = []; throwAt('slate', 24); assert(!flying() && !canToggle('wings') && S.steps === 0); S.frozen = true; end(); assert(!flying() && !S.rolled); });
 test('슬레이트: 구멍 위나 다른 칸에는 불가', () => { quiet(); S.supplies = ['slate']; selectSupply(0); useSupply(25); assert(!S.slate); S.tiles[24] = 0; useSupply(24); assert(!S.slate); });
 test('분신은 감옥을 씀', () => { quiet(['clone']); summonClones(); const c = clones()[0]; S.cloneGear[c.n].supply = 'jail'; const a = put('heavy', 0); assert(cloneSupply(c) && jailAt(a.pos)); });
+
+// ───── v1.7 ─────
+function jobArena(job, items = []) { arena('sword', 0, items); S.job = job; }
+function oddsOnly(kind) { CFG.chest.odds = { zix: 0, heal: 0, buff: 0, dark: 0, gear: 0, [kind]: 1 }; }
+const ODDS = { ...CFG.chest.odds };
+function boxed(kind) { oddsOnly(kind); openChest(S.player); CFG.chest.odds = { ...ODDS }; }
+function target(hp = 40) { const e = put('heavy', 25); e.hp = e.maxHp = hp; return e; }
+test('직업: 기본은 모험가', () => { newGame(); assert(S.job === 'adventurer' && S.hp === 10 && S.maxHp === 10); newGame(''); assert.equal(S.job, 'adventurer'); });
+test('거인: 체력 +10', () => { newGame('giant'); assert(S.hp === 20 && S.maxHp === 20); });
+test('거인: 걸음 -3, 최소 1', () => { for (const [dice, steps] of [[[1,1],1], [[2,2],1], [[3,2],2], [[3,3],3]]) { newGame('giant'); S.rig = dice; roll(); assert.equal(S.steps, steps, dice.join()); } assert(S.bonus); rollBonus(); assert(S.steps >= 5); });
+test('거인: 날개는 그대로 5걸음', () => { jobArena('giant', ['wings']); assert.equal(wingSteps(), 5); });
+test('도박사: 눈은 칸과 내구도 없이', () => { newGame('gambler'); assert(has('eye') && !S.items.includes('eye') && worn('relic').length === 0); S.rig = [1,1]; roll(); assert(canEye()); useEye(); pickDie(0); pickDie(1); assert(S.cd.eye === 3 && !S.wear.eye); });
+test('도박사: 눈은 보상에 안 나옴', () => { for (let n = 0; n < 80; n++) { newGame('gambler'); S.kills = CFG.goal; S.hasKey = true; checkClear(); assert(!S.choices.includes('eye')); } });
+test('모험가는 상자가 없음', () => { arena(); attack(put('chaser', 25)); assert.equal(S.chests.length, 0); });
+test('상자는 처치한 자리에', () => { jobArena('gambler'); attack(put('chaser', 25)); assert(chestAt(25) && S.chestCount === 1); });
+test('낙사 처치의 상자는 가까운 바닥에', () => { jobArena('gambler'); const e = put('chaser', 10); S.tiles[10] = 0; kill(e, 'fall'); assert(S.chests.length === 1 && S.tiles[S.chests[0].pos] > 0 && dist(10, S.chests[0].pos) === 1); });
+test('상자는 웨이브당 12개', () => { jobArena('gambler'); S.hasKey = false; for (let k = 0; k < 20; k++) kill(put('chaser', k), 'weapon'); assert(S.chestCount === 12 && S.chests.length === 12); });
+test('상자를 밟으면 열리고 취소 불가', () => { jobArena('gambler'); S.chests = [{ pos: 25 }]; oddsOnly('zix'); ready(3); step(25); CFG.chest.odds = { ...ODDS }; assert(!S.chests.length && S.zix >= 10 && S.zix <= 30 && !canUndo()); });
+test('갈고리로 지나간 상자도 열림', () => { jobArena('gambler', ['hook']); S.chests = [{ pos: 25 }]; oddsOnly('zix'); hook(26); CFG.chest.odds = { ...ODDS }; assert(!S.chests.length && S.zix >= 10); });
+test('상자: Dark ZIX', () => { jobArena('gambler'); boxed('dark'); assert(S.dark >= 1 && S.dark <= 3); });
+test('상자: 회복, 가득 차면 ZIX', () => { jobArena('gambler'); S.hp = 2; boxed('heal'); assert.equal(S.hp, 5); S.hp = 10; boxed('heal'); assert(S.zix >= 10); });
+test('상자: 장비는 보관만', () => { jobArena('gambler'); for (let k = 0; k < 40; k++) boxed('gear'); assert(held('relic').length === holdLimit('relic') && held('passive').length === holdLimit('passive') && S.sidearms.length === 3 && S.sidearm && !S.equipped.length && !S.items.includes('eye')); const z = S.zix; boxed('gear'); assert.equal(S.zix, z + CFG.chest.spare); });
+test('상자: 버프', () => { jobArena('gambler'); boxed('buff'); assert.equal(Object.keys(S.buffs).length, 1); });
+test('웨이브를 끝낸 처치의 상자는 바로 열림', () => { jobArena('gambler'); S.kills = CFG.goal - 1; S.hasKey = true; oddsOnly('zix'); attack(put('chaser', 25)); CFG.chest.odds = { ...ODDS }; assert(S.phase === 'reward' && !S.chests.length && S.zix >= CFG.zix.kill + 10); });
+test('무너진 칸의 상자는 사라짐', () => { jobArena('gambler'); S.chests = [{ pos: 3 }]; S.tiles[3] = 1; damageTile(3); assert.equal(S.chests.length, 0); });
+test('버프: 힘', () => { arena(); gainBuff('power'); const e = target(); attack(e); assert.equal(e.hp, 37); });
+test('버프: 단단함', () => { arena(); gainBuff('guard'); damagePlayer(3, 'x', true); assert.equal(S.hp, 8); damagePlayer(1, 'x', true); assert.equal(S.hp, 7); });
+test('버프: 신속은 바로 더하고 3턴', () => { quiet(); ready(2); gainBuff('speed'); assert.equal(S.steps, 4); gainBuff('speed'); assert.equal(S.steps, 4); for (let k = 0; k < 2; k++) { calm(); S.rig = [1,1]; roll(); assert.equal(S.steps, 4); } calm(); S.rig = [1,1]; roll(); assert(S.steps === 2 && !S.buffs.speed); });
+test('버프는 웨이브가 바뀌면 사라짐', () => { arena(); gainBuff('power'); newFloor(); assert(!S.buffs.power); });
+test('과부하: 단계별 피해와 소모', () => { for (const [level, dmg, left] of [[1,3,7], [2,4,4], [3,5,2]]) { arena(); S.over = level; const e = target(); attack(e); assert.equal(e.hp, 40 - dmg, 'dmg ' + level); assert.equal(durability('w:sword'), left); assert.equal(S.over, 0); } });
+test('과부하: 마녀의 음료수와 곱함', () => { arena('sword', 0, ['witch']); drinkWitch(); S.over = 3; const e = target(); attack(e); assert.equal(e.hp, 30); });
+test('과부하: 올림', () => { arena('hammer'); S.over = 1; const e = target(), base = weapon().dmg; attack(e); assert.equal(e.hp, 40 - Math.ceil(base * 1.5)); });
+test('과부하: 내구도 모자라면 공격 안 함', () => { arena(); S.wear['w:sword'] = 5; S.over = 2; const e = target(); attack(e); assert(e.hp === 40 && !S.attacked && S.notice && durability('w:sword') === 5); });
+test('과부하: 딱 맞으면 다 닳음', () => { arena(); S.wear['w:sword'] = 2; S.over = 3; const e = target(); attack(e); assert(e.hp === 35 && durability('w:sword') === 0 && weapon().broken); });
+test('과부하: 쓸 수 있는 단계만 돎', () => { arena(); S.wear['w:sword'] = 5; cycleOver(); assert.equal(S.over, 1); cycleOver(); assert.equal(S.over, 0); S.wear['w:sword'] = 0; for (const n of [1,2,3,0]) { cycleOver(); assert.equal(S.over, n); } S.wear['w:sword'] = 10; assert(!canOver()); cycleOver(); assert.equal(S.over, 0); });
+test('과부하: 보조 무기', () => { arena(); S.sidearms = ['pistol']; S.sidearm = 'pistol'; S.over = 3; const e = target(); useSide(25); assert(e.hp === 27 && durability('pistol') === 0 && S.over === 0 && durability('w:sword') === 10); });
+test('과부하: 보조 무기 내구도 부족', () => { arena(); S.sidearms = ['pistol']; S.sidearm = 'pistol'; S.wear.pistol = 3; S.over = 3; const e = target(); useSide(25); assert(e.hp === 40 && !S.sided && S.notice); });
+test('과부하: 곡괭이는 아낌', () => { arena(); S.sidearms = ['pickaxe']; S.sidearm = 'pickaxe'; S.over = 1; useSide(25); assert(S.over === 1 && durability('pickaxe') === 7); });
+test('과부하: 화약통에는 아낌', () => { arena(); special(25, 'barrel'); S.over = 2; attackBarrel(25); assert(S.over === 2 && durability('w:sword') === 9); });
+test('과부하: 턴이 바뀌면 꺼짐', () => { quiet(); S.over = 2; calm(); assert.equal(S.over, 0); });
 console.log('rules passed', count);
 
 // 자동 플레이
-const bad = new Set(), st = { broke: new Set(), repairs: 0, kinds: new Set(), buried: 0, chills: 0, curses: new Set(), zones: new Set(), runs: 1500, turns: 0, clears: 0, maxWave: 1, traps: 0, barrels: 0, mages: 0, clones: 0, turrets: 0, side: new Set(), bosses: new Set(), weapons: new Set(), used: new Set() };
+const bad = new Set(), st = { jobs: new Set(), chests: 0, over: new Set(), buffs: new Set(), broke: new Set(), repairs: 0, kinds: new Set(), buried: 0, chills: 0, curses: new Set(), zones: new Set(), runs: 1500, turns: 0, clears: 0, maxWave: 1, traps: 0, barrels: 0, mages: 0, clones: 0, turrets: 0, side: new Set(), bosses: new Set(), weapons: new Set(), used: new Set() };
 function check(w) {
   if (!playing()) return;
   for (const [key, used] of Object.entries(S.wear)) { if (used < 0 || used > gearMax(key)) bad.add(w + ': wear ' + key + ' ' + used); if (used === gearMax(key)) st.broke.add(key); }
   if (S.jails.some(j => S.tiles[j.pos] <= 0)) bad.add(w + ': jail on hole');
+  if (S.chests.length > S.chestCount || S.chestCount > CFG.chest.max || S.chests.some(c => S.tiles[c.pos] <= 0) || new Set(S.chests.map(c => c.pos)).size !== S.chests.length) bad.add(w + ': chests');
+  if (!JOBS[S.job].chests && S.chestCount) bad.add(w + ': chest without gambler');
+  if (innate('eye') && (S.items.includes('eye') || S.wear.eye)) bad.add(w + ': innate eye');
+  if (Object.values(S.buffs).some(t => !(t > 0))) bad.add(w + ': buff');
+  st.chests = Math.max(st.chests, S.chestCount);
+  Object.keys(S.buffs).forEach(id => st.buffs.add(id));
   if (S.slate && (S.slate.hp < 0 || S.slate.turns <= 0)) bad.add(w + ': slate');
   if (S.slate && S.tiles[S.player] <= 0) bad.add(w + ': stone on hole');
   S.enemies.forEach(e => st.kinds.add(e.type));
@@ -336,7 +382,8 @@ function check(w) {
   if (['relic', 'passive'].some(t => worn(t).length > equipLimit(t) || held(t).length > holdLimit(t))) bad.add(w + ': limit');
 }
 for (let run = 0; run < st.runs; run++) {
-  newGame();
+  newGame(['adventurer', 'giant', 'gambler'][run % 3]);
+  st.jobs.add(S.job);
   const god = run % 2 === 0;
   if (run % 5 < 2) { for (const id of run % 5 ? ['clone', 'turret', 'lodestone'] : ['clone', 'turret']) { S.items.push(id); setEquip(id, true); } }
   if (run % 10 === 0) { S.floor = 29; newFloor(); S.weapons.sword = 2; }
@@ -370,7 +417,7 @@ for (let run = 0; run < st.runs; run++) {
     if (S.curse) st.curses.add(S.curse.id);
     if (S.enemies.some(e => e.type === 'mage')) st.mages++;
     S.enemies.forEach(e => { if (isBoss(e)) st.bosses.add(e.type); });
-    const hit = () => { if (Math.random() < .15) useShield(); for (let k = 0; k < 2; k++) { const e = S.enemies.find(e => !S.attacked && worthHitting(e)); if (e) { attack(e); check('attack ' + weapon().name); } } };
+    const hit = () => { if (Math.random() < .15) useShield(); if (Math.random() < .4) cycleOver(); if (S.over) st.over.add(S.over); for (let k = 0; k < 2; k++) { const e = S.enemies.find(e => !S.attacked && worthHitting(e)); if (e) { attack(e); check('attack ' + weapon().name); } } };
     if (Math.random() < .5) eatBurger();
     if (Math.random() < .3) drinkWitch();
     if (Math.random() < .1) useHourglass();
@@ -395,6 +442,6 @@ for (let run = 0; run < st.runs; run++) {
     if (playing()) { roll(); if (!canEnd()) { bad.add('stuck'); break; } endTurn(); st.turns++; check('end'); }
   }
 }
-console.log({ ...st, broke: [...st.broke].join(), kinds: [...st.kinds].join(), weapons: st.weapons.size, bosses: [...st.bosses].join(), curses: [...st.curses].join(), zones: [...st.zones].join(), used: [...st.used].join(), side: [...st.side].join(), bad: [...bad] });
+console.log({ ...st, broke: [...st.broke].join(), kinds: [...st.kinds].join(), weapons: st.weapons.size, bosses: [...st.bosses].join(), curses: [...st.curses].join(), zones: [...st.zones].join(), used: [...st.used].join(), side: [...st.side].join(), bad: [...bad], jobs: [...st.jobs].join(), over: [...st.over].join(), buffs: [...st.buffs].join() });
 if (bad.size) process.exitCode = 1;
 `);

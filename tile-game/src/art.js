@@ -127,6 +127,9 @@ const ART = {
   jail: ['kkkkkkkkkkkk','kggggggggggk','kkkkkkkkkkkk','kgk.kggk.kgk','kgk.kggk.kgk','kgk.kggk.kgk','kgk.kyyk.kgk','kgk.kykk.kgk','kgk.kggk.kgk','kkkkkkkkkkkk','kddddddddddk','kkkkkkkkkkkk'],
   slate: ['....kkkk....','....kook....','....kkkk....','....kggk....','...kggggk...','..kgddddgk..','.kgdwdddkgk.','.kddddkkddk.','.kdddkddddk.','..kddkdddk..','...kkkkkk...','............'],
   wrench: ['........kk..','.......kgk..','......kggk.k','......kggkkk','.....kkgggk.','....kgggkk..','...kgggk....','kkkgggk.....','kggkgk......','k.kggk......','..kgk.......','..kk........'],
+  giant: ['...kkkkkk...','..kssssssk..','..kskssksk..','..kmmmmmmk..','.kkkmmmmkkk.','ksszzkkzzssk','kssznnnnzssk','ksknnnnnnksk','ksknnyynnksk','.kkddddddkk.','..kddkkddk..','.kkkk..kkkk.'],
+  gambler: ['...kkkkkk...','...kddddk...','...krrrrk...','.kkkkkkkkkk.','...kskssk...','...ksssskww.','..kppwwpkwrk','.kpppyypkwwk','.ksppwwppskk','..kppyyppk..','...kdkkdk...','..kkk..kkk..'],
+  chest: ['............','............','..kkkkkkkk..','.kooyooyook.','kooyooooyook','kkkkkyykkkkk','kmmmkyykmmmk','kmmmmkkmmmmk','kmymmmmmmymk','kmmmmmmmmmmk','kkkkkkkkkkkk','............'],
   strike: ['.........kkk','........kwwk','.......kwwk.','......kwwk..','.....kwwk...','.kk.kwwk....','.kykwwk.....','..kywk......','..koyk......','.kokkyk.....','kok..kk.....','kk..........']
 };
 // 색만 바꿔 만드는 그림

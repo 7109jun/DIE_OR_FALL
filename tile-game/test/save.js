@@ -22,13 +22,20 @@ const serve = () => new Promise(done => {
   check('튜토리얼 판은 저장 안 함', !(await run())?.tutorial);
   await p.click('#coachSkip');
   await p.reload({ waitUntil: 'domcontentloaded' });
+  const phase = () => p.evaluate(() => document.getElementById('over').hidden ? '' : document.getElementById('dialog').dataset.phase);
   check('시작만 한 판은 묻지 않음', !(await asked()));
+  check('새 판은 직업 선택부터', await phase() === 'job');
+  await p.keyboard.press('Space'); await p.waitForTimeout(2000);
+  check('고르기 전에는 입력 없음', await p.evaluate(() => !S.rolled && S.turn === 1));
+  await p.click('[data-job="giant"]');
+  check('거인 선택', await phase() === '' && await p.evaluate(() => S.job === 'giant' && S.hp === 20 && !S.fresh));
 
   await p.evaluate(() => { act(() => { S.floor = 12; newFloor(); S.zix = 321; S.hp = 7; S.items = ['bloodsword']; toggleEquip('bloodsword'); S.weapons.spear = 1; S.weapon = 'spear'; }); });
   await p.keyboard.press('Space');
   const before = await state();
   await p.reload({ waitUntil: 'domcontentloaded' });
   check('진행한 판은 물어봄', await asked());
+  check('직업도 저장', (await run()).job === 'giant');
   await p.screenshot({ path: 'test/resume.png' });
   await p.keyboard.press('Enter'); await p.keyboard.press('KeyB'); await p.waitForTimeout(3500);
   check('묻는 동안 입력과 자동 종료 없음', await asked() && await p.evaluate(() => S.turn === 1));
@@ -59,18 +66,24 @@ const serve = () => new Promise(done => {
   check('새 게임', await p.evaluate(() => S.floor === 1 && S.zix === 0) && (await run()).floor === 1);
   await p.reload({ waitUntil: 'domcontentloaded' });
   check('새 게임 뒤에는 묻지 않음', !(await asked()));
+  await p.click('[data-job="gambler"]');
 
   await p.evaluate(() => { act(() => { S.floor = 4; newFloor(); damagePlayer(999, 'x'); }); });
   check('쓰러지면 저장 삭제', (await run()) === null);
   await p.reload({ waitUntil: 'domcontentloaded' });
   check('쓰러진 뒤에는 묻지 않음', !(await asked()));
+  await p.click('[data-job="adventurer"]');
+  await p.evaluate(() => act(() => damagePlayer(999, 'x')));
+  await p.click('[data-again]');
+  check('다시 하면 직업 선택', await phase() === 'job' && await p.evaluate(() => S.hp === S.maxHp && S.floor === 1));
 
-  for (const bad of ['{', JSON.stringify({ v: 7, floor: 9, phase: 'play' }), JSON.stringify({ v: 9, floor: 9, phase: 'play' })]) {
+  for (const bad of ['{', JSON.stringify({ v: 7, floor: 9, phase: 'play' }), JSON.stringify({ v: 10, floor: 9, phase: 'play' })]) {
     await p.evaluate(t => { localStorage.setItem('die-or-fall-run', t); window.addEventListener('pagehide', () => localStorage.setItem('die-or-fall-run', t)); }, bad);
     await p.reload({ waitUntil: 'domcontentloaded' });
     check('깨진 저장은 새 게임 ' + bad.slice(0, 12), !(await asked()) && await p.evaluate(() => S.floor === 1 && playing()));
   }
   await p.setViewportSize({ width: 390, height: 800 });
+  await p.click('[data-job="giant"]');
   await p.evaluate(() => { act(() => { S.floor = 3; newFloor(); }); });
   await p.reload({ waitUntil: 'domcontentloaded' });
   await p.screenshot({ path: 'test/resume-phone.png' });

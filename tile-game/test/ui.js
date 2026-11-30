@@ -5,6 +5,10 @@ const { chromium } = require('playwright'); const path = require('path');
   const errors = []; p.on('pageerror', e => errors.push(e.message));
   await p.addInitScript(() => localStorage.setItem('tutorial-done', '1'));
   await p.goto('file://' + path.resolve(__dirname, '../index.html'), { waitUntil: 'domcontentloaded' });
+  await p.screenshot({ path: 'test/job.png' });
+  await p.keyboard.press('Space'); // 직업을 고르기 전에는 입력이 먹지 않는다
+  if (await p.evaluate(() => S.rolled)) errors.push('직업 선택 전에 주사위가 굴려짐');
+  await p.click('[data-job="adventurer"]');
   await p.keyboard.press('Space');
   await p.locator('.cell:has(.step)').first().click();
   await p.keyboard.press('KeyZ');

@@ -16,7 +16,9 @@ for ext, mime in MIME.items():
     for path in sorted((root / 'sounds').glob('*' + ext)):
         sounds[path.stem] = f'data:{mime};base64,' + base64.b64encode(path.read_bytes()).decode()
 sound_data = f'const SOUND_DATA = {json.dumps(sounds)};'
-script = '\n'.join([sound_data] + [read(n) for n in ['data.js', 'art.js', 'game.js', 'sound.js', 'fx.js', 'tutorial.js', 'ui.js']])
+# 배경음악은 tools/make_music.py가 만든다
+music_data = "const MUSIC_DATA = 'data:audio/mpeg;base64," + base64.b64encode((root / 'music' / 'die-of-fall.mp3').read_bytes()).decode() + "';"
+script = '\n'.join([sound_data, music_data] + [read(n) for n in ['data.js', 'art.js', 'game.js', 'sound.js', 'fx.js', 'tutorial.js', 'ui.js']])
 page = f"{head}<style>\n{read('style.css')}</style>\n\n{read('body.html')}\n<script>\n'use strict';\n{script}</script>\n"
 
 (root / 'page.html').write_text(page, encoding='utf-8')

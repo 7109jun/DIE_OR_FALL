@@ -1,9 +1,10 @@
 # Die or Fall
 
-무너지는 던전. v1.6
+무너지는 던전. v1.7
 
 - 실행: `index.html`을 브라우저로 엽니다.
-- 빌드: `python3 build.py` (src/ + sounds/ → index.html, page.html)
+- 빌드: `python3 build.py` (src/ + sounds/ + music/ → index.html, page.html)
+- 배경음악: 7109jun - Die of fall
 - 검사: `node test/rules.js` (규칙), `node test/ui.js` (화면), `node test/fx.js` (연출과 효과음), `node test/auto.js` (자동 턴 종료), `node test/tutorial.js` (튜토리얼), `node test/save.js` (저장과 이어하기). 화면 검사는 Playwright가 필요합니다.
 
 | 파일 | 내용 |
@@ -12,12 +13,14 @@
 | src/game.js | 게임 규칙 (DOM 없음). 연출용 이벤트를 `FX`에 남깁니다 |
 | src/art.js | 도트 그래픽 |
 | src/fx.js | 타격 연출 (이벤트를 화면과 소리로 재생) |
-| src/sound.js | 효과음 재생, 켜기/끄기, 음량 |
+| src/sound.js | 효과음과 배경음악 재생, 켜기/끄기, 음량 |
 | src/ui.js | 화면과 입력 |
 | src/tutorial.js | 튜토리얼 (단계는 `STEPS`에서 수정) |
 | src/style.css, src/body.html | 레이아웃 |
 | sounds/ | 효과음 파일 |
 | tools/make_sounds.py | 기본 효과음 합성 |
+| music/die-of-fall.mp3 | 배경음악 |
+| tools/make_music.py | 배경음악 합성 |
 
 ## 효과음 바꾸기
 
@@ -37,7 +40,21 @@
 연출 속도는 `src/fx.js`의 `BEAT`(ms)로 조절합니다.
 
 자동 턴 종료의 대기 시간은 `src/ui.js`의 `AUTO`(ms)로 조절합니다.
+## 배경음악
+
+7109jun - Die of fall (8비트, 120BPM, 100초 반복). 첫 입력부터 재생되고, `K`나 화면 위의 버튼으로 켜고 끕니다. 다른 탭을 보는 동안에는 멈춥니다.
+
+`python3 tools/make_music.py`로 다시 만듭니다 (numpy, scipy, ffmpeg 필요). MP3 앞뒤에는 반복을 매끄럽게 하려고 1초씩 덧붙인 부분이 있으며, 게임은 `src/sound.js`의 `MUSIC` 값대로 그 안쪽만 반복합니다.
+
 ## 업데이트 로그
+### v1.7
+
+- 배경음악: 7109jun - Die of fall. 음악 켜기/끄기와 음량 조절
+- 직업: 모험가, 거인(체력 +10, 걸음 -3), 도박사(도박사의 눈, 처치하면 상자)
+- 도박사의 상자: ZIX$, Dark ZIX$, 장비, 체력 회복, 버프(힘, 신속, 단단함)
+- 과부하: 내구도 3, 6, 8을 써서 한 번의 공격 피해를 1.5, 2, 2.5배로
+- 진행 중이던 이전 버전의 판은 새로 시작합니다
+
 ### v1.6
 
 - 내구도: 주 무기 10, 보조 무기 8, 유물 6, 패시브 15. 웨이브가 시작될 때 가득 찹니다

@@ -1,12 +1,15 @@
 <div class="wrap">
   <header class="top">
-    <h1 id="title">Die or Fall <small>무너지는 던전 v1.6</small></h1>
+    <h1 id="title">Die or Fall <small>무너지는 던전 v1.7</small></h1>
     <div class="sound">
       <button class="btn" id="learn">튜토리얼</button>
       <button class="btn" id="mute"></button>
       <input type="range" id="volume" min="0" max="100" aria-label="효과음 크기">
+      <button class="btn" id="music"></button>
+      <input type="range" id="musicVolume" min="0" max="100" aria-label="음악 크기">
     </div>
   </header>
+  <p class="track">음악: 7109jun - Die of fall</p>
   <div class="hud" id="hud"></div>
   <ul class="gear" id="gear" aria-label="장비"></ul>
   <div class="coach" id="coach" hidden aria-live="polite">
@@ -36,6 +39,7 @@
           <button class="btn" id="autohold" disabled>이번 턴 멈춤 (Esc)</button>
         </div>
         <div class="btns" id="skills">
+          <button class="btn" id="overload" hidden></button>
           <button class="btn" id="side" hidden></button>
           <button class="btn" id="turret" hidden></button>
           <button class="btn" id="mend" hidden></button>
@@ -60,6 +64,13 @@
           <ul>
             <li>주사위(1~3) 두 개의 합만큼 상하좌우로 걷습니다. 한 턴에 같은 칸은 다시 밟지 못합니다. 걸음이 남아 있어도 턴을 끝낼 수 있습니다.</li>
             <li>자동 턴 종료가 켜져 있으면 걸음을 다 쓰고 공격할 적이 없을 때 잠시 뒤 턴이 넘어갑니다. 보급품이나 스킬을 쓸 수 있으면 더 기다립니다.</li>
+            <li>새 게임을 시작할 때 직업을 고릅니다. 모험가(체력 10), 거인(체력 20, 주사위 걸음 -3, 최소 1), 도박사(체력 10, 도박사의 눈과 상자).</li>
+            <li>거인의 -3은 턴마다 한 번만 적용합니다. 3과 3의 추가 주사위와 날개의 걸음에는 적용하지 않습니다.</li>
+            <li>도박사의 눈은 타고난 능력이라 유물 칸과 내구도를 쓰지 않으며 3턴마다 씁니다.</li>
+            <li>도박사의 상자: 적을 처치하면 그 자리(구멍이면 가까운 바닥)에 떨어지고, 지나가면 열립니다. 웨이브당 12개까지이며 타일이 무너지거나 웨이브가 끝나면 사라집니다. 웨이브를 끝낸 처치의 상자는 바로 열립니다. 상자를 연 이동은 취소할 수 없습니다.</li>
+            <li>상자 내용: ZIX$ 40%(10~30), 체력 회복 25%(최대 체력의 30%, 가득 차 있으면 ZIX$), 버프 20%, Dark ZIX$ 10%(1~3), 장비 5%(유물, 패시브, 보조 무기를 보관함에. 줄 것이 없으면 50 ZIX$).</li>
+            <li>버프는 3턴 동안 이어집니다. 힘(피해 +1), 신속(걸음 +2), 단단함(받는 피해 -1, 최소 1).</li>
+            <li>과부하(O): 다음 공격에 내구도를 더 써서 피해를 늘립니다. 1단계는 내구도 3에 1.5배, 2단계는 6에 2배, 3단계는 8에 2.5배이며 공격분을 포함한 소모량입니다. 마녀의 음료수와 복수에 곱하고 올림합니다. 주 무기와 보조 무기(곡괭이 제외)에 쓰며, 한 번 공격하거나 턴이 끝나면 꺼집니다.</li>
             <li>3과 3이 나오면 한 번 더 굴려 걸음을 더할 수 있습니다.</li>
             <li>무기 공격은 턴당 한 번이며(저격 활, 피 섞인 검 제외) 이동 전, 중간, 후 모두 가능합니다. 빨간 테두리의 적을 누르세요.</li>
             <li>점선 칸은 턴이 끝날 때 한 단계 무너지고, 두 번 무너지면 구멍이 됩니다.</li>
