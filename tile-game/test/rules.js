@@ -78,6 +78,8 @@ function endOnly(...keep) { S.enemies = S.enemies.filter(e => keep.includes(e));
 function quiet(items = []) { arena('sword', 0, items); CFG.dropChance = 0; }
 function calm() { S.enemies = []; S.frozen = true; end(); }
 test('복구 두루마리는 3턴마다', () => { const keep = CFG.dropChance; quiet(); calm(); assert.equal(S.drops.length, 0); calm(); assert(S.turn === 3 && S.drops.length === 1 && S.drops[0].id === 'repair'); calm(); calm(); calm(); assert(S.turn === 6 && S.drops.filter(d => d.id === 'repair').length >= 1); CFG.dropChance = keep; });
+test('렌치는 4턴마다', () => { const keep = CFG.dropChance; quiet(); const n = () => S.drops.filter(d => d.id === 'wrench').length; calm(); calm(); assert(S.turn === 3 && n() === 0); calm(); assert(S.turn === 4 && n() === 1); calm(); calm(); calm(); assert.equal(n(), 1); calm(); assert(S.turn === 8 && n() === 2); CFG.dropChance = keep; });
+test('그림자왕전에도 렌치는 나옴', () => { bossArena('shadow'); for (let k = 0; k < 4; k++) { S.hp = 10; end(); } assert(S.drops.some(d => d.id === 'wrench')); });
 test('무전기는 매 턴 2개, 바닥에 6개까지', () => { const keep = CFG.dropChance; quiet(['radio']); calm(); assert.equal(S.drops.length, 2); for (let k = 0; k < 12; k++) { calm(); assert(S.drops.length <= 6); assert.equal(new Set(S.drops.map(d => d.pos)).size, S.drops.length); } CFG.dropChance = keep; });
 test('저격수는 이동, 조준, 발사', () => { arena(); const a = put('sniper', 3); endOnly(a); assert(!a.aim && dist(a.pos, 24) > 3 && S.hp === 10); endOnly(a); assert.deepEqual([...a.aim].sort((x, y) => x - y), [17,23,24,25,31]); assert.equal(S.hp, 10); endOnly(a); assert(S.hp === 6 && !a.aim); });
 test('저격은 피할 수 있음', () => { arena(); const a = put('sniper', 0); endOnly(a); endOnly(a); S.player = 40; S.path = [snapshot()]; endOnly(a); assert.equal(S.hp, 10); });

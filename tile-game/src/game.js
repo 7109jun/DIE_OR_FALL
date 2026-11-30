@@ -194,6 +194,7 @@ function startTurn() {
   if (S.turn > 1 && !S.tutorial) {
     if (Math.random() < CFG.dropChance) dropSupply();
     if (S.turn % CFG.repairEvery === 0 && !shadowFight()) dropSupply('repair'); // 부서지지 않는 바닥에는 필요 없다
+    if (S.turn % CFG.wrenchEvery === 0) dropSupply('wrench');
     if (teamHas('radio')) {
       for (let k = 0; k < CFG.radioDrops; k++) dropSupply();
       if (has('radio')) wear('radio');

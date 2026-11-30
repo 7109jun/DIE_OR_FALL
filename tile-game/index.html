@@ -325,7 +325,7 @@ h1 small{font-family:var(--body);font-size:.9rem;color:var(--dim)}
             <li>무너지는 칸은 3개로 시작해 5웨이브부터 4개, 9웨이브부터 5개입니다. 구멍 한 칸의 복구는 매 턴에서 6웨이브부터 2턴마다, 11웨이브부터 3턴마다로 느려집니다. 그림자 지대는 따로 정해져 있습니다.</li>
             <li>날개를 장착한 경우가 아니면 구멍에 빠질 때 즉사합니다. 적이 빠져도 처치로 셉니다.</li>
             <li>적 8명 처치와 열쇠 획득을 모두 채우면 체력 3을 회복하고 보상을 고른 뒤 정비합니다.</li>
-            <li>복구 두루마리가 3턴마다 하나씩 바닥에 떨어집니다.</li>
+            <li>복구 두루마리는 3턴마다, 렌치는 4턴마다 하나씩 바닥에 떨어집니다.</li>
             <li>검으로 시작합니다. 5웨이브마다 보스(골렘, 거대 거미, 할로윈의 기사, 폭파달인, 그림자왕 순)가 나오고, 상점은 2웨이브마다 열립니다. 30웨이브, 60웨이브처럼 30의 배수에는 전기톱의 기사가 나옵니다.</li>
             <li>슬라임은 4웨이브부터 나옵니다. 쓰러뜨리면 갈라지거나 되살아나므로 구멍에 떨어뜨려야 죽습니다.</li>
             <li>전기톱의 기사(체력 70)는 돌진으로만 공격하고 용병을 부릅니다. 용병은 다가온 그 턴에 바로 벱니다. 한 칸 떨어져 턴을 끝내도 맞을 수 있습니다.</li>
@@ -386,8 +386,8 @@ const CFG = {
   collapse: 3, collapseStep: 4, collapseMax: 5, refillStep: 5, refillMaxGap: 3,
   wingSteps: 5, poleGap: 2,
   bossFallDamage: 4,
-  // 보급품: repairEvery 턴마다 복구 두루마리가 떨어지고, 바닥에는 maxDrops개까지 남는다
-  repairEvery: 3, radioDrops: 2, maxDrops: 6,
+  // 보급품: repairEvery 턴마다 복구 두루마리, wrenchEvery 턴마다 렌치가 떨어지고, 바닥에는 maxDrops개까지 남는다
+  repairEvery: 3, wrenchEvery: 4, radioDrops: 2, maxDrops: 6,
   trapRange: 2, trapMax: 2, trapDamage: 3, trapTurns: 5,
   healAmount: 1, healRange: 2, sniperKeep: 4,
   webCount: 3, webMax: 8, webBurnDamage: 4, chargeFallDamage: 6,
@@ -940,6 +940,7 @@ function startTurn() {
   if (S.turn > 1 && !S.tutorial) {
     if (Math.random() < CFG.dropChance) dropSupply();
     if (S.turn % CFG.repairEvery === 0 && !shadowFight()) dropSupply('repair'); // 부서지지 않는 바닥에는 필요 없다
+    if (S.turn % CFG.wrenchEvery === 0) dropSupply('wrench');
     if (teamHas('radio')) {
       for (let k = 0; k < CFG.radioDrops; k++) dropSupply();
       if (has('radio')) wear('radio');

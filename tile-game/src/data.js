@@ -9,8 +9,8 @@ const CFG = {
   collapse: 3, collapseStep: 4, collapseMax: 5, refillStep: 5, refillMaxGap: 3,
   wingSteps: 5, poleGap: 2,
   bossFallDamage: 4,
-  // 보급품: repairEvery 턴마다 복구 두루마리가 떨어지고, 바닥에는 maxDrops개까지 남는다
-  repairEvery: 3, radioDrops: 2, maxDrops: 6,
+  // 보급품: repairEvery 턴마다 복구 두루마리, wrenchEvery 턴마다 렌치가 떨어지고, 바닥에는 maxDrops개까지 남는다
+  repairEvery: 3, wrenchEvery: 4, radioDrops: 2, maxDrops: 6,
   trapRange: 2, trapMax: 2, trapDamage: 3, trapTurns: 5,
   healAmount: 1, healRange: 2, sniperKeep: 4,
   webCount: 3, webMax: 8, webBurnDamage: 4, chargeFallDamage: 6,
