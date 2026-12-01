@@ -4,7 +4,7 @@
 
 - 실행: `index.html`을 브라우저로 엽니다.
 - 빌드: `python3 build.py` (src/ + sounds/ + music/ → index.html, page.html)
-- 배경음악: 7109jun - Die of fall
+- 배경음악: 7109jun의 세 곡 (아래 "배경음악")
 - 검사: `node test/rules.js` (규칙), `node test/ui.js` (화면), `node test/fx.js` (연출과 효과음), `node test/auto.js` (자동 턴 종료), `node test/tutorial.js` (튜토리얼), `node test/save.js` (저장과 이어하기). 화면 검사는 Playwright가 필요합니다.
 
 | 파일 | 내용 |
@@ -19,8 +19,8 @@
 | src/style.css, src/body.html | 레이아웃 |
 | sounds/ | 효과음 파일 |
 | tools/make_sounds.py | 기본 효과음 합성 |
-| music/die-of-fall.mp3 | 배경음악 |
-| tools/make_music.py | 배경음악 합성 |
+| music/ | 배경음악 |
+| tools/make_music.py, make_shop_music.py, make_boss_music.py | 배경음악 합성 |
 
 ## 효과음 바꾸기
 
@@ -42,14 +42,20 @@
 자동 턴 종료의 대기 시간은 `src/ui.js`의 `AUTO`(ms)로 조절합니다.
 ## 배경음악
 
-7109jun - Die of fall (8비트, 120BPM, 100초 반복). 첫 입력부터 재생되고, `K`나 화면 위의 버튼으로 켜고 끕니다. 다른 탭을 보는 동안에는 멈춥니다.
+| 곡 | 나오는 곳 | 구성 | 파일, 만드는 코드 |
+|---|---|---|---|
+| 7109jun - Die of fall | 아래 두 곳을 뺀 모든 화면 | 8비트, 120BPM, 100초 반복 | die-of-fall.mp3, make_music.py |
+| 7109jun - SHOP with | 상점이 열린 정비 화면 | 8비트, 90BPM, 64초 반복 | shop-with.mp3, make_shop_music.py |
+| 7109jun - Dark Boss fight | 그림자왕전 | 8비트, 145BPM, 도입 13초 뒤 66초 반복 | dark-boss-fight.mp3, make_boss_music.py |
 
-`python3 tools/make_music.py`로 다시 만듭니다 (numpy, scipy, ffmpeg 필요). MP3 앞뒤에는 반복을 매끄럽게 하려고 1초씩 덧붙인 부분이 있으며, 게임은 `src/sound.js`의 `MUSIC` 값대로 그 안쪽만 반복합니다.
+첫 입력부터 재생되고, `K`나 화면 위의 버튼으로 켜고 끕니다. 다른 탭을 보는 동안에는 멈춥니다. 본곡은 상점이나 보스전에 다녀오면 멈춘 자리부터 이어지고, 상점곡과 보스곡은 처음부터 시작합니다.
+
+곡은 `python3 tools/<만드는 코드>`로 다시 만듭니다 (numpy, scipy, ffmpeg 필요). MP3에는 반복을 매끄럽게 하려고 덧붙인 부분이 있으며, 게임은 `src/sound.js`의 `MUSIC` 값대로 안쪽 구간만 반복합니다.
 
 ## 업데이트 로그
 ### v1.7
 
-- 배경음악: 7109jun - Die of fall. 음악 켜기/끄기와 음량 조절
+- 배경음악: Die of fall, 상점의 SHOP with, 그림자왕전의 Dark Boss fight (작곡 7109jun). 음악 켜기/끄기와 음량 조절
 - 직업: 모험가, 거인(체력 +10, 걸음 -3), 도박사(도박사의 눈, 처치하면 상자)
 - 도박사의 상자: ZIX$, Dark ZIX$, 장비, 체력 회복, 버프(힘, 신속, 단단함)
 - 과부하: 내구도 3, 6, 8을 써서 한 번의 공격 피해를 1.5, 2, 2.5배로

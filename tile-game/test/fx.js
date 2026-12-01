@@ -22,15 +22,19 @@ const { chromium } = require('playwright'); const path = require('path'), fs = r
   const missing = [...used].filter(n => !fs.existsSync(path.join(__dirname, '../sounds', n + '.wav')));
   // 연출: 모든 이벤트 종류가 처리되는지, 끝난 뒤 정리되는지
   const emitted = [...new Set([...src.matchAll(/emit\('(\w+)'/g)].map(m => m[1]))];
-  // 배경음악: 풀리는지, 반복 구간의 처음과 끝이 이어지는지, 켜고 끄기
-  const track = await p.evaluate(async () => {
-    const ctx = new OfflineAudioContext(2, 44100, 44100);
-    const bytes = Uint8Array.from(atob(MUSIC_DATA.split(',')[1]), c => c.charCodeAt(0)).buffer;
-    const buf = await ctx.decodeAudioData(bytes), x = buf.getChannelData(0), sr = buf.sampleRate;
-    const a = Math.round(MUSIC.head * sr), n = Math.round(MUSIC.length * sr);
-    let diff = 0, power = 0;
-    for (let i = -2000; i < 2000; i++) { diff += (x[a + i] - x[a + n + i]) ** 2; power += x[a + i] ** 2; }
-    return { duration: +buf.duration.toFixed(3), mismatch: +Math.sqrt(diff / power).toFixed(3), step: +Math.abs(x[a + n - 1] - x[a]).toFixed(3) };
+  // 배경음악: 풀리는지, 반복 구간의 처음과 끝이 이어지는지
+  const tracks = await p.evaluate(async () => {
+    const out = {};
+    for (const [name, song] of Object.entries(MUSIC)) {
+      const ctx = new OfflineAudioContext(2, 44100, 44100);
+      const bytes = Uint8Array.from(atob(MUSIC_DATA[name].split(',')[1]), c => c.charCodeAt(0)).buffer;
+      const buf = await ctx.decodeAudioData(bytes), x = buf.getChannelData(0), sr = buf.sampleRate;
+      const a = Math.round(song.loopStart * sr), b = Math.round(song.loopEnd * sr);
+      let diff = 0, power = 0;
+      for (let i = -2000; i < 2000; i++) { diff += (x[a + i] - x[b + i]) ** 2; power += x[a + i] ** 2; }
+      out[name] = { duration: +buf.duration.toFixed(3), inside: b < x.length, mismatch: +Math.sqrt(diff / power).toFixed(3), step: +Math.abs(x[b - 1] - x[a]).toFixed(3) };
+    }
+    return out;
   });
   await p.mouse.click(5, 5);
   await p.waitForFunction(() => SFX.status().playing, null, { timeout: 15000 });
@@ -40,6 +44,30 @@ const { chromium } = require('playwright'); const path = require('path'), fs = r
   await p.evaluate(() => document.getElementById('music').click()); // 직업 선택 창이 덮고 있다
   await p.evaluate(() => { const v = document.getElementById('musicVolume'); v.value = 30; v.dispatchEvent(new Event('input')); });
   music.on = await p.evaluate(() => [+SFX.status().gain.toFixed(3), +SFX.prefs.volume]);
+  // 장면에 따라 곡이 바뀌는지
+  const scenes = {};
+  const expect = async (label, name, fn) => {
+    if (fn) await p.evaluate(fn);
+    await p.waitForFunction(n => SFX.status().track === n, name, { timeout: 15000 }).catch(() => {});
+    const s = await p.evaluate(() => [SFX.status().track, SFX.status().offset, document.getElementById('track').textContent]);
+    const title = await p.evaluate(n => MUSIC[n].title, name);
+    scenes[label] = s[0] === name && s[2] === title ? 'ok' : s;
+    return s[1];
+  };
+  await expect('직업 선택', 'main');
+  await expect('1웨이브', 'main', () => act(() => { newGame(); }));
+  await p.waitForTimeout(1500);
+  await expect('상점 없는 정비', 'main', () => { act(() => { S.floor = 1; S.phase = 'camp'; }); });
+  await expect('상점', 'shop', () => { act(() => { S.floor = CFG.shopEvery; S.phase = 'camp'; }); });
+  await expect('암시장', 'shop', () => document.querySelector('[data-darkopen]').click());
+  const back = await expect('다음 웨이브', 'main', () => { act(() => { darkOpen = false; nextWave(); }); });
+  scenes['본곡 이어짐'] = back > 2 ? 'ok' : back;
+  await expect('그림자왕전', 'boss', () => { act(() => { S.floor = 24; S.phase = 'camp'; nextWave(); }); });
+  scenes['보스곡은 처음부터'] = (await p.evaluate(() => [S.arena, SFX.status().offset])).join() === 'shadow,0' ? 'ok' : await p.evaluate(() => [S.arena, S.floor, SFX.status().offset]);
+  await expect('보스 처치', 'main', () => { act(() => { S.enemies = []; checkClear(); }); });
+  await expect('다시 상점', 'shop', () => { act(() => { S.floor = CFG.shopEvery; S.phase = 'camp'; }); });
+  await expect('쓰러짐', 'main', () => { act(() => { S.phase = 'dead'; S.cause = ''; }); });
+  await p.evaluate(() => { newGame(); render(); renderOverlay(); });
   await p.evaluate(async () => {
     for (const family of Object.keys(WEAPONS)) for (let tier = 0; tier < WEAPONS[family].tiers.length; tier++) {
       S.phase = 'play'; newFloor(); S.weapons[family] = tier; S.weapon = family; S.enemies = []; S.player = 24; spawn('heavy'); const e = S.enemies[0]; e.pos = family === 'bow' ? 26 : 25; e.face = [-1,0]; S.path = [snapshot()];
@@ -66,6 +94,6 @@ const { chromium } = require('playwright'); const path = require('path'), fs = r
   await p.waitForTimeout(1500);
   const late = await p.evaluate(() => document.getElementById('over').hidden);
   await p.setViewportSize({ width: 390, height: 800 });
-  console.log({ errors, track, music, audio, missing, emitted: emitted.length, left, overlayDelayed: early && !late, overflow: await p.evaluate(() => document.documentElement.scrollWidth - innerWidth) });
+  console.log({ errors, tracks, music, scenes, audio, missing, emitted: emitted.length, left, overlayDelayed: early && !late, overflow: await p.evaluate(() => document.documentElement.scrollWidth - innerWidth) });
   await b.close();
 })();

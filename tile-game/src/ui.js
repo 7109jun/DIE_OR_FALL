@@ -525,7 +525,20 @@ function overlayContent() {
   return '';
 }
 
+// 지금 화면에 어울리는 곡. 직업을 고르거나 이어할지 묻는 동안은 본곡
+function musicScene() {
+  if (choosing() || asking() || S.tutorial) return 'main';
+  if (isShopOpen()) return 'shop';
+  return S.phase === 'play' && shadowFight() ? 'boss' : 'main';
+}
+function renderMusic() {
+  const scene = musicScene();
+  SFX.scene(scene);
+  $('track').textContent = MUSIC[scene].title;
+}
+
 function renderOverlay() {
+  renderMusic();
   const html = overlayContent();
   $('over').hidden = !html;
   if (html === overlayHtml) return;

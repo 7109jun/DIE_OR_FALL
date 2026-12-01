@@ -16,8 +16,10 @@ for ext, mime in MIME.items():
     for path in sorted((root / 'sounds').glob('*' + ext)):
         sounds[path.stem] = f'data:{mime};base64,' + base64.b64encode(path.read_bytes()).decode()
 sound_data = f'const SOUND_DATA = {json.dumps(sounds)};'
-# 배경음악은 tools/make_music.py가 만든다
-music_data = "const MUSIC_DATA = 'data:audio/mpeg;base64," + base64.b64encode((root / 'music' / 'die-of-fall.mp3').read_bytes()).decode() + "';"
+# 배경음악은 tools/make_*music.py가 만든다. 왼쪽 이름은 src/sound.js의 MUSIC과 같아야 한다
+TRACKS = {'main': 'die-of-fall', 'shop': 'shop-with', 'boss': 'dark-boss-fight'}
+music = {name: 'data:audio/mpeg;base64,' + base64.b64encode((root / 'music' / f'{file}.mp3').read_bytes()).decode() for name, file in TRACKS.items()}
+music_data = f'const MUSIC_DATA = {json.dumps(music)};'
 script = '\n'.join([sound_data, music_data] + [read(n) for n in ['data.js', 'art.js', 'game.js', 'sound.js', 'fx.js', 'tutorial.js', 'ui.js']])
 page = f"{head}<style>\n{read('style.css')}</style>\n\n{read('body.html')}\n<script>\n'use strict';\n{script}</script>\n"
 
