@@ -29,6 +29,7 @@ const { chromium } = require('playwright'); const path = require('path'), fs = r
       const ctx = new OfflineAudioContext(2, 44100, 44100);
       const bytes = Uint8Array.from(atob(MUSIC_DATA[name].split(',')[1]), c => c.charCodeAt(0)).buffer;
       const buf = await ctx.decodeAudioData(bytes), x = buf.getChannelData(0), sr = buf.sampleRate;
+      if (song.once) { out[name] = { duration: +buf.duration.toFixed(3), scenes: buf.duration >= 57.6 }; continue; } // 인트로곡은 반복하지 않는다
       const a = Math.round(song.loopStart * sr), b = Math.round(song.loopEnd * sr);
       let diff = 0, power = 0;
       for (let i = -2000; i < 2000; i++) { diff += (x[a + i] - x[b + i]) ** 2; power += x[a + i] ** 2; }

@@ -365,9 +365,23 @@ function checkClear() {
   while (S.choices.length < 3 && pool.length) S.choices.push(pool.splice(rand(pool.length), 1)[0]);
   if (!S.choices.length) S.choices = ['zix'];
   S.mode = null;
-  S.phase = 'reward';
+  // 마지막 웨이브는 보상 전에 엔딩을 보고 무한 모드와 끝내기 중에서 고른다
+  S.phase = S.floor === CFG.ending && !S.endless ? 'ending' : 'reward';
   emit('clear');
   return true;
+}
+
+// ───── 엔딩 ─────
+function goEndless() {
+  if (S.phase !== 'ending') return;
+  S.endless = true;
+  S.phase = 'reward';
+  emit('select');
+}
+function finishRun() {
+  if (S.phase !== 'ending') return;
+  S.phase = 'done';
+  emit('select');
 }
 
 // ───── 보상, 정비, 상점 ─────

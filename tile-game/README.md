@@ -1,11 +1,11 @@
 # Die or Fall
 
-무너지는 던전. v1.7
+무너지는 던전. v1.8
 
 - 실행: `index.html`을 브라우저로 엽니다.
 - 빌드: `python3 build.py` (src/ + sounds/ + music/ → index.html, page.html)
-- 배경음악: 7109jun의 세 곡 (아래 "배경음악")
-- 검사: `node test/rules.js` (규칙), `node test/ui.js` (화면), `node test/fx.js` (연출과 효과음), `node test/auto.js` (자동 턴 종료), `node test/tutorial.js` (튜토리얼), `node test/save.js` (저장과 이어하기), `node test/intro.js` (인트로). 화면 검사는 Playwright가 필요합니다.
+- 배경음악: 7109jun의 네 곡 (아래 "배경음악")
+- 검사: `node test/rules.js` (규칙), `node test/ui.js` (화면), `node test/fx.js` (연출과 효과음), `node test/auto.js` (자동 턴 종료), `node test/tutorial.js` (튜토리얼), `node test/save.js` (저장과 이어하기), `node test/intro.js` (인트로), `node test/ending.js` (엔딩), `node test/codex.js` (도감). 화면 검사는 Playwright가 필요합니다.
 
 | 파일 | 내용 |
 |---|---|
@@ -16,12 +16,13 @@
 | src/sound.js | 효과음과 배경음악 재생, 켜기/끄기, 음량 |
 | src/ui.js | 화면과 입력 |
 | src/tutorial.js | 튜토리얼 (단계는 `STEPS`에서 수정) |
-| src/intro.js | 인트로 (그림과 글) |
+| src/intro.js | 인트로와 엔딩 (그림과 글) |
+| src/codex.js | 도감 |
 | src/style.css, src/body.html | 레이아웃 |
 | sounds/ | 효과음 파일 |
 | tools/make_sounds.py | 기본 효과음 합성 |
 | music/ | 배경음악 |
-| tools/make_music.py, make_shop_music.py, make_boss_music.py | 배경음악 합성 |
+| tools/make_music.py, make_shop_music.py, make_boss_music.py, make_intro_music.py, make_ending_music.py | 배경음악 합성 |
 
 ## 효과음 바꾸기
 
@@ -48,16 +49,34 @@
 | 7109jun - Die of fall | 아래 두 곳을 뺀 모든 화면 | 8비트, 120BPM, 100초 반복 | die-of-fall.mp3, make_music.py |
 | 7109jun - SHOP with | 상점이 열린 정비 화면 | 8비트, 90BPM, 64초 반복 | shop-with.mp3, make_shop_music.py |
 | 7109jun - Dark Boss fight | 그림자왕전 | 8비트, 145BPM, 도입 13초 뒤 66초 반복 | dark-boss-fight.mp3, make_boss_music.py |
+| 7109jun - intro music | 인트로 | 16비트, 100BPM, 62초, 한 번 | intro-music.mp3, make_intro_music.py |
+| 7109jun - ending music | 엔딩 | 16비트, 100BPM, 54초, 한 번 | ending-music.mp3, make_ending_music.py |
 
 첫 입력부터 재생되고, `K`나 화면 위의 버튼으로 켜고 끕니다. 다른 탭을 보는 동안에는 멈춥니다. 본곡은 상점이나 보스전에 다녀오면 멈춘 자리부터 이어지고, 상점곡과 보스곡은 처음부터 시작합니다.
 
-곡은 `python3 tools/<만드는 코드>`로 다시 만듭니다 (numpy, scipy, ffmpeg 필요). MP3에는 반복을 매끄럽게 하려고 덧붙인 부분이 있으며, 게임은 `src/sound.js`의 `MUSIC` 값대로 안쪽 구간만 반복합니다.
+곡은 `python3 tools/<만드는 코드>`로 다시 만듭니다 (numpy, scipy, ffmpeg 필요). 반복하는 곡의 MP3에는 반복을 매끄럽게 하려고 덧붙인 부분이 있으며, 게임은 `src/sound.js`의 `MUSIC` 값대로 안쪽 구간만 반복합니다.
 
 ## 인트로
 
-처음 방문하면 이야기를 노랑과 검정 두 색의 도트 그림 6장면으로 보여 줍니다. `Space`나 클릭으로 넘기고 `Esc`로 건너뛰며, 가만히 두면 저절로 넘어갑니다. 화면 위의 `인트로` 단추로 다시 볼 수 있습니다. 인트로에는 노래가 없습니다. 글은 `src/intro.js`의 `SCENES`에서 고칩니다.
+처음 방문하면 시작 화면이 나오고(브라우저는 첫 입력 전에는 소리를 낼 수 없습니다), 시작하면 이야기를 노랑과 검정 두 색의 도트 그림 6장면으로 보여 줍니다. `Space`나 클릭으로 넘기고 `Esc`로 건너뜁니다. 장면은 곡의 4마디(9.6초)마다 넘어가고, 직접 넘기면 곡도 그 장면의 자리로 옮겨 갑니다. 음악을 끄면 글이 나온 뒤 약 4초 있다가 넘어갑니다. 화면 위의 `인트로` 단추로 다시 볼 수 있습니다. 글은 `src/intro.js`의 `SCENES`에서 고칩니다.
+
+## 엔딩
+
+50웨이브의 그림자왕을 쓰러뜨리면 엔딩이 도트 그림 5장면으로 나옵니다. 그 뒤 `무한 모드`(보상부터 이어져 51웨이브 이후 계속)와 `끝내기`(저장을 지우고 끝 화면) 중에서 고릅니다. 웨이브 수는 `src/data.js`의 `CFG.ending`, 글은 `src/intro.js`의 `ENDING`에서 고칩니다. 엔딩곡은 따로 만든 `7109jun - ending music`이며, 장면마다 4마디씩 흘러 마지막 화음에서 `끝`이 나옵니다. 인트로곡과 같은 악기로, D단조의 회상에서 D장조로 닫힙니다.
+
+## 도감
+
+`I`나 화면 위의 `도감` 단추로 엽니다. 적, 보스, 무기, 유물, 패시브, 보급품, 지형으로 나뉩니다. 적과 지형은 판에서 보면, 장비와 보급품은 손에 넣으면 기록됩니다. 어둠 속의 것은 보이기 전까지 기록하지 않고, 튜토리얼도 기록하지 않습니다. 기록은 이 브라우저에 남으며 새 판을 시작해도 지워지지 않습니다.
 
 ## 업데이트 로그
+### v1.8
+
+- 엔딩: 50웨이브를 넘기면 이야기의 결말을 도트 그림으로
+- 무한 모드와 끝내기 선택
+- 도감: 만난 적과 지나온 지형, 얻은 장비를 기록
+- 배경음악: 인트로의 7109jun - intro music, 엔딩의 7109jun - ending music, 장면은 곡에 맞춰 넘어감
+- v1.7에서 진행하던 판은 그대로 이어서 할 수 있습니다
+
 ### v1.7
 
 - 인트로: 그림자 종족의 봉인 이야기를 도트 그림 6장면으로

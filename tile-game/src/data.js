@@ -5,6 +5,8 @@ const CFG = {
   maxHp: 10, clearHeal: 3, goal: 8,
   maxEnemies: 4, startEnemies: 3,
   bossEvery: 5, shopEvery: 2,
+  // ending 웨이브를 넘기면 엔딩. 그 뒤는 무한 모드를 골랐을 때 이어진다
+  ending: 50,
   // 붕괴: collapseStep 웨이브마다 1칸 늘고, 복구: refillStep 웨이브마다 간격이 1턴 늘어난다
   collapse: 3, collapseStep: 4, collapseMax: 5, refillStep: 5, refillMaxGap: 3,
   wingSteps: 5, poleGap: 2,

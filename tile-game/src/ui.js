@@ -5,15 +5,16 @@ let best = 1, overlayHtml = '', overlayTimer = null, gearOpen = false, darkOpen 
 try { best = Number(localStorage.getItem('best-floor')) || 1; } catch (_) {}
 
 // ───── 이어하기 ─────
-// 화면을 그릴 때마다 이 브라우저에 저장한다. 튜토리얼 판은 저장하지 않고, 쓰러지면 지운다
+// 화면을 그릴 때마다 이 브라우저에 저장한다. 튜토리얼 판은 저장하지 않고, 쓰러지거나 끝낸 판은 지운다
 const SAVE_KEY = 'die-or-fall-run';
+const over = phase => phase === 'dead' || phase === 'done';
 let resumeFrom = null; // 이어할지 묻는 중인 판. S가 다른 판으로 바뀌면 묻지 않는다
 const asking = () => resumeFrom !== null && resumeFrom === S;
 
 function saveRun() {
   if (S.tutorial) return;
   try {
-    if (S.phase === 'dead') localStorage.removeItem(SAVE_KEY);
+    if (over(S.phase)) localStorage.removeItem(SAVE_KEY);
     else localStorage.setItem(SAVE_KEY, JSON.stringify(S));
   } catch (_) {} // 저장할 수 없는 곳에서는 이어하기만 빠진다
 }
@@ -22,7 +23,7 @@ function loadRun() {
   try {
     const run = JSON.parse(localStorage.getItem(SAVE_KEY));
     const started = run && (run.floor > 1 || run.turn > 1 || run.kills > 0 || run.rolled || run.moved || run.attacked || run.phase !== 'play');
-    return started && run.v === SAVE_VERSION && run.phase !== 'dead' ? run : null;
+    return started && run.v === SAVE_VERSION && !over(run.phase) ? run : null;
   } catch (_) { return null; }
 }
 
@@ -174,7 +175,7 @@ function renderHud() {
   if (S.floor > best && !S.tutorial) { best = S.floor; try { localStorage.setItem('best-floor', best); } catch (_) {} }
   const ratio = Math.round(S.hp / S.maxHp * 100);
   $('hud').innerHTML =
-    `<span>웨이브<b>${S.floor}${isBossFloor() ? ' 보스' : ''}</b></span>` +
+    `<span>웨이브<b>${S.floor}${isBossFloor() ? ' 보스' : ''}${S.endless && S.floor > CFG.ending ? ' 무한' : ''}</b></span>` +
     `<span title="${zoneOf().desc}">구역<b>${zoneOf().name}</b></span>` +
     `<span title="${JOBS[S.job].desc}">직업<b>${JOBS[S.job].name}</b></span>` +
     `<span class="life">${sprite('heart', 'sprite icon')}<span class="bar"><span style="width:${ratio}%"></span></span><b>${S.hp}/${S.maxHp}${S.slate?.hp ? `<i class="shell">+${S.slate.hp}</i>` : ''}</b></span>` +
@@ -477,10 +478,11 @@ const weaponSection = () => {
 function overlayContent() {
   if (choosing()) {
     const cards = Object.entries(JOBS).map(([id, j]) => card(`data-job="${id}"`, j.icon, `체력 ${CFG.maxHp + j.hp}`, j.name, j.desc)).join('');
-    return `<h2>직업 선택</h2><p>이번 판이 끝날 때까지 바꿀 수 없습니다.</p><div class="cards jobs">${cards}</div>`;
+    return `<h2>직업 선택</h2><p>이번 판이 끝날 때까지 바꿀 수 없습니다.</p><div class="cards jobs">${cards}</div>` +
+      '<p class="choose"><button class="btn" data-codex>도감 (I)</button></p>';
   }
   if (asking()) {
-    const where = S.phase === 'play' ? `${S.floor}웨이브 ${S.turn}턴` : `${S.floor}웨이브 돌파 후 정비`;
+    const where = S.phase === 'play' ? `${S.floor}웨이브 ${S.turn}턴` : S.phase === 'ending' ? `${S.floor}웨이브 돌파, 엔딩` : `${S.floor}웨이브 돌파 후 정비`;
     return `<h2>이어하기</h2><p>저장된 게임이 있습니다. ${JOBS[S.job].name}, <b>${where}</b> (${zoneOf().name}), 체력 ${S.hp}/${S.maxHp}, ${S.zix} ZIX$, ${gearTitle(gearKey(S.weapon))}.</p>` +
       '<p class="choose"><button class="btn primary" data-resume>이어하기</button><button class="btn" data-restart>새 게임</button></p>' +
       '<p class="none">새 게임을 고르면 저장된 게임은 지워집니다.</p>';
@@ -520,14 +522,26 @@ function overlayContent() {
       `<p class="go"><button class="btn primary" data-next>${S.floor + 1}웨이브 시작</button></p>`;
   }
   if (S.phase === 'dead') {
-    return `<h2 class="bad">쓰러졌습니다</h2><p>${S.cause} ${JOBS[S.job].name}, 도달한 웨이브: ${S.floor}</p><button class="btn primary" data-again>처음부터 다시</button>`;
+    return `<h2 class="bad">쓰러졌습니다</h2><p>${S.cause} ${JOBS[S.job].name}, 도달한 웨이브: ${S.floor}</p>` +
+      '<p class="choose"><button class="btn primary" data-again>처음부터 다시</button><button class="btn" data-codex>도감 (I)</button></p>';
+  }
+  if (S.phase === 'ending') {
+    return `<h2>그림자 종족을 봉인했습니다</h2><p>${JOBS[S.job].name}, ${S.floor}웨이브 돌파. 어떻게 할지 고르세요.</p>` +
+      '<div class="cards ends">' +
+      card('data-endless', 'dragonsword', `${S.floor + 1}웨이브부터`, '무한 모드', '지금의 장비 그대로, 쓰러질 때까지 계속합니다.') +
+      card('data-finish', 'key', '여기까지', '끝내기', '이번 판을 마칩니다. 저장된 판은 지워집니다.') +
+      '</div><p class="choose"><button class="btn" data-replay>엔딩 다시 보기</button></p>';
+  }
+  if (S.phase === 'done') {
+    return `<h2>끝</h2><p>${JOBS[S.job].name}의 모험이 전설로 남았습니다. ${S.floor}웨이브 돌파, ${S.zix} ZIX$, ${gearTitle(gearKey(S.weapon))}.</p>` +
+      '<p class="choose"><button class="btn primary" data-again>새 게임</button><button class="btn" data-replay>엔딩 다시 보기</button><button class="btn" data-codex>도감 (I)</button></p>';
   }
   return '';
 }
 
 // 지금 화면에 어울리는 곡. 직업을 고르거나 이어할지 묻는 동안은 본곡
 function musicScene() {
-  if (Intro.active()) return 'none';
+  if (Intro.active()) return Intro.gated() ? 'none' : Intro.track();
   if (choosing() || asking() || S.tutorial) return 'main';
   if (isShopOpen()) return 'shop';
   return S.phase === 'play' && shadowFight() ? 'boss' : 'main';
@@ -555,6 +569,7 @@ function renderOverlay() {
 function render() {
   for (const z of ZONES) $('stage').classList.toggle(`zone-${z.id}`, z === zoneOf()); // 구역마다 판의 색이 다르다
   renderHud(); renderLoadout(); renderBoard(); renderControls(); Tutorial.highlight();
+  Codex.scan();
   saveRun();
 }
 function openGear() { if (acting()) { gearOpen = true; S.mode = null; emit('select'); } }
@@ -567,7 +582,7 @@ const AUTO = { quick: 1500, slow: 3000 };
 let autoOn = true, autoTimer = null, autoHeld = null;
 try { autoOn = localStorage.getItem('auto-end') !== 'off'; } catch (_) {}
 
-const mustChoose = () => Intro.active() || Tutorial.active() || choosing() || asking() || gearOpen || !canEnd() || S.mode || S.bonus || beltRisk() || legalSteps().length > 0 || (!S.attacked && S.enemies.some(worthHitting));
+const mustChoose = () => Intro.active() || Codex.active() || Tutorial.active() || choosing() || asking() || gearOpen || !canEnd() || S.mode || S.bonus || beltRisk() || legalSteps().length > 0 || (!S.attacked && S.enemies.some(worthHitting));
 const hasOption = () => barrelTargets().length > 0 || canSupply() || canShield() || canEat() || canGlass() || canEye() || hookTargets().length > 0 || trapSpots().length > 0 ||
   sideTargets().length > 0 || turretSpots().length > 0 || canMend() || canClone() || canUpgradeTurret();
 
@@ -631,7 +646,7 @@ function run(fn) {
   if (before === 'play' && S.phase !== 'play') {
     $('over').hidden = true;
     overlayHtml = '';
-    overlayTimer = setTimeout(renderOverlay, busy + 750);
+    overlayTimer = setTimeout(S.phase === 'ending' ? playEnding : renderOverlay, busy + 750);
   } else renderOverlay();
   startAuto(busy);
   Tutorial.check(FX, busy);
@@ -666,11 +681,23 @@ $('supplies').addEventListener('click', ev => {
   const el = ev.target.closest('[data-supply]');
   if (el) act(() => selectSupply(Number(el.dataset.supply)));
 });
+// ───── 엔딩 ─────
+// 엔딩을 넘기던 손길이 곧바로 선택을 누르지 않도록, 선택 화면이 뜬 직후의 누름은 받지 않는다
+const CHOICE_WAIT = 500;
+let choiceAt = 0;
+const choose = fn => () => { if (Date.now() - choiceAt >= CHOICE_WAIT) fn(); };
+function playEnding() {
+  if (S.phase !== 'ending' && S.phase !== 'done') { renderOverlay(); return; } // 그사이 다른 판이 되었다
+  Codex.close();
+  Intro.ending(() => { choiceAt = Date.now(); backToGame(); }, S.phase === 'done' ? '닫기' : '선택하기');
+}
+
 const DIALOG = {
   reward: takeReward, discard, equip: toggleEquip, weapon: equipWeapon, buy: buyWeapon, supplybuy: buySupply,
   skip: skipReward, cancel: cancelDiscard, next: nextWave, again: newRun, close: closeGear, job: id => { newGame(id); emit('select'); },
   repairgear: repairGear, unrepair: () => { S.mode = null; emit('select'); },
-  resume: () => { resumeFrom = null; emit('select'); }, restart: () => { resumeFrom = null; newRun(); },
+  endless: choose(goEndless), finish: choose(finishRun),
+  resume: () => { resumeFrom = null; emit('select'); if (S.phase === 'ending') setTimeout(playEnding); }, restart: () => { resumeFrom = null; newRun(); },
   sidebuy: buySide, side: equipSide, darkbuy: buyDark, master: buyMaster,
   darkopen: () => { darkOpen = true; emit('select'); }, darkclose: () => { darkOpen = false; emit('select'); }
 };
@@ -678,7 +705,9 @@ $('dialog').addEventListener('click', ev => {
   const el = ev.target.closest('button');
   if (!el) return;
   const key = Object.keys(el.dataset)[0];
-  if (DIALOG[key]) act(() => DIALOG[key](el.dataset[key]));
+  if (key === 'codex') Codex.open();
+  else if (key === 'replay') playEnding();
+  else if (DIALOG[key]) act(() => DIALOG[key](el.dataset[key]));
 });
 $('dialog').addEventListener('change', ev => {
   const el = ev.target.closest('[data-clone]');
@@ -713,6 +742,7 @@ $('musicVolume').addEventListener('input', () => SFX.set({ musicVolume: $('music
 $('musicVolume').addEventListener('change', () => $('musicVolume').blur());
 // 인트로를 닫으면 하던 화면으로 돌아온다
 const backToGame = () => { renderOverlay(); startAuto(); };
+$('dex').addEventListener('click', ev => { if (ev.detail > 0) $('dex').blur(); Codex.open(); });
 $('story').addEventListener('click', ev => { if (ev.detail > 0) $('story').blur(); Intro.start(backToGame, '닫기'); });
 ['pointerdown', 'keydown'].forEach(type => document.addEventListener(type, SFX.unlock, { capture: true }));
 
@@ -720,6 +750,8 @@ document.addEventListener('keydown', ev => {
   if (ev.code === 'KeyM' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { toggleSound(); return; }
   if (ev.code === 'KeyK' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { if (!ev.repeat) toggleMusic(); return; }
   if (Intro.active()) { Intro.key(ev); return; }
+  if (Codex.active()) { Codex.key(ev); return; }
+  if (ev.code === 'KeyI' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { if (!ev.repeat) Codex.open(); return; }
   if (ev.code === 'KeyE' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { if (!ev.repeat) toggleAuto(); return; }
   if (ev.target.tagName === 'INPUT') return;
   if (choosing() || asking() || S.phase !== 'play' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
@@ -755,7 +787,7 @@ function boot(data) {
   stopAuto(); // 불러온 직후에는 첫 행동 뒤부터 센다
   const first = !saved && !Tutorial.seen(); // 처음 온 사람에게는 튜토리얼
   // 인트로는 처음 한 번만 저절로 나오고, 그 뒤에는 '인트로' 단추로 본다
-  if (!hot && !Intro.seen()) Intro.start(first ? () => Tutorial.start() : backToGame);
+  if (!hot && !Intro.seen()) Intro.start(first ? () => Tutorial.start() : backToGame, '시작', { gate: true });
   else if (first) Tutorial.start();
 }
 // 창을 닫기 직전에도 저장한다

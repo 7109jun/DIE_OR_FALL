@@ -1,7 +1,8 @@
 <div class="wrap">
   <header class="top">
-    <h1 id="title">Die or Fall <small>무너지는 던전 v1.7</small></h1>
+    <h1 id="title">Die or Fall <small>무너지는 던전 v1.8</small></h1>
     <div class="sound">
+      <button class="btn" id="dex">도감 (I)</button>
       <button class="btn" id="story">인트로</button>
       <button class="btn" id="learn">튜토리얼</button>
       <button class="btn" id="mute"></button>
@@ -109,6 +110,8 @@
             <li>지하: 모든 특수 타일이 골고루 있습니다. 그림자 지대: 턴마다 7칸이 무너지고 2칸이 복구되며, 나와 분신의 2칸 안만 보입니다. 어둠 속의 적은 겨눌 수 없습니다.</li>
             <li>저주의 턴: 6웨이브부터 평범한 턴 10번이 지나면 4턴 동안 저주 하나가 걸립니다. 질주(걸음 +3, 공격 -1), 광폭(공격 +2, 받는 피해 +1), 철갑(받는 피해 -1, 걸음 -3), 탐욕(ZIX$ 2배, 붕괴 +2칸), 흡혈(처치 시 체력 +2, 보급품 불가).</li>
             <li>마스터 무기는 상점 등급을 끝까지 올린 주무기를 Dark ZIX$ 상점에서 35 Dark ZIX$와 200 ZIX$로 올립니다.</li>
+            <li>50웨이브의 그림자왕을 쓰러뜨리면 엔딩이 나옵니다. 그 뒤 무한 모드(51웨이브부터 계속)와 끝내기 중에서 고릅니다.</li>
+            <li>도감(I)에는 만난 적과 지나온 지형, 얻은 장비가 기록됩니다. 판이 새로 시작되어도 남고, 튜토리얼은 기록하지 않습니다.</li>
             <li>얼음과 도약판은 구멍 앞에서는 나를 옮기지 않습니다. 적은 밀려서 구멍에 빠집니다. 갈고리와 순간이동은 타일 효과를 건너뜁니다. 날거나 떠다니면 효과를 받지 않습니다.</li>
             <li>컨베이어는 턴이 끝날 때 위에 선 나와 적, 좀비, 분신을 한 칸 옮깁니다. 구멍 방향이면 떨어집니다.</li>
             <li>화약통은 무기, 보조 무기, 보급품, 폭발, 밀려온 적에 터져 주변 8칸 중 2칸을 한 단계 부수고 그 위에 피해 3을 줍니다.</li>
@@ -135,3 +138,14 @@
   </div>
 </div>
 <div class="over" id="over" hidden><div class="dialog" id="dialog" role="dialog" aria-modal="true"></div></div>
+<div class="codex" id="codex" role="dialog" aria-modal="true" aria-label="도감" tabindex="-1" hidden>
+  <div class="codexbox">
+    <div class="codexhead">
+      <h2>도감 <em id="codexCount"></em></h2>
+      <button type="button" class="btn" id="codexClose">닫기 (Esc)</button>
+      <div class="codextabs" id="codexTabs" role="tablist"></div>
+    </div>
+    <p class="none" id="codexNote"></p>
+    <ul class="codexlist" id="codexList"></ul>
+  </div>
+</div>

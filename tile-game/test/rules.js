@@ -330,6 +330,17 @@ test('과부하: 보조 무기 내구도 부족', () => { arena(); S.sidearms = 
 test('과부하: 곡괭이는 아낌', () => { arena(); S.sidearms = ['pickaxe']; S.sidearm = 'pickaxe'; S.over = 1; useSide(25); assert(S.over === 1 && durability('pickaxe') === 7); });
 test('과부하: 화약통에는 아낌', () => { arena(); special(25, 'barrel'); S.over = 2; attackBarrel(25); assert(S.over === 2 && durability('w:sword') === 9); });
 test('과부하: 턴이 바뀌면 꺼짐', () => { quiet(); S.over = 2; calm(); assert.equal(S.over, 0); });
+
+// ───── v1.8 ─────
+function wonAt(f) { newGame(); S.floor = f; newFloor(); if (shadowFight()) hurt(S.enemies[0], 999, 'weapon'); else { S.kills = CFG.goal; S.hasKey = true; } assert(checkClear()); }
+test('엔딩: 50웨이브는 그림자왕전', () => { newGame(); S.floor = CFG.ending; newFloor(); assert(CFG.ending === 50 && shadowFight()); });
+test('엔딩: 50웨이브를 넘기면', () => { wonAt(50); assert(S.phase === 'ending' && S.choices.length === 3 && !S.endless); });
+test('엔딩: 다른 웨이브에는 없음', () => { for (const f of [1, 25, 49, 51, 75, 100]) { wonAt(f); assert.equal(S.phase, 'reward', String(f)); } });
+test('엔딩: 고르기 전에는 다음으로 못 감', () => { wonAt(50); nextWave(); takeReward(S.choices[0]); skipReward(); assert(S.phase === 'ending' && S.floor === 50); });
+test('엔딩: 무한 모드는 보상부터 이어짐', () => { wonAt(50); goEndless(); assert(S.phase === 'reward' && S.endless); skipReward(); nextWave(); assert(S.floor === 51 && S.phase === 'play' && S.endless); });
+test('엔딩: 끝내기', () => { wonAt(50); finishRun(); assert(S.phase === 'done'); goEndless(); nextWave(); assert(S.phase === 'done' && S.floor === 50 && !S.endless); });
+test('엔딩: 다른 때의 선택은 무시', () => { arena(); goEndless(); finishRun(); assert(S.phase === 'play' && !S.endless); });
+test('엔딩: 새 판은 무한 모드가 아님', () => { wonAt(50); goEndless(); newGame(); assert(!S.endless); wonAt(50); assert.equal(S.phase, 'ending'); });
 console.log('rules passed', count);
 
 // 자동 플레이

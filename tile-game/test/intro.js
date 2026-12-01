@@ -1,4 +1,4 @@
-// node test/intro.js : 처음 방문의 인트로, 넘기기와 건너뛰기, 다시 보기, 두 가지 색
+// node test/intro.js : 처음 방문의 시작 화면과 인트로, 곡에 맞춘 진행, 넘기기와 건너뛰기, 다시 보기, 두 가지 색
 const { chromium } = require('playwright'); const path = require('path');
 // file:// 주소는 헤드리스 크로미움에서 저장소가 가끔 비어 돌아오므로 로컬 서버로 연다
 const serve = () => new Promise(done => {
@@ -16,11 +16,18 @@ const serve = () => new Promise(done => {
   const open = () => p.goto(url, { waitUntil: 'domcontentloaded' });
   const view = () => p.evaluate(() => ({ on: Intro.active(), page: document.getElementById('introPage').textContent,
     typed: document.getElementById('introTyped').textContent, rest: document.getElementById('introRest').textContent,
-    button: document.getElementById('introNext').textContent, coach: !document.getElementById('coach').hidden, track: SFX.status().track || null }));
+    button: document.getElementById('introNext').textContent, coach: !document.getElementById('coach').hidden, track: SFX.status().track || null, offset: SFX.status().offset, at: SFX.position() }));
+  const playingStory = () => p.waitForFunction(() => SFX.position() !== null, null, { timeout: 15000 }).then(() => true, () => false);
+  const onPage = (text, timeout) => p.waitForFunction(t => document.getElementById('introPage').textContent === t, text, { timeout }).then(() => true, () => false);
 
   await open();
   let v = await view();
-  check('처음 방문에 인트로', v.on && v.page === '1 / 6' && !v.coach);
+  check('처음 방문에 시작 화면', v.on && v.page === '무너지는 던전' && v.typed === 'Die or Fall' && v.button === '시작 (Space)' && !v.coach);
+  await p.waitForTimeout(5500);
+  check('누르기 전에는 시작 화면에 머묾', (await view()).page === '무너지는 던전' && (await view()).track === null);
+  await p.screenshot({ path: 'test/intro-gate.png' });
+  await p.click('#introNext');
+  check('누르면 인트로곡이 처음부터', await playingStory() && (await view()).offset === 0 && (await view()).track === 'story');
   await p.waitForTimeout(500);
   const typing = await view();
   check('글자가 차례로 나옴', typing.typed.length > 0 && typing.rest.length > 0);
@@ -31,15 +38,23 @@ const serve = () => new Promise(done => {
   check('누르면 글을 마저 보여 줌', v.page === '1 / 6' && v.rest === '' && v.typed === '옛날 옛적, 그림자 종족과 인간이 살고 있었다.');
   await p.keyboard.press('ArrowRight');
   check('다음 장면', (await view()).page === '2 / 6');
-  await p.waitForTimeout(600);
-  check('인트로에는 노래 없음', (await view()).track === null);
-  check('가만히 두면 넘어감', await p.waitForFunction(() => document.getElementById('introPage').textContent === '3 / 6', null, { timeout: 9000 }).then(() => true, () => false));
-  const texts = [];
-  for (let i = 3; i < 6; i++) { await p.click('#introNext'); await p.click('#introNext'); }
-  await p.click('#intro canvas');
-  v = await view(); texts.push(v.typed);
-  check('마지막 장면', v.page === '6 / 6' && v.button === '시작 (Space)');
-  await p.waitForTimeout(5000);
+  await playingStory();
+  v = await view();
+  check('넘기면 곡도 그 장면으로', Math.abs(v.offset - 9.6) < .01);
+  await p.waitForTimeout(7000);
+  check('장면은 곡을 기다림', (await view()).page === '2 / 6');
+  const moved = await onPage('3 / 6', 5000);
+  v = await view();
+  check('4마디마다 넘어감', moved && v.at >= 19.2 && v.at < 19.8 && Math.abs(v.offset - 9.6) < .01);
+  // 끄고 켜도 곡과 어긋나지 않음
+  await p.keyboard.press('KeyK'); await p.waitForTimeout(300); await p.keyboard.press('KeyK');
+  check('음악을 끄고 켜도 이어짐', (await view()).page === '3 / 6' && (await view()).at > 19.2);
+  for (let i = 0; i < 12 && (await view()).page !== '6 / 6'; i++) await p.click('#introNext');
+  await playingStory();
+  v = await view();
+  check('마지막 장면', v.page === '6 / 6' && v.button === '시작 (Space)' && Math.abs(v.offset - 48) < .01);
+  if (v.rest !== '') await p.click('#intro canvas');
+  await p.waitForTimeout(11000);
   check('마지막 장면은 머묾', (await view()).on);
   await p.focus('#introNext'); await p.keyboard.press('Space');
   await p.waitForTimeout(300);
@@ -55,8 +70,7 @@ const serve = () => new Promise(done => {
   await p.click('#story');
   v = await view();
   check('단추로 다시 보기', v.on && v.page === '1 / 6');
-  await p.waitForTimeout(800);
-  check('다시 보는 동안 노래 멈춤', (await view()).track === null);
+  check('다시 보면 시작 화면 없이 곡부터', await playingStory() && (await view()).offset === 0);
   await p.waitForTimeout(3500);
   check('그동안 게임은 그대로', await p.evaluate(() => S.turn === 1 && !S.rolled));
   await p.keyboard.press('Escape');
@@ -69,6 +83,21 @@ const serve = () => new Promise(done => {
   await p.click('#introSkip');
   v = await view();
   check('건너뛰기', !v.on && v.coach && await p.evaluate(() => localStorage.getItem('intro-seen') === '1'));
+
+  // 음악을 끈 사람: 글이 나온 뒤 저절로 넘어가고, 도중에 켜면 그 장면의 자리부터
+  await p.evaluate(() => { SFX.set({ music: false }); });
+  await open(); await p.click('[data-job]').catch(() => {});
+  await p.evaluate(() => Intro.start(() => {}, '닫기'));
+  const began = Date.now();
+  check('음악을 끄면 빨리 넘어감', await onPage('2 / 6', 8000) && Date.now() - began < 7000);
+  await p.mouse.click(5, 300); // 글을 마저 보이거나 다음 장면으로
+  const page = Number((await view()).page[0]);
+  await p.keyboard.press('KeyK');
+  await playingStory();
+  v = await view();
+  check('도중에 켜면 그 장면부터', v.offset >= (page - 1) * 9.6 - .01 && v.offset < page * 9.6);
+  await p.keyboard.press('Escape');
+  check('닫으면 본곡', await p.waitForFunction(() => SFX.status().track === 'main', null, { timeout: 15000 }).then(() => true, () => false));
 
   // 그림: 모든 장면이 두 색이고 서로 다름
   await p.click('#story');
