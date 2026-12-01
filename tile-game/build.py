@@ -20,7 +20,7 @@ sound_data = f'const SOUND_DATA = {json.dumps(sounds)};'
 TRACKS = {'main': 'die-of-fall', 'shop': 'shop-with', 'boss': 'dark-boss-fight'}
 music = {name: 'data:audio/mpeg;base64,' + base64.b64encode((root / 'music' / f'{file}.mp3').read_bytes()).decode() for name, file in TRACKS.items()}
 music_data = f'const MUSIC_DATA = {json.dumps(music)};'
-script = '\n'.join([sound_data, music_data] + [read(n) for n in ['data.js', 'art.js', 'game.js', 'sound.js', 'fx.js', 'tutorial.js', 'ui.js']])
+script = '\n'.join([sound_data, music_data] + [read(n) for n in ['data.js', 'art.js', 'game.js', 'sound.js', 'fx.js', 'tutorial.js', 'intro.js', 'ui.js']])
 page = f"{head}<style>\n{read('style.css')}</style>\n\n{read('body.html')}\n<script>\n'use strict';\n{script}</script>\n"
 
 (root / 'page.html').write_text(page, encoding='utf-8')

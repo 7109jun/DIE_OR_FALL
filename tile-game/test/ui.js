@@ -3,7 +3,7 @@ const { chromium } = require('playwright'); const path = require('path');
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 940, height: 860 } });
   const errors = []; p.on('pageerror', e => errors.push(e.message));
-  await p.addInitScript(() => localStorage.setItem('tutorial-done', '1'));
+  await p.addInitScript(() => { localStorage.setItem('tutorial-done', '1'); localStorage.setItem('intro-seen', '1'); });
   await p.goto('file://' + path.resolve(__dirname, '../index.html'), { waitUntil: 'domcontentloaded' });
   await p.screenshot({ path: 'test/job.png' });
   await p.keyboard.press('Space'); // 직업을 고르기 전에는 입력이 먹지 않는다

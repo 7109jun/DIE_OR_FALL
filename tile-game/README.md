@@ -5,7 +5,7 @@
 - 실행: `index.html`을 브라우저로 엽니다.
 - 빌드: `python3 build.py` (src/ + sounds/ + music/ → index.html, page.html)
 - 배경음악: 7109jun의 세 곡 (아래 "배경음악")
-- 검사: `node test/rules.js` (규칙), `node test/ui.js` (화면), `node test/fx.js` (연출과 효과음), `node test/auto.js` (자동 턴 종료), `node test/tutorial.js` (튜토리얼), `node test/save.js` (저장과 이어하기). 화면 검사는 Playwright가 필요합니다.
+- 검사: `node test/rules.js` (규칙), `node test/ui.js` (화면), `node test/fx.js` (연출과 효과음), `node test/auto.js` (자동 턴 종료), `node test/tutorial.js` (튜토리얼), `node test/save.js` (저장과 이어하기), `node test/intro.js` (인트로). 화면 검사는 Playwright가 필요합니다.
 
 | 파일 | 내용 |
 |---|---|
@@ -16,6 +16,7 @@
 | src/sound.js | 효과음과 배경음악 재생, 켜기/끄기, 음량 |
 | src/ui.js | 화면과 입력 |
 | src/tutorial.js | 튜토리얼 (단계는 `STEPS`에서 수정) |
+| src/intro.js | 인트로 (그림과 글) |
 | src/style.css, src/body.html | 레이아웃 |
 | sounds/ | 효과음 파일 |
 | tools/make_sounds.py | 기본 효과음 합성 |
@@ -52,9 +53,14 @@
 
 곡은 `python3 tools/<만드는 코드>`로 다시 만듭니다 (numpy, scipy, ffmpeg 필요). MP3에는 반복을 매끄럽게 하려고 덧붙인 부분이 있으며, 게임은 `src/sound.js`의 `MUSIC` 값대로 안쪽 구간만 반복합니다.
 
+## 인트로
+
+처음 방문하면 이야기를 노랑과 검정 두 색의 도트 그림 6장면으로 보여 줍니다. `Space`나 클릭으로 넘기고 `Esc`로 건너뛰며, 가만히 두면 저절로 넘어갑니다. 화면 위의 `인트로` 단추로 다시 볼 수 있습니다. 인트로에는 노래가 없습니다. 글은 `src/intro.js`의 `SCENES`에서 고칩니다.
+
 ## 업데이트 로그
 ### v1.7
 
+- 인트로: 그림자 종족의 봉인 이야기를 도트 그림 6장면으로
 - 배경음악: Die of fall, 상점의 SHOP with, 그림자왕전의 Dark Boss fight (작곡 7109jun). 음악 켜기/끄기와 음량 조절
 - 직업: 모험가, 거인(체력 +10, 걸음 -3), 도박사(도박사의 눈, 처치하면 상자)
 - 도박사의 상자: ZIX$, Dark ZIX$, 장비, 체력 회복, 버프(힘, 신속, 단단함)

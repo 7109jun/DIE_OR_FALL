@@ -250,3 +250,22 @@ h1 small{font-family:var(--body);font-size:.9rem;color:var(--dim)}
 .piece.stoned { filter: grayscale(1) brightness(.82) contrast(1.15); }
 .drop.chest { border-color: var(--accent); }
 .dice .mod { font-size: .85rem; color: var(--blood); font-weight: 700; }
+
+/* 인트로: 노랑과 검정 두 색만 쓴다 */
+.introing,.introing body{overflow:hidden}
+.intro{--y:#ffcd1a;--k:#110f0a;position:fixed;inset:0;z-index:30;display:flex;overflow:auto;padding:16px;background:var(--y);color:var(--k);cursor:pointer;user-select:none}
+.introbox{margin:auto;display:flex;flex-direction:column;gap:14px;width:max(min(100%,280px),min(100%,768px,calc((100vh - 230px) * 1.6)))}
+.intro canvas{display:block;width:100%;aspect-ratio:8/5;image-rendering:pixelated;border:4px solid var(--k)}
+.intro p{margin:0;min-height:3.2em;font-family:var(--display);font-size:clamp(1.1rem,4.2vw,1.6rem);line-height:1.6;text-align:center;word-break:keep-all}
+#introRest{visibility:hidden}
+.introbtns{display:flex;align-items:center;gap:10px}
+.introbtns span{margin-right:auto;font-variant-numeric:tabular-nums}
+.intro button{font:inherit;font-size:.95rem;padding:8px 16px;border:3px solid var(--k);background:var(--y);color:var(--k);cursor:pointer}
+.intro #introNext{background:var(--k);color:var(--y)}
+.intro button:focus-visible{outline:3px dashed var(--k);outline-offset:3px}
+@media (max-height:520px){
+  .intro{padding:8px}
+  .introbox{gap:8px;width:max(min(100%,260px),min(100%,calc((100vh - 150px) * 1.6)))}
+  .intro p{font-size:1rem;line-height:1.5;min-height:3em}
+  .intro button{padding:4px 12px}
+}

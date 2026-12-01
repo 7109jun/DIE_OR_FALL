@@ -4,7 +4,7 @@ const { chromium } = require('playwright'); const path = require('path'), fs = r
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const p = await b.newPage({ viewport: { width: 940, height: 860 } });
   const errors = []; p.on('pageerror', e => errors.push(e.message));
-  await p.addInitScript(() => localStorage.setItem('tutorial-done', '1')); p.on('console', m => m.type() === 'error' && !/fonts|Failed to load resource/.test(m.text()) && errors.push(m.text()));
+  await p.addInitScript(() => { localStorage.setItem('tutorial-done', '1'); localStorage.setItem('intro-seen', '1'); }); p.on('console', m => m.type() === 'error' && !/fonts|Failed to load resource/.test(m.text()) && errors.push(m.text()));
   await p.goto('file://' + path.resolve(__dirname, '../index.html'), { waitUntil: 'domcontentloaded' });
   const src = fs.readFileSync(path.join(__dirname, '../src/fx.js'), 'utf8') + fs.readFileSync(path.join(__dirname, '../src/ui.js'), 'utf8') + fs.readFileSync(path.join(__dirname, '../src/game.js'), 'utf8');
   // 효과음: 이름 누락과 무음 검사

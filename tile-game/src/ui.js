@@ -527,6 +527,7 @@ function overlayContent() {
 
 // 지금 화면에 어울리는 곡. 직업을 고르거나 이어할지 묻는 동안은 본곡
 function musicScene() {
+  if (Intro.active()) return 'none';
   if (choosing() || asking() || S.tutorial) return 'main';
   if (isShopOpen()) return 'shop';
   return S.phase === 'play' && shadowFight() ? 'boss' : 'main';
@@ -534,7 +535,7 @@ function musicScene() {
 function renderMusic() {
   const scene = musicScene();
   SFX.scene(scene);
-  $('track').textContent = MUSIC[scene].title;
+  $('track').textContent = MUSIC[scene]?.title ?? '';
 }
 
 function renderOverlay() {
@@ -566,7 +567,7 @@ const AUTO = { quick: 1500, slow: 3000 };
 let autoOn = true, autoTimer = null, autoHeld = null;
 try { autoOn = localStorage.getItem('auto-end') !== 'off'; } catch (_) {}
 
-const mustChoose = () => Tutorial.active() || choosing() || asking() || gearOpen || !canEnd() || S.mode || S.bonus || beltRisk() || legalSteps().length > 0 || (!S.attacked && S.enemies.some(worthHitting));
+const mustChoose = () => Intro.active() || Tutorial.active() || choosing() || asking() || gearOpen || !canEnd() || S.mode || S.bonus || beltRisk() || legalSteps().length > 0 || (!S.attacked && S.enemies.some(worthHitting));
 const hasOption = () => barrelTargets().length > 0 || canSupply() || canShield() || canEat() || canGlass() || canEye() || hookTargets().length > 0 || trapSpots().length > 0 ||
   sideTargets().length > 0 || turretSpots().length > 0 || canMend() || canClone() || canUpgradeTurret();
 
@@ -710,11 +711,15 @@ function toggleMusic() { SFX.set({ music: !SFX.prefs.music }); SFX.play('select'
 $('music').addEventListener('click', ev => { if (ev.detail > 0) $('music').blur(); toggleMusic(); });
 $('musicVolume').addEventListener('input', () => SFX.set({ musicVolume: $('musicVolume').value / 100 }));
 $('musicVolume').addEventListener('change', () => $('musicVolume').blur());
+// 인트로를 닫으면 하던 화면으로 돌아온다
+const backToGame = () => { renderOverlay(); startAuto(); };
+$('story').addEventListener('click', ev => { if (ev.detail > 0) $('story').blur(); Intro.start(backToGame, '닫기'); });
 ['pointerdown', 'keydown'].forEach(type => document.addEventListener(type, SFX.unlock, { capture: true }));
 
 document.addEventListener('keydown', ev => {
   if (ev.code === 'KeyM' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { toggleSound(); return; }
   if (ev.code === 'KeyK' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { if (!ev.repeat) toggleMusic(); return; }
+  if (Intro.active()) { Intro.key(ev); return; }
   if (ev.code === 'KeyE' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { if (!ev.repeat) toggleAuto(); return; }
   if (ev.target.tagName === 'INPUT') return;
   if (choosing() || asking() || S.phase !== 'play' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
@@ -748,7 +753,10 @@ function boot(data) {
     try { render(); renderOverlay(); } catch (_) { resumeFrom = null; newRun(); render(); renderOverlay(); }
   } else { newRun(); render(); renderOverlay(); }
   stopAuto(); // 불러온 직후에는 첫 행동 뒤부터 센다
-  if (!saved && !Tutorial.seen()) Tutorial.start(); // 처음 온 사람에게는 튜토리얼부터
+  const first = !saved && !Tutorial.seen(); // 처음 온 사람에게는 튜토리얼
+  // 인트로는 처음 한 번만 저절로 나오고, 그 뒤에는 '인트로' 단추로 본다
+  if (!hot && !Intro.seen()) Intro.start(first ? () => Tutorial.start() : backToGame);
+  else if (first) Tutorial.start();
 }
 // 창을 닫기 직전에도 저장한다
 window.addEventListener('pagehide', () => saveRun());

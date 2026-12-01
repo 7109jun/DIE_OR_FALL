@@ -8,7 +8,7 @@ const serve = () => new Promise(done => {
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 940, height: 860 } });
   const errors = []; p.on('pageerror', e => errors.push(e.message));
-  await p.addInitScript(() => localStorage.setItem('tutorial-done', '1'));
+  await p.addInitScript(() => { localStorage.setItem('tutorial-done', '1'); localStorage.setItem('intro-seen', '1'); });
   const server = await serve(), url = `http://localhost:${server.address().port}/`;
   await p.goto(url, { waitUntil: 'domcontentloaded' });
   // 마지막 한 걸음만 남긴 상황을 만든다

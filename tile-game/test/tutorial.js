@@ -3,6 +3,7 @@ const { chromium } = require('playwright'); const path = require('path'), assert
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 940, height: 900 } });
   const errors = []; p.on('pageerror', e => errors.push(e.message));
+  await p.addInitScript(() => localStorage.setItem('intro-seen', '1')); // 인트로는 test/intro.js에서 본다
   const url = 'file://' + path.resolve(__dirname, '../index.html');
   await p.goto(url, { waitUntil: 'domcontentloaded' });
   const cell = i => p.locator('#board .cell').nth(i);

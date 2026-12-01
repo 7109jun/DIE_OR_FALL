@@ -8,6 +8,7 @@ const serve = () => new Promise(done => {
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 940, height: 860 } });
   const errors = []; p.on('pageerror', e => errors.push(e.message));
+  await p.addInitScript(() => localStorage.setItem('intro-seen', '1')); // 인트로는 test/intro.js에서 본다
   const server = await serve(), url = `http://localhost:${server.address().port}/`;
   const open = async () => { await p.goto(url, { waitUntil: 'domcontentloaded' }); };
   const results = {};

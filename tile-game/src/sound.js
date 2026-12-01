@@ -44,8 +44,8 @@ const SFX = (() => {
   function startMusic() {
     if (!ctx) return;
     if (playing && playing.name !== scene) stopMusic();
-    if (!prefs.music || playing) return;
     const name = scene, song = MUSIC[name];
+    if (!prefs.music || playing || !song) return; // 곡이 없는 장면(인트로)은 조용하다
     songs[name] ||= decode(MUSIC_DATA[name]);
     songs[name].then(buffer => {
       if (!buffer || name !== scene || playing) return; // 읽는 사이에 장면이 바뀌었다
@@ -63,7 +63,7 @@ const SFX = (() => {
     });
   }
 
-  // 화면이 부른다: 'main', 'shop', 'boss'
+  // 화면이 부른다: 'main', 'shop', 'boss', 'none'(조용히)
   function setScene(next) {
     scene = next;
     startMusic();
