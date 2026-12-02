@@ -310,3 +310,55 @@ h1 small{font-family:var(--body);font-size:.9rem;color:var(--dim)}
 .dailyline{font-size:14px;color:#6b4fb0;margin:6px 0 0}
 .piece.big{left:-2%;top:-6%;width:calc(400% + 12px - 6%);height:calc(200% + 4px);z-index:3}
 .cell .piece.big~.num{top:auto;bottom:4px;right:auto;left:4px}
+
+/* ───── 모바일 ───── */
+button,.cell,.card{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+body{-webkit-text-size-adjust:100%}
+.board{-webkit-user-select:none;user-select:none}
+@media (max-width:760px){
+  .wrap{padding-top:8px;padding-bottom:max(28px,env(safe-area-inset-bottom,0px));padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}
+  h1{font-size:1.3rem;margin-bottom:4px}
+  h1 small{font-size:.7rem}
+  /* 위쪽 버튼은 한 줄로 밀어 넣고 옆으로 민다 */
+  .sound{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .sound::-webkit-scrollbar{display:none}
+  .sound .btn{flex:none;min-height:32px;padding:4px 9px;font-size:.78rem;white-space:nowrap}
+  .sound input[type=range]{flex:none;width:60px}
+  .track{margin:2px 0 4px;font-size:.72rem}
+  .hud{gap:0 14px;font-size:.86rem;line-height:1.5}
+  .hud b{font-size:1rem;margin-left:4px}
+  .bar{width:80px;height:10px}
+  .gear{gap:4px;margin:6px 0 8px}
+  .gear li{max-width:100%;font-size:.76rem;padding:1px 9px 1px 6px;line-height:1.4}
+  .icon{width:18px;height:18px}
+  .main{gap:10px}
+  .panel{gap:8px}
+  .box{padding:10px}
+  .btn{min-height:44px}
+  .btns{gap:6px;margin-top:8px}
+  .btns .btn{padding:6px 4px;font-size:.9rem}
+  .btns.auto .btn{min-height:36px}
+  .boxhead .btn,.coachbtns .btn{min-height:36px}
+  .board{gap:3px;padding:4px}
+  .over{padding:16px 10px max(24px,env(safe-area-inset-bottom,0px))}
+  .dialog h2{font-size:1.6rem}
+  .dialog h3{font-size:1.1rem;margin-top:18px}
+  .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+  .card{padding:10px 8px}
+  .card .art{width:52px;height:52px}
+  .card strong{font-size:1.05rem}
+  .card span{font-size:.82rem}
+  .dialog .choose .btn{min-width:0;flex:1 1 140px}
+  .go .btn{min-height:48px}
+}
+/* 폰을 눕혔을 때: 판은 왼쪽, 조작은 오른쪽 */
+@media (orientation:landscape) and (max-height:520px) and (min-width:560px){
+  .wrap{padding-top:4px}
+  h1{font-size:1.1rem;margin:0}
+  .track{display:none}
+  .hud{font-size:.78rem}
+  .gear{margin:4px 0}
+  .main{grid-template-columns:minmax(0,calc(100vh - 150px)) minmax(0,1fr);gap:12px}
+  .btn{min-height:36px}
+  .box{padding:8px}
+}
