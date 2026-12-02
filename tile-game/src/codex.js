@@ -6,7 +6,7 @@ const Codex = (() => {
   try { for (const k of JSON.parse(localStorage.getItem(KEY)) || []) found.add(k); } catch (_) {}
 
   // 항목: key, 그림(art 또는 swatch), 꼬리표, 이름, 설명
-  const foes = boss => Object.entries(TYPES).filter(([, t]) => !!t.boss === boss).map(([id, t]) => {
+  const foes = kind => Object.entries(TYPES).filter(([, t]) => (t.boss ? 'boss' : t.elite ? 'elite' : 'normal') === kind).map(([id, t]) => {
     const home = ZONES.find(z => z.enemy === id);
     const hp = `체력 ${t.hp}${t.hpGrow ? ` (${CFG.bossEvery}웨이브마다 +${t.hpGrow})` : ''}`;
     return { key: `enemy:${id}`, art: id, name: t.name, tag: `${home ? `${home.name} 전용, ` : ''}${hp}, 공격 ${t.atk || '없음'}`, desc: t.desc };
@@ -23,8 +23,9 @@ const Codex = (() => {
     ...ZONES.map((z, k) => ({ key: `zone:${z.id}`, swatch: `stage swatch zone-${z.id}`, name: z.name, tag: ZONES[k + 1] ? `${z.from}~${ZONES[k + 1].from - 1}웨이브` : `${z.from}웨이브부터`, desc: z.desc }))
   ];
   const TABS = [
-    { name: '적', list: foes(false), note: '만나면 기록됩니다.' },
-    { name: '보스', list: foes(true), note: '만나면 기록됩니다.' },
+    { name: '적', list: foes('normal'), note: '만나면 기록됩니다.' },
+    { name: '엘리트', list: foes('elite'), note: '5웨이브마다 하나씩 나옵니다. 만나면 기록됩니다.' },
+    { name: '보스', list: foes('boss'), note: '만나면 기록됩니다.' },
     { name: '무기', list: weapons, note: '손에 넣으면 기록됩니다.' },
     { name: '유물', list: gearOf('relic'), note: '손에 넣으면 기록됩니다.' },
     { name: '패시브', list: gearOf('passive'), note: '손에 넣으면 기록됩니다.' },

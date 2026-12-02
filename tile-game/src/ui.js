@@ -46,7 +46,7 @@ function wearInfo(key) {
 const wearTag = (key, tag) => S.phase === 'play' && wearInfo(key).text ? `${tag}, ${wearInfo(key).text}` : tag;
 
 // 다음 적 차례에 옆에 있으면 때리는가
-const MELEE = { doll: () => true, soldier: () => true, umbra: () => true, mole: e => !e.under && e.timer < 1, spirit: () => true, chaser: () => true, slime: () => true, merc: () => true, ghost: e => e.ready, heavy: e => e.ready, golem: e => !e.charging, spider: () => true, knight: e => !e.aim && !e.rest };
+const MELEE = { rift: () => true, splitter: () => true, fragment: () => true, imp: () => true, lord: e => !e.aim, bulwark: () => true, chrono: () => true, doll: () => true, soldier: () => true, umbra: () => true, mole: e => !e.under && e.timer < 1, spirit: () => true, chaser: () => true, slime: () => true, merc: () => true, ghost: e => e.ready, heavy: e => e.ready, golem: e => !e.charging, spider: () => true, knight: e => !e.aim && !e.rest };
 const willStrike = e => !S.frozen && !jailed(e) && !!MELEE[e.type]?.(e);
 // 마법사는 2칸 안이면 마법을 쓴다. 정령을 부를 차례는 제외
 const willCast = e => !S.frozen && !jailed(e) && e.type === 'mage' && dist(e.pos, S.player) <= CFG.mageRange &&
@@ -98,7 +98,13 @@ function describe(i) {
   }
   const cage = S.jails.find(j => j.pos === i);
   if (cage) notes.push(`감옥 (적 차례 ${cage.turns}번). 갇힌 적은 움직이지도 공격하지도 못합니다. 이 칸은 무너지지 않습니다. 보스는 가둘 수 없습니다.`);
-  if (S.special[i]?.trap) notes.push(`함정 컨베이어입니다. 밟거나 실려 가면 피해 ${CFG.engineer.damage}. 한 번 터지면 사라집니다.`);
+  if (S.special[i]?.trap && S.special[i].type !== 'spike') notes.push(`함정 컨베이어입니다. 밟거나 실려 가면 피해 ${CFG.engineer.damage}. 한 번 터지면 사라집니다.`);
+  for (const o of S.enemies) {
+    if (o.type === 'lord' && o.aim?.[0] === i) notes.push('그림자 군주가 다음 차례에 순간이동해 올 칸입니다. 도착하자마자 벱니다.');
+    const bomb = (o.bombs || []).find(b => b.pos === i);
+    if (bomb) notes.push(`폭탄광의 폭탄. ${bomb.turns}번째 적 차례 뒤 십자로 터집니다. 피해 ${TYPES.mad.atk}.`);
+    else if ((o.bombs || []).some(b => boomCells(b.pos).includes(i))) notes.push(`폭탄광의 폭탄이 터질 범위입니다. 피해 ${TYPES.mad.atk}.`);
+  }
   if (S.enemies.some(o => o.mark === i)) notes.push(`고드름이 떨어질 칸입니다. 피해 ${CFG.icicle}.`);
   if (S.enemies.some(o => o.type === 'mole' && o.aim?.includes(i))) notes.push(`두더지가 튀어나올 칸입니다. 피해 ${TYPES.mole.atk}, 타일이 부서집니다.`);
   if (S.fuseAt !== null && blastCells(S.fuseAt).includes(i)) notes.push('이번 턴 끝에 터지는 화약통의 주변입니다.');
@@ -131,6 +137,8 @@ function statusChips() {
   const list = [], z = zone();
   if (S.over) list.push([`과부하 ${S.over}단계: 피해 ${CFG.overload[S.over].mult}배, 내구도 ${overCost(S.over)}`, '다음 공격에 적용됩니다.']);
   for (const [id, turns] of Object.entries(S.buffs)) list.push([`${BUFFS[id].name} ${turns}턴`, BUFFS[id].desc]);
+  if (S.drain > 0) list.push([`시간 도둑질: 걸음 -${S.drain}`, '시간도둑에게 맞아 이번 굴림의 걸음이 줄었습니다.']);
+  if (S.enemies.some(isElite)) list.push([`엘리트: ${S.enemies.filter(isElite).map(e => TYPES[e.type].name).join(', ')}`, '쓰러뜨려야 웨이브가 끝납니다. 처치하면 유물 보상이 한 번 더 나옵니다.']);
   if (JOBS[S.job].chests && !S.tutorial) list.push([`상자 ${S.chestCount}/${CFG.chest.max}`, '이번 웨이브에 나온 상자']);
   if (JOBS[S.job].morph && !S.tutorial) list.push([morphed() ? `괴물 ${S.morphLeft}턴: 피해 +${CFG.morph.atk}, 체력 +${CFG.morph.hp}` : `변신까지 ${Math.max(0, S.morphIn)}턴`, '4턴마다 빨간 괴물이 됩니다. 괴물일 때 핸드를 씁니다.']);
   if (!S.tutorial) {
@@ -232,6 +240,7 @@ function renderBoard() {
   for (const e of S.enemies) {
     if (e.aim) e.aim.forEach(i => danger.add(i));
     if (e.charging) neighbors(e.pos).forEach(i => danger.add(i));
+    for (const b of e.bombs || []) { boomCells(b.pos).forEach(i => danger.add(i)); blast.add(b.pos); }
   }
   S.bombs.forEach(b => blastCells(b.pos).forEach(i => blast.add(i)));
   if (S.fuseAt !== null) blastCells(S.fuseAt).forEach(i => blast.add(i));
@@ -254,7 +263,7 @@ function renderBoard() {
     const special = t > 0 ? S.special[i] : null;
     b.className = 'cell' + (t === 0 ? ' hole' : t === 1 ? ' cracked' : '') + (special ? ` sp-${special.type}` : '') +
       (S.beam?.includes(i) ? ' beamline' : '') + (warned ? ' warn' : '') + (targeting === 'supply' ? ' aimable' : '');
-    const e = enemyAt(i), a = allyAt(i), bomb = S.bombs.find(x => x.pos === i);
+    const e = enemyAt(i), a = allyAt(i), bomb = S.bombs.find(x => x.pos === i), thrown = S.enemies.flatMap(o => o.bombs || []).find(x => x.pos === i);
     let h = '';
     if (special?.type === 'belt') h += `<i class="mark belt" style="transform:rotate(${TURN[special.dir.join()]}deg)">${sprite('belt')}</i>`;
     if (special?.type === 'portal' || special?.type === 'spring') h += `<i class="mark">${sprite(special.type)}</i>`;
@@ -303,6 +312,7 @@ function renderBoard() {
     if (i === S.key) h += sprite(has('keyfinder') ? 'keywing' : 'key', e || a || i === S.player ? 'sprite corner' : 'sprite piece');
     if (S.discs.some(d => d.pos === i)) h += sprite('disc', 'sprite corner hover');
     if (bomb) h += sprite('bomb', e || a || i === S.player ? 'sprite corner' : 'sprite piece') + `<i class="fuse">${bomb.fuse}</i>`;
+    if (thrown) h += sprite('bomb', e || a || i === S.player ? 'sprite corner' : 'sprite piece') + `<i class="fuse">${thrown.turns}</i>`;
     b.innerHTML = h;
     b.setAttribute('aria-label', `${row(i) + 1}행 ${col(i) + 1}열 ${describe(i)}`);
   });
@@ -537,7 +547,7 @@ function overlayContent() {
     const cards = S.choices.map(id => id === 'zix'
       ? card('data-reward="zix"', 'coin', '보상', `${CFG.zix.emptyReward} ZIX$`, '상점에서 쓸 수 있습니다.')
       : itemCard(`data-reward="${id}"`, id)).join('');
-    return `<h2>${S.floor}웨이브 돌파</h2><p>하나를 고르세요.</p><div class="cards">${cards}</div><p><button class="btn" data-skip>받지 않기</button></p>`;
+    return `<h2>${S.bonusRound ? '엘리트 보상' : `${S.floor}웨이브 돌파`}</h2><p>${S.bonusRound ? '엘리트를 쓰러뜨렸습니다. 하나 더 고르세요.' : '하나를 고르세요.'}</p><div class="cards">${cards}</div><p><button class="btn" data-skip>받지 않기</button></p>`;
   }
   if (S.phase === 'discard') {
     const item = ITEMS[S.pending], cards = held(item.type).map(id => itemCard(`data-discard="${id}"`, id, '버리기')).join('');

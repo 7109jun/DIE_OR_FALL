@@ -33,6 +33,8 @@ const CFG = {
   cloneCount: 2, cloneHp: 6, cloneDamage: 1, cloneMistake: 0.25, cloneGuardGap: 3,
   magnetEvery: 2, magnetPush: 2, magnetPull: 4,
   // 슬라임은 slimeMax마리까지 갈라진다. 전기톱의 기사는 chainsawEvery 웨이브마다, summonEvery 턴마다 용병을 부른다
+  // 엘리트: from 웨이브부터 every 웨이브마다 하나가 나오고, 쓰러뜨려야 웨이브가 끝납니다. 처치하면 유물 보상이 한 번 더 나옵니다
+  elite: { from: 3, every: 5, fragmentMax: 6, spikeMax: 6, spikeRange: 3, fuse: 3, bombMax: 3, bombSelf: 4, callEvery: 2, impMax: 4, impCall: 2, drain: 2, drainMax: 6, chronoSteps: 2, riftCracks: 2 },
   slimeMax: 4, chainsawEvery: 30, summonEvery: 2, mercMax: 4,
   // 구역 패시브: 얼음 동굴(limit턴 동안 처치가 없으면 turns턴 동결), 팩토리(every턴마다 화약통 폭발), 저주받은 곳(every턴마다 적 자리 섞기)
   frost: { limit: 10, turns: 3 }, factory: { every: 4 }, shuffle: { every: 2 },
@@ -62,11 +64,11 @@ const CFG = {
   // 그림자왕: 빔 beamTurns턴, 구체 발사 volleys턴을 번갈아 한다
   shadow: { pillars: 8, beamTurns: 4, volleys: 4, orbDamage: 2 },
   // from 웨이브부터 Dark ZIX$를 얻는다 (30으로 올리면 후반 전용 재화가 된다)
-  dark: { from: 1, kill: 1, boss: 10 },
+  dark: { from: 1, kill: 1, elite: 5, boss: 10 },
   burgerRate: 0.7, vitalBonus: 5, eyeDice: 4,
   witchTurns: 3, witchPower: 2, witchRange: 1,
   limit: { relic: { equip: 4, hold: 5 }, passive: { equip: 3, hold: 5 } },
-  zix: { kill: 10, boss: 100, magnet: 1.5, emptyReward: 50 },
+  zix: { kill: 10, elite: 40, boss: 100, magnet: 1.5, emptyReward: 50 },
   price: { weapon: 200, upgrade: [150, 250] },
   supplySlots: 3, dropChance: 0.12,
   bombDamage: 4, boltDamage: 5, fireDamage: 2, fireTurns: 2
@@ -91,6 +93,17 @@ const TYPES = {
   flamer: { name:'화염방사기', hp:3, hpGrow:1, atk:2, desc:'3칸 안의 일직선에 서면 조준하고 다음 차례에 불을 뿜습니다. 불길이 남습니다. 불에 타지 않습니다.' },
   bomber: { name:'폭파달인', boss:true, hp:150, hpGrow:0, atk:3, desc:'매 턴 십자 모양의 폭탄을 2곳에 예고합니다. 자기 폭탄에 휘말리면 피해 10을 입습니다. 싸우는 동안 바닥은 폭탄으로만 부서집니다.' },
   shadow: { name:'그림자왕', boss:true, hp:40, hpGrow:0, atk:3, desc:'회전하는 빔(피해 3)과, 8자로 움직이며 쏘는 구체 6개(피해 2)를 번갈아 씁니다.' },
+  // 엘리트: 5웨이브마다 하나 (보스 사이)
+  rift:     { name:'균열 거인',   elite:true, hp:10, hpGrow:3, atk:4, desc:'걸어간 자리의 타일을 두 단계 부숴 구멍으로 만듭니다. 옆에 있으면 때립니다.' },
+  splitter: { name:'분열체',     elite:true, hp:10, hpGrow:3, atk:3, desc:'맞고도 살아남으면 남은 체력의 절반을 떼어 분열 조각을 만듭니다. 본체가 쓰러지면 조각도 사라집니다.' },
+  lord:     { name:'그림자 군주', elite:true, hp:10, hpGrow:3, atk:4, desc:'두 턴을 걷고 다음 턴에 예고한 칸으로 순간이동해 바로 벱니다. 예고된 칸은 붉게 표시됩니다.' },
+  trapper:  { name:'함정술사',   elite:true, hp:10, hpGrow:3, atk:0, desc:'공격하지 않고 거리를 벌립니다. 매 턴 내 주변 3칸 안에 가시를 깝니다. 밟으면 피해 5. 적은 밟아도 멀쩡합니다.' },
+  bulwark:  { name:'방패병장',   elite:true, hp:12, hpGrow:3, atk:4, desc:'정면의 무기 공격을 막습니다. 방패는 내가 있는 쪽을 향합니다. 옆이나 뒤에서 치거나 밀고 당기는 무기를 쓰세요.' },
+  mad:      { name:'폭탄광',     elite:true, hp:10, hpGrow:3, atk:3, desc:'거리를 두고 폭탄을 던집니다. 3턴 뒤 십자로 터집니다. 자기 폭탄에 휘말리면 피해 4를 입습니다.' },
+  caller:   { name:'소환사',     elite:true, hp:10, hpGrow:3, atk:0, desc:'공격하지 않고 거리를 벌립니다. 2턴마다 졸개 둘을 부릅니다. 졸개가 있는 동안에는 피해를 받지 않습니다.' },
+  chrono:   { name:'시간도둑',   elite:true, hp:10, hpGrow:3, atk:2, desc:'한 턴에 두 칸을 움직입니다. 맞으면 다음 굴림의 걸음이 2 줄어듭니다. 겹치면 최대 6.' },
+  fragment: { name:'분열 조각',   hp:1, hpGrow:0, atk:2, desc:'분열체에게서 떨어져 나왔습니다. 쓰러뜨려도 처치로 세지 않습니다.' },
+  imp:      { name:'졸개',       hp:2, hpGrow:0, atk:2, desc:'소환사가 부른 졸개입니다. 모두 쓰러뜨려야 소환사에게 피해를 줄 수 있습니다.' },
   // 구역 전용 적
   icemaker: { name:'고드름 제작자', hp:3, hpGrow:1, atk:2, desc:'거리를 벌리며 턴마다 고드름 하나를 예고한 칸에 떨어뜨립니다. 다른 적도 맞습니다.' },
   engineer: { name:'기술자',       hp:3, hpGrow:1, atk:0, desc:'공격하지 않습니다. 턴마다 컨베이어 9개의 방향을 바꾸고, 3턴마다 함정 컨베이어(피해 5)를 놓습니다.' },
@@ -102,6 +115,8 @@ const TYPES = {
 
 // 보스가 나오는 순서
 const BOSSES = ['golem', 'spider', 'knight', 'bomber', 'shadow'];
+// 엘리트가 나오는 순서
+const ELITES = ['rift', 'splitter', 'lord', 'trapper', 'bulwark', 'mad', 'caller', 'chrono'];
 
 const TILES = {
   ice:    { name:'얼음',     desc:'들어서면 가던 방향으로 한 칸 더 갑니다. 나는 구멍 앞에서 멈추지만, 밀려난 적은 빠집니다.' },
@@ -109,6 +124,7 @@ const TILES = {
   glass:  { name:'유리',     desc:'한 번만 무너져도 구멍이 됩니다.' },
   barrel: { name:'화약통',   desc:'때리면 터져 주변 8칸 중 2칸의 타일을 한 단계 부수고, 그 위에 피해 3을 줍니다.' },
   spring: { name:'도약판',   desc:'들어서면 가던 방향으로 2칸 앞에 뛰어내립니다.' },
+  spike:  { name:'가시 함정', desc:'함정술사가 깐 가시입니다. 밟으면 피해 5, 한 번 터지면 사라집니다. 적은 밟아도 멀쩡합니다.' },
   belt:   { name:'컨베이어', desc:'턴이 끝나면 화살표 방향으로 한 칸 밀립니다. 구멍으로도 밀립니다.' }
 };
 

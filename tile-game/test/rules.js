@@ -342,6 +342,76 @@ test('엔딩: 무한 모드는 보상부터 이어짐', () => { wonAt(50); goEnd
 test('엔딩: 끝내기', () => { wonAt(50); finishRun(); assert(S.phase === 'done'); goEndless(); nextWave(); assert(S.phase === 'done' && S.floor === 50 && !S.endless); });
 test('엔딩: 다른 때의 선택은 무시', () => { arena(); goEndless(); finishRun(); assert(S.phase === 'play' && !S.endless); });
 test('엔딩: 새 판은 무한 모드가 아님', () => { wonAt(50); goEndless(); newGame(); assert(!S.endless); wonAt(50); assert.equal(S.phase, 'ending'); });
+// ───── 엘리트 ─────
+const eliteArena = type => { arena(); S.floor = 3; S.tiles.fill(2); const e = put(type, 10); S.path = [snapshot()]; return e; };
+test('엘리트 층: 3, 8, 13웨이브에 순서대로 하나', () => {
+  assert(isEliteFloor(3) && isEliteFloor(8) && isEliteFloor(13) && !isEliteFloor(5) && !isEliteFloor(4) && !isEliteFloor(10));
+  assert.deepEqual([3, 8, 13, 18, 23, 28, 33, 38].map(f => eliteType(f)), ELITES);
+  for (let k = 0; k < 40; k++) { newGame(); S.floor = 8; newFloor(); assert.equal(S.enemies.filter(isElite).length, 1); assert.equal(S.enemies.find(isElite).type, 'splitter'); }
+  newGame(); S.floor = 5; newFloor(); assert(!S.enemies.some(isElite));
+});
+test('엘리트가 있으면 웨이브가 끝나지 않는다', () => {
+  const e = eliteArena('rift'); S.kills = CFG.goal; S.hasKey = true; assert(!waveWon());
+  kill(e, 'weapon'); assert(waveWon());
+});
+test('엘리트 처치 시 보상이 한 번 더', () => {
+  const e = eliteArena('rift'); S.kills = CFG.goal - 1; S.hasKey = true; kill(e, 'weapon');
+  assert.equal(S.eliteBonus, 1); assert(checkClear()); assert.equal(S.phase, 'reward'); assert(!S.bonusRound);
+  takeReward(S.choices[0]); if (S.phase === 'discard') cancelDiscard();
+  if (S.phase === 'reward') { assert(S.bonusRound && S.choices.length > 0 && S.eliteBonus === 0); skipReward(); }
+  assert.equal(S.phase, 'camp'); assert.equal(S.eliteBonus, 0);
+});
+test('균열 거인은 지나간 자리를 구멍으로 만든다', () => {
+  const e = eliteArena('rift'); S.player = 38; const from = e.pos; ACT.rift(e);
+  assert.notEqual(e.pos, from); assert.equal(S.tiles[from], 0);
+});
+test('분열체는 맞고 살아남으면 절반을 떼어 조각을 만든다', () => {
+  const e = eliteArena('splitter'); e.hp = e.maxHp = 10; hurt(e, 2, 'weapon');
+  const f = S.enemies.filter(o => o.type === 'fragment');
+  assert.equal(f.length, 1); assert.equal(e.hp + f[0].hp, 8); assert(f[0].hp >= 1 && f[0].owner === e.id);
+  kill(e, 'weapon'); assert(!S.enemies.some(o => o.type === 'fragment')); assert.equal(S.kills, 1);
+});
+test('분열 조각은 한도까지만', () => { const e = eliteArena('splitter'); e.hp = e.maxHp = 999; for (let k = 0; k < 20; k++) { S.tiles.fill(2); hurt(e, 1, 'weapon'); } assert(S.enemies.filter(o => o.type === 'fragment').length <= CFG.elite.fragmentMax); });
+test('그림자 군주: 예고 뒤 순간이동해 벤다', () => {
+  const e = eliteArena('lord'); e.pos = 0; S.player = 40; S.path = [snapshot()]; S.hp = S.maxHp = 10;
+  end(); assert(!e.aim); end(); assert(e.aim && e.aim.length === 1); const to = e.aim[0]; assert(dist(to, S.player) === 1);
+  end(); assert.equal(e.pos, to); assert(S.hp < 10);
+});
+test('함정술사는 가시를 깔고 밟으면 피해', () => {
+  const e = eliteArena('trapper'); e.pos = 0; S.player = 40; S.path = [snapshot()]; end();
+  const spikes = all().filter(i => S.special[i]?.type === 'spike'); assert.equal(spikes.length, 1);
+  assert(dist(spikes[0], 40) <= CFG.elite.spikeRange);
+  S.hp = 10; S.player = 40; assert(snap(spikes[0])); assert(!S.special[spikes[0]]);
+  for (let k = 0; k < 20; k++) { S.player = 40; S.path = [snapshot()]; end(); } assert(all().filter(i => S.special[i]?.type === 'spike').length <= CFG.elite.spikeMax);
+});
+test('방패병장은 정면 공격을 막는다', () => {
+  arena(); S.tiles.fill(2); S.floor = 3; const e = put('bulwark', 25); e.face = [0, -1]; S.player = 24; const hp = e.hp; attack(e); assert.equal(e.hp, hp);
+  e.face = [0, 1]; attack(e); assert(e.hp < hp);
+});
+test('폭탄광: 3턴 뒤 십자로 터진다', () => {
+  const e = eliteArena('mad'); e.pos = 0; S.player = 40; S.path = [snapshot()]; end();
+  assert.equal(e.bombs.length, 1); const at = e.bombs[0].pos; assert.equal(e.bombs[0].turns, CFG.elite.fuse);
+  S.player = at === 40 ? 41 : 40; S.hp = S.maxHp = 10; S.tiles[at] = 2; e.bombs[0].turns = 1;
+  const before = S.tiles[at]; S.player = at; S.path = [snapshot()]; end(); assert(S.hp < 10 || S.tiles[at] < before);
+  e.hp = 3; e.bombs = [{ pos: e.pos, turns: 1 }]; end(); assert(!S.enemies.includes(e));
+});
+test('소환사: 졸개가 있으면 피해를 받지 않고, 쓰러지면 졸개가 사라진다', () => {
+  const e = eliteArena('caller'); e.pos = 0; S.player = 40; S.path = [snapshot()]; end(); end();
+  const imps = S.enemies.filter(o => o.type === 'imp'); assert(imps.length >= 1 && imps.length <= CFG.elite.impMax);
+  const hp = e.hp; hurt(e, 3, 'weapon'); assert.equal(e.hp, hp);
+  for (const i of imps) kill(i, 'weapon'); assert.equal(S.kills, imps.length);
+  hurt(e, 3, 'weapon'); assert.equal(e.hp, hp - 3);
+  end(); end(); assert(S.enemies.some(o => o.type === 'imp')); kill(e, 'weapon'); assert(!S.enemies.some(o => o.type === 'imp'));
+});
+test('시간도둑: 맞으면 다음 굴림의 걸음이 줄고 최대 6', () => {
+  const e = eliteArena('chrono'); e.pos = 25; S.player = 24; S.hp = S.maxHp = 10; S.path = [snapshot()]; end();
+  assert.equal(S.drain, CFG.elite.drain); assert.equal(rolledSteps(7), Math.max(1, stepsFrom(7) - CFG.elite.drain));
+  S.drain = 5; S.enemies = [e]; e.pos = 25; S.player = 24; S.hp = 10; ready(); S.warn = []; endTurn(); assert(S.drain <= CFG.elite.drainMax);
+  S.enemies = []; S.player = 24; ready(); S.warn = []; endTurn(); assert.equal(S.drain, 0);
+});
+test('엘리트는 가둘 수 없고 구멍에 빠져도 죽지 않는다', () => {
+  const e = eliteArena('rift'); e.pos = 20; S.tiles[20] = 1; damageTile(20); assert(S.enemies.includes(e)); assert(S.tiles[e.pos] > 0);
+});
 console.log('rules passed', count);
 
 // 자동 플레이
@@ -419,7 +489,8 @@ function check(w) {
   if (S.enemies.some(e => !flyer(e) && S.tiles[e.pos] <= 0)) bad.add(w + ': enemy floating');
   if (S.enemies.some(e => e.type === 'umbra' && !S.enemies.some(m => m.id === e.owner && m.type === 'soldier'))) bad.add(w + ': orphan umbra');
   if (S.enemies.some(e => e.under && (e.type !== 'mole' || !e.aim))) bad.add(w + ': buried');
-  if (all().filter(i => S.special[i]?.trap).length > CFG.engineer.max) bad.add(w + ': belt traps');
+  if (all().filter(i => S.special[i]?.trap && S.special[i].type !== 'spike').length > CFG.engineer.max) bad.add(w + ': belt traps');
+  if (all().filter(i => S.special[i]?.type === 'spike').length > CFG.elite.spikeMax) bad.add(w + ': spikes');
   if (Object.entries(S.special).some(([i, s]) => s.type === 'belt' && offset(+i, ...s.dir) < 0)) bad.add(w + ': belt off board');
   const kinds = k => S.allies.filter(a => a.kind === k).length;
   if (S.allies.some(a => S.tiles[a.pos] <= 0 && !gearHas(a, 'wings'))) bad.add(w + ': ally on hole');
@@ -453,7 +524,7 @@ for (let run = 0; run < st.runs; run++) {
   if (run % 5 < 2) { for (const id of run % 5 ? ['clone', 'turret', 'lodestone'] : ['clone', 'turret']) { S.items.push(id); setEquip(id, true); } }
   if (run % 10 === 0) { S.floor = 29; newFloor(); S.weapons.sword = 2; }
   if (run % 10 === 3) { S.floor = run % 20 === 3 ? 20 : 25; newFloor(); S.weapons.sword = 2; }
-  if (run % 10 >= 4) { S.floor = [6, 11, 16, 26, 41, 49][run % 6]; newFloor(); for (const f in WEAPONS) if (Math.random() < .5) S.weapons[f] = rand(WEAPONS[f].tiers.length); const f = pick(Object.keys(S.weapons)); S.weapons[f] = WEAPONS[f].tiers.length - 1; equipWeapon(f); S.path = [snapshot()]; }
+  if (run % 10 >= 4) { S.floor = [3, 6, 8, 11, 13, 16, 18, 23, 26, 28, 33, 38, 41, 49][run % 14]; newFloor(); for (const f in WEAPONS) if (Math.random() < .5) S.weapons[f] = rand(WEAPONS[f].tiers.length); const f = pick(Object.keys(S.weapons)); S.weapons[f] = WEAPONS[f].tiers.length - 1; equipWeapon(f); S.path = [snapshot()]; }
   if (run % 4 === 1) { for (const id of (run % 8 === 1 ? ['revenge', 'keyfinder'] : ['bloodsword'])) { S.items.push(id); setEquip(id, true); } }
   // 새 장비를 아무렇게나 써 본다
   const extras = () => {

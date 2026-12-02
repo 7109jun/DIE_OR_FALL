@@ -362,3 +362,4 @@ body{-webkit-text-size-adjust:100%}
   .btn{min-height:36px}
   .box{padding:8px}
 }
+.cell.sp-spike{background-image:linear-gradient(135deg,transparent 40%,rgba(120,40,40,.18) 41% 60%,transparent 61%)}
