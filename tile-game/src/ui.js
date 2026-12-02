@@ -67,6 +67,8 @@ function describeAlly(a) {
   if (a.kind === 'barricade') return `바리케이드 (체력 ${a.hp}/${a.maxHp}). 길을 막고 턴마다 체력이 ${CFG.barricadeDecay} 줄어듭니다. 앞을 가로막힌 적은 바리케이드를 때립니다.`;
   if (a.kind === 'turret') return `터렛 (체력 ${a.hp}/${a.maxHp}). ${CFG.turretRange}칸 안의 가장 가까운 적에게 ${S.turretUp ? '매 턴' : `${CFG.turretEvery}턴마다`} 피해 ${CFG.turretDamage}.`;
   if (a.kind === 'clone') return `분신 ${a.n + 1} (체력 ${a.hp}/${a.maxHp}, ${gearNames(a.n)}). 스스로 움직여 싸웁니다. 밟으면 자리를 바꿉니다.`;
+  if (a.kind === 'larry') return `해골 래리 (체력 ${a.hp}/${a.maxHp}, 4x2칸). 움직이지 않습니다. ${CFG.necro.larry.every}턴마다 해골 병사를 부르고 ${CFG.necro.larry.hitEvery}턴마다 곁의 적에게 피해 ${CFG.necro.larry.hit}을 줍니다.`;
+  if (a.kind === 'king') return `해골왕 (체력 ${a.hp}/${a.maxHp}). 움직이지 않고 싸우지 않습니다. 매 턴 해골 병사를 부릅니다. 쓰러지면 부하가 모두 사라지고 ${CFG.necro.king.revive}턴 뒤에 다시 일어납니다.`;
   if (a.kind === 'skeleton') return `해골 병사 (체력 ${a.hp}). 적에게 피해 ${CFG.skeletonAtk}을 줍니다. 밟으면 자리를 바꿉니다.`;
   return `좀비 (체력 ${a.hp}). 적에게 피해 ${CFG.zombieAtk}을 줍니다. 밟으면 자리를 바꿉니다.`;
 }
@@ -131,6 +133,11 @@ function statusChips() {
   for (const [id, turns] of Object.entries(S.buffs)) list.push([`${BUFFS[id].name} ${turns}턴`, BUFFS[id].desc]);
   if (JOBS[S.job].chests && !S.tutorial) list.push([`상자 ${S.chestCount}/${CFG.chest.max}`, '이번 웨이브에 나온 상자']);
   if (JOBS[S.job].morph && !S.tutorial) list.push([morphed() ? `괴물 ${S.morphLeft}턴: 피해 +${CFG.morph.atk}, 체력 +${CFG.morph.hp}` : `변신까지 ${Math.max(0, S.morphIn)}턴`, '4턴마다 빨간 괴물이 됩니다. 괴물일 때 핸드를 씁니다.']);
+  if (!S.tutorial) {
+    const m = Daily.current();
+    list.push([`오늘의 도전: ${m.text} (${Math.min(m.value, missionProgress(m))}/${m.value}) 보상 ${rewardName(m.reward)}`, `${Daily.minutesLeft()}분 뒤 바뀝니다. 깨면 바로 다음 도전이 나옵니다.`]);
+  }
+  if (has('necromancer')) list.push([`영혼 ${souls()}개${S.revives ? `, 부활권 ${S.revives}` : ''}`, '적이 쓰러질 때마다 영혼을 얻습니다. 해골 병사 보급품은 6턴마다 받습니다.']);
   if (S.curse) list.push([`${curse().name} ${S.curse.turns}턴: ${curse().desc}`, '저주의 턴']);
   if (z === 'ice' && !S.tutorial) list.push([iced() ? `동결 ${S.chill}턴` : `동결까지 ${CFG.frost.limit - S.idle}턴`, zoneOf().desc]);
   if (z === 'factory') {
@@ -210,7 +217,7 @@ function renderLoadout() {
     group('유물', items('relic'), equipLimit('relic')) + group('패시브', items('passive'), equipLimit('passive'));
 }
 
-const ALLY_ART = { zombie: 'zombie', turret: 'turret', clone: 'clone', barricade: 'barricade', skeleton: 'skeleton' };
+const ALLY_ART = { zombie: 'zombie', turret: 'turret', clone: 'clone', barricade: 'barricade', skeleton: 'skeleton', larry: 'larry', king: 'king' };
 
 function renderBoard() {
   const targeting = S.mode?.type;
@@ -270,9 +277,9 @@ function renderBoard() {
     if (ice.has(i)) h += `<i class="icicle">${sprite('icicle')}</i>`;
     if (i === S.player && flying()) h += sprite('wings', 'sprite wingsback', 'data-unit="player"');
     if (i === S.player) h += (S.guard ? '<i class="guard"></i>' : '') + sprite(morphed() ? 'beast' : JOBS[S.job].icon, `sprite piece${S.slate ? ' stoned' : S.witch > 0 ? ' boosted' : ''}`, 'data-unit="player"');
-    if (a) {
+    if (a && (!a.cells || a.pos === i)) {
       if (gearHas(a, 'wings')) h += sprite('wings', 'sprite wingsback', `data-unit="${a.id}"`);
-      h += sprite(ALLY_ART[a.kind], 'sprite piece', `data-unit="${a.id}"`) + `<i class="num ally">${a.hp}</i>`;
+      h += sprite(ALLY_ART[a.kind], a.cells ? 'sprite piece big' : 'sprite piece', `data-unit="${a.id}"`) + `<i class="num ally">${a.hp}</i>`;
       if (a.kind === 'clone') h += `<i class="tag">${a.n + 1}</i>`;
       if (a.kind === 'turret' && S.turretUp) h += '<i class="tag up">UP</i>';
     }
@@ -343,6 +350,10 @@ function renderControls() {
     ['mend', has('turret') && !!t, S.cd.mend > 0 ? `터렛 수리 (${S.cd.mend}턴 뒤)` : `터렛 수리 ${CFG.turretMendCost} ZIX$ (P)`, canMend()],
     ['upgrade', has('turret') && !S.turretUp, `터렛 업그레이드 ${CFG.turretUpCost} ZIX$ (U)`, canUpgradeTurret()],
     ['clone', equipped('clone') || innate('clone'), S.cd.clone > 0 ? `분신 (${S.cd.clone}턴 뒤)` : '분신 (N)', canClone()],
+    ['soulheal', has('necromancer'), `영혼 회복 -${CFG.necro.heal.cost} (Y)`, canSoulHeal()],
+    ['soulrevive', has('necromancer'), `부활권 만들기 -${CFG.necro.revive.cost}${S.revives ? ` (보유 ${S.revives})` : ''}`, canSoulRevive()],
+    ['larry', has('necromancer'), larry() ? '래리 (불러 둠)' : `래리 부르기 -${CFG.necro.larry.cost}`, canLarry()],
+    ['king', has('necromancer'), king() ? '해골왕 (불러 둠)' : S.kingRevive ? `해골왕 (${S.kingRevive.turns}턴 뒤)` : `해골왕 부르기 -${CFG.necro.king.cost}`, canKing()],
     ['hand', morphed(), S.handed ? '핸드 (사용함)' : '핸드: 적을 끌어오기 (L)', canHand()],
     ['trap', ...worth('trap', '덫 설치', 'X', trapSpots().length > 0, S.cd.trap).slice(1)],
     ['hook', ...worth('hook', '갈고리', 'H', hookTargets().length > 0, S.cd.hook).slice(1)],
@@ -395,7 +406,11 @@ function renderControls() {
 function card(attr, icon, tag, name, desc, extra = '') {
   return `<button class="card ${extra}" ${attr}>${sprite(icon, 'sprite art')}<small>${tag}</small><strong>${name}</strong><span>${desc}</span></button>`;
 }
-const itemCard = (attr, id, tag, extra) => card(attr, ITEMS[id].icon, tag || KIND[ITEMS[id].type], ITEMS[id].name, ITEMS[id].desc, extra);
+// 유물 카드 아래에는 마스터리 진행을 적는다
+const masteryLine = id => ITEMS[id].type !== 'relic' ? '' : Mastery.done(id)
+  ? `<i class="mast done">마스터 달성: 내구도 +${CFG.mastery.durability}${CFG.cooldown[id] ? `, 쿨타임 -${CFG.mastery.cooldown}턴` : ''}</i>`
+  : `<i class="mast">마스터리: 사용 ${Mastery.count('uses', id)}/${CFG.mastery.uses} 또는 처치 ${Mastery.count('kills', id)}/${CFG.mastery.kills}</i>`;
+const itemCard = (attr, id, tag, extra) => card(attr, ITEMS[id].icon, tag || KIND[ITEMS[id].type], mastered(id) ? `${ITEMS[id].name} ★` : ITEMS[id].name, ITEMS[id].desc + masteryLine(id), extra);
 
 function inventorySection(type) {
   const list = held(type), limit = { equip: equipLimit(type), hold: holdLimit(type) };
@@ -404,6 +419,18 @@ function inventorySection(type) {
     id, wearTag(id, id === 'bloodsword' && equipped(id) && !canToggle(id) ? '공격한 턴에는 해제 불가' : id === 'wings' && S.phase === 'play' && !wingsFree() ? (equipped(id) ? '날기 전, 바닥 위에서만 해제' : '굴리기 전에만 장착') : equipped(id) ? '장착 중' : '보관 중'), equipped(id) ? 'on' : '')).join('');
   return `<h3>${KIND[type]} <em>장착 ${worn(type).length}/${limit.equip}, 소지 ${list.length}/${limit.hold}</em></h3>` +
     (cards ? `<div class="cards">${cards}</div>` : '<p class="none">아직 없습니다.</p>');
+}
+
+// 일일 도전으로 받은 업그레이드권: 쓸 수 있는 무기를 카드로 보여 준다
+function ticketSection(kind) {
+  const n = S.tickets?.[kind] || 0;
+  if (!n) return '';
+  const name = kind === 'master' ? '마스터 업그레이드권' : '주 무기 업그레이드권';
+  const cards = Object.entries(WEAPONS).filter(([id]) => canTicket(kind, id)).map(([id, w]) => {
+    const from = w.tiers[S.weapons[id]], to = w.tiers[S.weapons[id] + 1];
+    return card(`data-ticket="${kind}:${id}"`, to.icon, `${name} 1장 사용`, `${from.name} → ${to.name}`, to.desc);
+  }).join('');
+  return `<h3>${name} <em>${n}장 보유</em></h3>` + (cards ? `<div class="cards">${cards}</div>` : `<p class="none">${kind === 'master' ? '상점 등급을 끝까지 올린 무기가 없습니다.' : '올릴 수 있는 무기가 없습니다.'}</p>`);
 }
 
 function shopSection() {
@@ -419,7 +446,8 @@ function shopSection() {
     card(`data-supplybuy="${id}" ${S.zix < s.price || full ? 'disabled' : ''}`, s.icon, `${s.price} ZIX$`, s.name, s.desc)).join('');
   const sides = Object.entries(SIDEARMS).filter(([id]) => !S.sidearms.includes(id)).map(([id, w]) =>
     card(`data-sidebuy="${id}" ${S.zix < w.price ? 'disabled' : ''}`, w.icon, `${w.price} ZIX$`, w.name, w.desc)).join('');
-  return `<h3>상점: 무기</h3><div class="cards">${weapons || '<p class="none">모두 샀습니다.</p>'}</div>` +
+  const tickets = ticketSection('upgrade');
+  return tickets + `<h3>상점: 무기</h3><div class="cards">${weapons || '<p class="none">모두 샀습니다.</p>'}</div>` +
     `<h3>상점: 보조 무기</h3><div class="cards">${sides || '<p class="none">모두 샀습니다.</p>'}</div>` +
     `<h3>상점: 보급품 <em>소지 ${S.supplies.length}/${supplySlots()}</em></h3><div class="cards">${supplies}</div>` +
     `<p class="darkentry"><button class="btn darkbtn" data-darkopen>${sprite('darkcoin', 'sprite icon')}Dark ZIX$ 상점</button></p>`;
@@ -437,6 +465,7 @@ function darkContent() {
     return card(`data-master="${id}" ${canMaster(id) ? '' : 'disabled'}`, tier.icon, tag, `${base.name} → ${tier.name}`, tier.desc, done ? 'on' : '');
   }).join('');
   return `<h2>Dark ZIX$ 상점</h2><p><b>${S.dark} Dark ZIX$</b>, <b>${S.zix} ZIX$</b>. Dark ZIX$는 주 무기로 직접 쓰러뜨린 적만 줍니다. 일반 적 ${CFG.dark.kill}, 보스 ${CFG.dark.boss}.</p>` +
+    ticketSection('master') +
     `<h3>마스터 무기 <em>상점 등급을 끝까지 올려야 합니다</em></h3><div class="cards">${masters}</div>` +
     `<h3>한도와 체력</h3><div class="cards">${cards}</div><p class="go"><button class="btn primary" data-darkclose>정비로 돌아가기</button></p>`;
 }
@@ -480,7 +509,8 @@ const weaponSection = () => {
 function overlayContent() {
   if (choosing()) {
     const cards = Object.entries(JOBS).map(([id, j]) => card(`data-job="${id}"`, j.icon, `체력 ${CFG.maxHp + j.hp}`, j.name, j.desc)).join('');
-    return `<h2>직업 선택</h2><p>이번 판이 끝날 때까지 바꿀 수 없습니다.</p><div class="cards jobs">${cards}</div>` +
+    const daily = Daily.current();
+    return `<h2>직업 선택</h2><p>이번 판이 끝날 때까지 바꿀 수 없습니다.</p><p class="dailyline"><b>오늘의 도전</b> ${daily.text}, 보상 ${rewardName(daily.reward)} (${Daily.minutesLeft()}분 뒤 바뀜)</p><div class="cards jobs">${cards}</div>` +
       '<p class="choose"><button class="btn" data-codex>도감 (I)</button></p>';
   }
   if (asking()) {
@@ -671,7 +701,7 @@ for (let i = 0; i < CELLS; i++) {
   $('board').appendChild(b);
 }
 
-const BUTTONS = { overload: cycleOver, side: toggleSide, turret: toggleTurret, mend: mendTurret, upgrade: upgradeTurret, clone: summonClones, trap: toggleTrap, swap: openGear, roll, bonus: rollBonus, undo, end: endTurn, hook: toggleHook, hand: useHand, eye: useEye, witch: drinkWitch, hourglass: useHourglass, shield: useShield, burger: eatBurger };
+const BUTTONS = { overload: cycleOver, side: toggleSide, turret: toggleTurret, mend: mendTurret, upgrade: upgradeTurret, clone: summonClones, trap: toggleTrap, swap: openGear, roll, bonus: rollBonus, undo, end: endTurn, hook: toggleHook, hand: useHand, soulheal: soulHeal, soulrevive: soulRevive, larry: summonLarry, king: summonKing, eye: useEye, witch: drinkWitch, hourglass: useHourglass, shield: useShield, burger: eatBurger };
 for (const [id, fn] of Object.entries(BUTTONS)) {
   $(id).addEventListener('click', ev => { if (ev.detail > 0) $(id).blur(); act(fn); });
 }
@@ -700,7 +730,7 @@ const DIALOG = {
   repairgear: repairGear, unrepair: () => { S.mode = null; emit('select'); },
   endless: choose(goEndless), finish: choose(finishRun),
   resume: () => { resumeFrom = null; emit('select'); if (S.phase === 'ending') setTimeout(playEnding); }, restart: () => { resumeFrom = null; newRun(); },
-  sidebuy: buySide, side: equipSide, darkbuy: buyDark, master: buyMaster,
+  sidebuy: buySide, side: equipSide, darkbuy: buyDark, master: buyMaster, ticket: v => useTicket(...v.split(':')),
   darkopen: () => { darkOpen = true; emit('select'); }, darkclose: () => { darkOpen = false; emit('select'); }
 };
 $('dialog').addEventListener('click', ev => {
@@ -722,7 +752,7 @@ $('dialog').addEventListener('change', ev => {
 const MOVES = { ArrowUp:[-1,0], ArrowDown:[1,0], ArrowLeft:[0,-1], ArrowRight:[0,1], KeyW:[-1,0], KeyS:[1,0], KeyA:[0,-1], KeyD:[0,1] };
 const HOTKEYS = {
   KeyX: toggleTrap, KeyR: rollBonus, KeyZ: undo, KeyH: toggleHook, KeyG: useEye, KeyV: drinkWitch, KeyT: useHourglass, KeyF: useShield, KeyC: eatBurger,
-  KeyO: cycleOver, KeyJ: toggleSide, KeyQ: toggleTurret, KeyP: mendTurret, KeyU: upgradeTurret, KeyN: summonClones, KeyL: useHand,
+  KeyO: cycleOver, KeyJ: toggleSide, KeyQ: toggleTurret, KeyP: mendTurret, KeyU: upgradeTurret, KeyN: summonClones, KeyY: soulHeal, KeyL: useHand,
   Digit1: () => selectSupply(0), Digit2: () => selectSupply(1), Digit3: () => selectSupply(2), Digit4: () => selectSupply(3), Digit5: () => selectSupply(4)
 };
 // 효과음과 음악 설정

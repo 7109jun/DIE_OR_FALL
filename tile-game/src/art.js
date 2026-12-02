@@ -132,6 +132,10 @@ const ART = {
   shifter: ['...kkkkkk...','..kmmmmmmk..','.kmrrrrrrmk.','..kssssssk..','..kskssksk..','..kssssssk..','.kkrrrrrrkk.','krrrrrrrrrkw','ksrrryyrrrsk','.kkrrrrrrkk.','..kddkkddk..','..kkk..kkk..'],
   beast: ['kw..kkkk..wk','.kkkrrrrkkk.','..krrrrrrk..','..kryrryrk..','..kwwwwwwk..','.kkrrrrrrkk.','krrRrrrrRrrk','krRrRrrRrRrk','krRrrRRrrRrk','kkrrRrrRrrkk','.kknnnnnnkk.','.knnk..knnk.'],
   scientist: ['...kkkkkk...','..kooooook..','.kooooooook.','.kbbkkkkbbk.','.kbwbkkbwbk.','..ksssssssk.','..kwwwwwwk..','.kwwwrrwwwk.','kswwwwwwwwsk','.kwwwkkwwwk.','..kwwk.kwwk.','..kkk..kkk..'],
+  necro: ['...kkkkkk.zz','..kddddddkzz','.kddkkkkddko','.kdkwwwwkdko','.kdkzwwzkdko','..kdkwwkdk.o','..kddddddk.o','.kdppddppdko','.kddddddddko','.kdddppdddko','..kddddddk.o','..kkkkkkkk.k'],
+  soul: ['.....zz.....','....zzzz....','...zzzzzz...','..zzwzzwzz..','..zzkzzkzz..','..zzzzzzzz..','..zzzkkzzz..','...zzzzzz...','...zzzzzz...','....zz.zz...','.....z..z...','............'],
+  king: ['..y.y..y.y..','..yyyyyyyy..','..kwwwwwwk..','..kwkkwkkk..','..kwwwkwwk..','...kwkwkk.w.','....kkkk..w.','..kwwkwwk.w.','..wk.w.kwkk.','....kwk...o.','...kw.wk....','..kkk.kkk...'],
+  larry: ['.......k.kkkkkk.k.......','.......kwwwwwwwwk.......','.......kwkkwwkkwk.......','.......kwkrwwrkwk.......','.......kwwwkkwwwk.......','.......kwkwkwkwkk.......','..k.kkkkkkkkkkkkkkkk.k..','..wkrrrrrrrrrrrrrrrrkw..','.w.krrrrrrrrrrrrrrrrk.w.','w.....kwkwkwkwkwkw.....w','w.....wkwkwkwkwkwk.....w','kk.....kkkkkkkkkk.....kk'],
   gambler: ['...kkkkkk...','...kddddk...','...krrrrk...','.kkkkkkkkkk.','...kskssk...','...ksssskww.','..kppwwpkwrk','.kpppyypkwwk','.ksppwwppskk','..kppyyppk..','...kdkkdk...','..kkk..kkk..'],
   chest: ['............','............','..kkkkkkkk..','.kooyooyook.','kooyooooyook','kkkkkyykkkkk','kmmmkyykmmmk','kmmmmkkmmmmk','kmymmmmmmymk','kmmmmmmmmmmk','kkkkkkkkkkkk','............'],
   strike: ['.........kkk','........kwwk','.......kwwk.','......kwwk..','.....kwwk...','.kk.kwwk....','.kykwwk.....','..kywk......','..koyk......','.kokkyk.....','kok..kk.....','kk..........']

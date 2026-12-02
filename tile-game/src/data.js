@@ -46,6 +46,13 @@ const CFG = {
   soldier: { every: 2, max: 4 }, bloodHurt: 3,
   // 셰이프시프터: every턴을 평소로 보낸 뒤 turns턴 동안 괴물. 괴물일 때 피해 +atk, 체력 +hp. 암살자의 붕괴 배수는 crumbleCap칸까지
   morph: { every: 4, turns: 3, atk: 5, hp: 30 }, crumbleCap: 12,
+  // 네크로맨서: 영혼으로 회복(heal), 부활권(revive), 해골 래리(4x2칸), 해골왕을 쓴다
+  necro: { skeletonEvery: 6, soulMax: 99, soulBoss: 5, heal: { cost: 2, hp: 2 }, revive: { cost: 8, max: 2 },
+           larry: { cost: 14, hp: 20, w: 4, h: 2, every: 2, hitEvery: 3, hit: 1, cap: 8 }, king: { cost: 18, hp: 5, revive: 5, cap: 10 } },
+  // 유물 마스터리: 한 유물을 uses번 쓰거나 그 유물로 kills명을 처치하면 달성. 내구도가 durability 늘고 눌러 쓰는 유물은 쿨타임이 cooldown턴 줄어든다
+  mastery: { uses: 15, kills: 25, durability: 3, cooldown: 1 },
+  // 일일 도전: ms마다 바뀌고, 깨면 바로 다음 도전이 나온다. 보상은 도전의 난이도(tier 1~3)에 따라 정해진다
+  daily: { ms: 3600000 },
   master: { dark: 35, zix: 200 }, poison: { turns: 3, damage: 1 }, disc: { range: 3, hits: 2, turns: 2 },
   barrelTiles: 2, barrelDamage: 3, rideMax: 6,
   barricadeHp: 20, barricadeDecay: 1,
@@ -180,6 +187,7 @@ const ITEMS = {
   witch:     { type:'relic', icon:'potion', name:'마녀의 음료수',   desc:'굴리기 전에 마시면 3턴 동안 걸음이 절반(올림), 피해 2배, 사거리 +1. 쿨타임 3턴.' },
   bloodsword: { type:'relic', icon:'bloodsword', name:'피 섞인 검', desc:'무기 공격을 턴마다 4번 하고, 처치할 때마다 2번 더 합니다. 대신 받는 모든 피해가 3배입니다. 이번 턴에 공격했으면 벗을 수 없습니다.' },
   revenge:   { type:'relic', icon:'revenge', name:'복수',           desc:'지난 적 차례에 나를 공격한 적에게는 무기와 보조 무기의 피해가 2배입니다.' },
+  necromancer: { type:'relic', icon:'soul', job:'necro', name:'네크로맨서', desc:'네크로맨서만 지닙니다. 적이 쓰러질 때마다 영혼을 얻고, 영혼으로 체력 회복, 부활권, 해골 래리, 해골왕을 씁니다.' },
   necro:     { type:'passive', icon:'staff',  name:'네크로맨서 지팡이', desc:'쓰러뜨린 적이 약한 좀비로 일어납니다. 최대 2마리. 보스와 낙사는 제외.' },
   shield:    { type:'passive', icon:'shield', name:'용사의 방패',   desc:'무기 공격 대신 사용해 이어지는 적 차례의 첫 공격을 패리합니다. 쿨타임 3턴.' },
   pole:      { type:'passive', icon:'pole',   name:'장대',          desc:'일직선의 구멍을 최대 2칸까지 뛰어넘습니다. 한 번 넘는 데 걸음 1을 씁니다.' },
@@ -203,6 +211,7 @@ const JOBS = {
   // atk는 내 모든 공격 피해에 더하고, crumble은 턴마다 무너지는 칸 수에 곱한다(CFG.crumbleCap까지)
   assassin:   { icon:'assassin', name:'암살자', hp:0, steps:2, atk:1, crumble:3, innate:['bloodsword'], desc:'공격 피해 +1, 주사위 걸음 +2. 피 섞인 검을 타고나며 받는 피해가 늘지 않습니다(칸과 내구도 없음). 대신 바닥이 3배 빨리 무너집니다.' },
   shifter:    { icon:'shifter', name:'셰이프시프터', hp:-4, steps:0, innate:[], morph:true, desc:'체력이 매우 약합니다. 4턴마다 빨간 괴물로 변해 3턴 동안 피해 +5, 체력 +30을 얻고 핸드를 씁니다. 핸드는 모든 적을 내 앞으로 끌어옵니다(턴에 한 번).' },
+  necro:      { icon:'necro', name:'네크로맨서', hp:-4, steps:-2, crumble:2, innate:['necromancer'], summoner:true, desc:'체력 6, 주사위 걸음 -2, 바닥이 2배 빨리 무너집니다. 6턴마다 해골 병사를 받고, 적이 쓰러질 때마다 영혼을 얻습니다. 영혼으로 회복, 부활권, 래리, 해골왕을 씁니다.' },
   scientist:  { icon:'scientist', name:'과학자', hp:-5, steps:0, innate:['clone', 'turret'], clones:8, turrets:6, desc:'분신과 터렛을 타고납니다(칸과 내구도 없음). 분신은 8명, 터렛은 6개까지 둡니다. 본체는 매우 약합니다.' }
 };
 
@@ -244,3 +253,23 @@ const DARK = {
   supply:  { icon:'repair',   name:'보급품 칸 +1',        prices:[10, 20],     desc:'들고 다닐 수 있는 보급품이 늘어납니다.' },
   hp:      { icon:'heart',    name:'최대 체력 +2',        prices:[10, 15, 20], desc:'최대 체력과 현재 체력이 2 늘어납니다.' }
 };
+
+// 일일 도전. id는 판 안에서 세는 기록, min~max는 목표 수(step 간격)
+const MISSIONS = [
+  { id:'kill',     text: n => `적 ${n}명 처치`,               min:12, max:40, step:4 },
+  { id:'weapon',   text: n => `주 무기로 ${n}명 처치`,        min:8,  max:30, step:2 },
+  { id:'side',     text: n => `보조 무기로 ${n}명 처치`,      min:3,  max:12, step:1 },
+  { id:'supply',   text: n => `보급품으로 ${n}명 처치`,       min:3,  max:10, step:1 },
+  { id:'fall',     text: n => `낙사로 ${n}명 처치`,           min:3,  max:10, step:1 },
+  { id:'boss',     text: n => `보스 ${n}명 처치`,             min:1,  max:3,  step:1 },
+  { id:'burst',    text: n => `한 턴에 ${n}명 처치`,          min:2,  max:4,  step:1 },
+  { id:'wave',     text: n => `${n}웨이브 도달`,              min:6,  max:20, step:2 },
+  { id:'flawless', text: n => `피해 없이 ${n}웨이브 돌파`,    min:2,  max:6,  step:1 },
+  { id:'relic',    text: n => `유물 ${n}번 사용`,             min:6,  max:20, step:2 }
+];
+// 난이도별 보상의 비중
+const MISSION_REWARDS = [
+  { zix: 50, dark: 35, passive: 15 },
+  { dark: 30, zix: 20, relic: 15, passive: 15, sidearm: 10, upgrade: 10 },
+  { relic: 20, passive: 15, sidearm: 15, upgrade: 25, master: 25 }
+];

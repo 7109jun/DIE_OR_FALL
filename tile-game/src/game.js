@@ -28,7 +28,7 @@ const nextBeat = mark => { if (FX.length > mark) beat++; };
 // ───── 상태 조회 ─────
 let S;
 const enemyAt = i => S.enemies.find(e => e.pos === i);
-const allyAt = i => S.allies.find(a => a.pos === i);
+const allyAt = i => S.allies.find(a => a.pos === i || a.cells?.includes(i));
 const pillarAt = i => S.pillars.includes(i);
 const barrelAt = i => S.special[i]?.type === 'barrel';
 const blocked = i => pillarAt(i) || barrelAt(i); // 누구도 들어갈 수 없는 칸
@@ -36,7 +36,7 @@ const occupied = i => i === S.player || !!enemyAt(i) || !!allyAt(i) || blocked(i
 const shadowFight = () => S.arena === 'shadow';
 const bomberAlive = () => S.enemies.some(e => e.type === 'bomber');
 const quietFight = () => shadowFight() || bomberAlive(); // 턴 끝의 붕괴가 없는 싸움
-const FIXED = ['turret', 'barricade']; // 움직이지 않는 아군
+const FIXED = ['turret', 'barricade', 'larry', 'king']; // 움직이지 않는 아군
 const clones = () => S.allies.filter(a => a.kind === 'clone');
 const turrets = () => S.allies.filter(a => a.kind === 'turret');
 const turret = () => turrets()[0];
@@ -64,12 +64,13 @@ function weapon() {
 // ───── 내구도 ─────
 // key는 유물, 패시브, 보조 무기의 id 또는 'w:' + 주 무기 계열. S.wear에는 닳은 양을 적는다
 const gearKey = family => `w:${family}`;
-const gearMax = key => key.startsWith('w:') ? CFG.durability.weapon : SIDEARMS[key] ? CFG.durability.side : CFG.durability[ITEMS[key].type];
+const gearMax = key => key.startsWith('w:') ? CFG.durability.weapon : SIDEARMS[key] ? CFG.durability.side : CFG.durability[ITEMS[key].type] + (mastered(key) ? CFG.mastery.durability : 0);
 const gearTitle = key => key.startsWith('w:') ? WEAPONS[key.slice(2)].tiers[S.weapons[key.slice(2)]].name : (SIDEARMS[key] || ITEMS[key]).name;
 const durability = key => gearMax(key) - (S.wear[key] || 0);
 const repairing = key => S.repairs.some(r => r.key === key);
 const usable = key => durability(key) > 0 && !repairing(key);
 function wear(key, n = 1) {
+  if (ITEMS[key]?.type === 'relic') countUse(key);
   if (innate(key) || durability(key) <= 0) return;
   S.wear[key] = Math.min(gearMax(key), (S.wear[key] || 0) + n);
   if (durability(key) > 0) return;
@@ -153,10 +154,10 @@ function newGame(job) {
   const hp = CFG.maxHp + JOBS[job].hp;
   S = { v: SAVE_VERSION, job, calm: 0, curse: null, savedWeapon: null, vitalDebt: 0, dark: 0, perks: { relic: 0, passive: 0, hold: 0, supply: 0, hp: 0 },
         sidearms: [], sidearm: null, turretUp: false,
-        morphIn: CFG.morph.every, morphLeft: 0, cloneGear: Array.from({ length: JOBS[job].clones || CFG.cloneCount }, () => ({ relic: null, passive: null, supply: null })), phase: 'play', floor: 1, hp, maxHp: hp, zix: 0,
+        morphIn: CFG.morph.every, morphLeft: 0, tickets: { upgrade: 0, master: 0 }, souls: 0, revives: 0, skelIn: CFG.necro.skeletonEvery, mis: {}, misKey: null, cloneGear: Array.from({ length: JOBS[job].clones || CFG.cloneCount }, () => ({ relic: null, passive: null, supply: null })), phase: 'play', floor: 1, hp, maxHp: hp, zix: 0,
         weapon: 'sword', weapons: { sword: 0 }, items: [], equipped: [], supplies: [],
         nextId: 1, log: [], enemies: [], allies: [], corpses: [], choices: [], pending: null, notice: '', cause: '',
-        wear: {}, repairs: [], jails: [], slate: null, winged: false, bloody: false };
+        wear: {}, repairs: [], jails: [], slate: null, winged: false, bloody: false, usedNow: [], hitWave: false };
   newFloor();
 }
 
@@ -169,11 +170,11 @@ function newFloor() {
   restoreWeapon();
   Object.assign(S, { special: {}, pillars: [], orbs: [], boom: [], beam: null, arena: null,
                      layout: null, curse: null, chill: 0, idle: 0, slew: false, discs: [], fuseAt: null,
-                     wear: {}, repairs: [], jails: [], slate: null, winged: false, bloody: false, chests: [], chestCount: 0, buffs: {}, over: 0 });
+                     wear: {}, repairs: [], jails: [], slate: null, winged: false, bloody: false, usedNow: [], hitWave: false, chests: [], chestCount: 0, buffs: {}, over: 0 });
   Object.assign(S, { phase: 'play', tiles: Array(CELLS).fill(2), fire: Array(CELLS).fill(0), player: 45,
                      enemies: [], allies: [], corpses: [], bombs: [], returns: [], drops: [], traps: [], webs: [],
                      kills: 0, hasKey: false, key: null, turn: 1, warn: [], witch: 0, frozen: false, stoneUsed: false,
-                     cloneStone: [], cd: { hook: 0, eye: 0, burger: 0, witch: 0, trap: 0, turret: 0, mend: 0, clone: 0, shield: 0, hourglass: 0, shuriken: 0, pickaxe: 0, pistol: 0 } });
+                     cloneStone: [], kingRevive: null, cd: { hook: 0, eye: 0, burger: 0, witch: 0, trap: 0, turret: 0, mend: 0, clone: 0, shield: 0, hourglass: 0, shuriken: 0, pickaxe: 0, pistol: 0 } });
   if (isBossFloor()) S.arena = bossType();
   if (shadowFight()) setupShadow();
   else {
@@ -188,6 +189,7 @@ function newFloor() {
   if (S.floor > 1 && collapseCount() > collapseCount(S.floor - 1)) say(`바닥이 더 빨리 무너집니다. 턴마다 ${collapseCount()}칸.`);
   if (S.floor > 1 && refillGap() > refillGap(S.floor - 1) && zoneOf().id !== 'shade') say(`복구가 느려집니다. ${refillGap()}턴마다 1칸.`);
   if (zoneOf().from === S.floor && S.floor > 1) say(`${zoneOf().name} 진입. ${zoneOf().desc}`);
+  checkMission();
   startTurn();
 }
 
@@ -197,12 +199,13 @@ function startTurn() {
     if (S.witch > 0) S.witch--;
     tickRepairs();
     tickMorph();
+    tickNecro();
     for (const id in S.buffs) if (--S.buffs[id] <= 0) delete S.buffs[id];
     if (S.slate && --S.slate.turns <= 0) { S.slate = null; say('돌에서 풀려났습니다.'); }
   }
   tickCurse();
   Object.assign(S, { dice: [], chosen: null, steps: 0, rolled: false, bonus: false, bonusUsed: false,
-                     picking: false, picks: [], moved: false, attacked: false, chained: false, shots: 0, volley: null, warded: false, slew: false, winged: false, bloody: false, handed: false, turnKills: S.kills, over: 0,
+                     picking: false, picks: [], moved: false, attacked: false, chained: false, shots: 0, volley: null, warded: false, slew: false, winged: false, bloody: false, handed: false, usedNow: [], turnKills: S.kills, over: 0,
                      supplied: false, sided: false, guard: false, webbed: false, mode: null, lock: 0 });
   if (flying()) Object.assign(S, { rolled: true, steps: wingSteps() }); // 날개는 주사위를 굴리지 않는다
   if (iced() || stoneLocked()) Object.assign(S, { rolled: true, steps: 0 });
@@ -342,7 +345,7 @@ const LOOT = {
   buff: () => { const id = pick(Object.keys(BUFFS)); gainBuff(id); return `${BUFFS[id].name} 버프`; },
   // 장비는 보관함에 넣기만 한다. 턴 중에 저절로 장착되면 날개처럼 판이 바뀌는 것이 있다
   gear: () => {
-    const pool = [...Object.keys(ITEMS).filter(id => !S.items.includes(id) && !innate(id) && held(ITEMS[id].type).length < holdLimit(ITEMS[id].type)),
+    const pool = [...Object.keys(ITEMS).filter(id => !S.items.includes(id) && !innate(id) && !ITEMS[id].job && held(ITEMS[id].type).length < holdLimit(ITEMS[id].type)),
                   ...Object.keys(SIDEARMS).filter(id => !S.sidearms.includes(id))];
     if (!pool.length) return LOOT.zix(CFG.chest.spare);
     const id = pick(pool);
@@ -369,9 +372,10 @@ function openChest(pos) {
 function checkClear() {
   if (!playing() || S.tutorial || !waveWon()) return false;
   restoreWeapon();
+  if (!S.hitWave) note('flawless');
   heal(CFG.clearHeal);
   say(`${S.floor}웨이브 돌파! 체력 ${CFG.clearHeal} 회복.`);
-  const pool = Object.keys(ITEMS).filter(id => !S.items.includes(id) && !innate(id));
+  const pool = Object.keys(ITEMS).filter(id => !S.items.includes(id) && !innate(id) && !ITEMS[id].job);
   S.choices = [];
   while (S.choices.length < 3 && pool.length) S.choices.push(pool.splice(rand(pool.length), 1)[0]);
   if (!S.choices.length) S.choices = ['zix'];
@@ -426,7 +430,7 @@ function toggleEquip(id) {
   if (id === 'witch' && !equipped(id)) S.witch = 0;
   // 유물을 벗으면 불러낸 것도 사라진다
   if (id === 'clone' && !equipped(id)) S.allies = S.allies.filter(a => a.kind !== 'clone');
-  if (id === 'turret' && !equipped(id) && turret()) { S.allies.splice(S.allies.indexOf(turret()), 1); S.cd.turret = CFG.cooldown.turret; }
+  if (id === 'turret' && !equipped(id) && turret()) { S.allies.splice(S.allies.indexOf(turret()), 1); S.cd.turret = cdOf('turret'); }
   if (id === 'wings') {
     Object.assign(S, { dice: [], chosen: null, bonus: false, rolled: flying(), steps: flying() ? wingSteps() : 0 });
     S.path = [snapshot()];
@@ -836,7 +840,7 @@ function pickDie(k) {
   S.chosen = [...S.picks];
   S.steps = rolledSteps(S.dice[S.chosen[0]] + S.dice[S.chosen[1]]);
   S.picking = false;
-  S.cd.eye = CFG.cooldown.eye;
+  S.cd.eye = cdOf('eye');
   say(`도박사의 눈: ${S.steps}걸음.`);
 }
 
@@ -952,7 +956,7 @@ function hook(i) {
   for (let j = offset(S.player, dr, dc); j !== i; j = offset(j, dr, dc)) collect(j);
   emit('move', { unit: 'player', how: 'hook', from: S.player, to: i });
   S.player = i;
-  S.cd.hook = CFG.cooldown.hook;
+  S.cd.hook = cdOf('hook');
   wear('hook');
   S.moved = true;
   S.mode = null;
@@ -990,7 +994,7 @@ function eatBurger() {
 const canGlass = () => able() && has('hourglass') && S.cd.hourglass === 0 && !S.frozen;
 function useHourglass() {
   if (!canGlass()) return;
-  S.cd.hourglass = CFG.cooldown.hourglass;
+  S.cd.hourglass = cdOf('hourglass');
   wear('hourglass');
   S.frozen = true;
   say('시간이 멈췄습니다. 적이 이번 차례에 움직이지 못합니다.');
@@ -1001,7 +1005,7 @@ const canDrink = () => able() && !flying() && has('witch') && S.cd.witch === 0 &
 function drinkWitch() {
   if (!canDrink()) return;
   S.witch = CFG.witchTurns;
-  S.cd.witch = CFG.cooldown.witch;
+  S.cd.witch = cdOf('witch');
   wear('witch');
   say('마녀의 음료수를 마셨습니다.');
   emit('skill', { pos: S.player });
@@ -1019,7 +1023,7 @@ function placeTrap(i) {
   if (!trapSpots().includes(i)) return;
   S.traps.push(i);
   if (S.traps.length > CFG.trapMax) S.traps.shift();
-  S.cd.trap = CFG.cooldown.trap;
+  S.cd.trap = cdOf('trap');
   wear('trap');
   S.mode = null;
   say('덫을 설치했습니다.');
@@ -1234,6 +1238,143 @@ function useSide(i) {
   checkClear();
 }
 
+
+// ───── 저장소: 마스터리와 일일 도전은 판이 끝나도 남는다 ─────
+const keep = {
+  get(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } },
+  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* 저장할 수 없으면 이번 접속에서만 유지 */ } }
+};
+
+// ───── 유물 마스터리 ─────
+// 쓴 횟수는 유물이 내구도를 쓸 때마다, 처치 수는 그 유물이 일한 턴(또는 직접 처치)에 센다
+const Mastery = {
+  data: null,
+  load() { return this.data ||= { uses: {}, kills: {}, ...(keep.get('die-or-fall-mastery') || {}) }; },
+  add(kind, id) { const d = this.load(); d[kind][id] = (d[kind][id] || 0) + 1; keep.set('die-or-fall-mastery', d); },
+  count(kind, id) { return this.load()[kind][id] || 0; },
+  done(id) { return this.count('uses', id) >= CFG.mastery.uses || this.count('kills', id) >= CFG.mastery.kills; },
+  reset() { this.data = { uses: {}, kills: {} }; keep.set('die-or-fall-mastery', this.data); }
+};
+const mastered = id => ITEMS[id]?.type === 'relic' && Mastery.done(id);
+const cdOf = id => Math.max(1, CFG.cooldown[id] - (mastered(id) ? CFG.mastery.cooldown : 0));
+function earnMastery(id, before) {
+  if (before || !Mastery.done(id)) return;
+  say(`${ITEMS[id].name} 마스터리 달성! 내구도 +${CFG.mastery.durability}${CFG.cooldown[id] ? `, 쿨타임 -${CFG.mastery.cooldown}턴` : ''}.`);
+  emit('skill', { pos: S.player });
+}
+function countUse(id) {
+  if (S.tutorial) return;
+  const before = Mastery.done(id);
+  Mastery.add('uses', id);
+  (S.usedNow ||= []).includes(id) || S.usedNow.push(id);
+  note('relic');
+  earnMastery(id, before);
+}
+// 처치한 적을 일한 유물에 올린다
+function creditKills(cause) {
+  if (S.tutorial) return;
+  const ids = new Set(S.usedNow || []), byHand = cause === 'weapon' || cause === 'side';
+  if (['turret', 'clone', 'trap'].includes(cause) && has(cause)) ids.add(cause);
+  if (byHand && S.witch > 0 && has('witch')) ids.add('witch');
+  if (byHand && has('bloodsword')) ids.add('bloodsword');
+  for (const id of ids) {
+    if (ITEMS[id]?.type !== 'relic') continue;
+    const before = Mastery.done(id);
+    Mastery.add('kills', id);
+    earnMastery(id, before);
+  }
+}
+
+// ───── 일일 도전 ─────
+const Clock = { now: () => Date.now() };
+const rng = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const Daily = {
+  st: null,
+  slot: () => Math.floor(Clock.now() / CFG.daily.ms),
+  state() {
+    if (!this.st) this.st = keep.get('die-or-fall-daily') || { slot: -1, n: 0 };
+    if (this.st.slot !== this.slot()) { this.st = { slot: this.slot(), n: 0 }; keep.set('die-or-fall-daily', this.st); }
+    return this.st;
+  },
+  current() { const st = this.state(); return missionAt(st.slot, st.n); },
+  done() { this.state().n++; keep.set('die-or-fall-daily', this.st); },
+  minutesLeft() { return Math.max(1, Math.ceil(((this.slot() + 1) * CFG.daily.ms - Clock.now()) / 60000)); },
+  reset() { this.st = null; keep.set('die-or-fall-daily', null); }
+};
+// 같은 시간대(slot)와 순번(n)이면 누구에게나 같은 도전이다
+function missionAt(slot, n) {
+  const r = rng(slot * 7919 + n * 104729 + 17), def = MISSIONS[Math.floor(r() * MISSIONS.length)];
+  const span = Math.round((def.max - def.min) / def.step), k = Math.floor(r() * (span + 1)), value = def.min + k * def.step;
+  const tier = 1 + (k / span > 0.34 ? 1 : 0) + (k / span > 0.7 ? 1 : 0);
+  const table = Object.entries(MISSION_REWARDS[tier - 1]);
+  let roll = r() * table.reduce((a, [, w]) => a + w, 0);
+  const kind = (table.find(([, w]) => (roll -= w) < 0) || table[0])[0];
+  const amount = kind === 'zix' ? 60 * tier + 30 * Math.floor(r() * 3) : kind === 'dark' ? [4, 10, 20][tier - 1] : 0;
+  return { id: def.id, value, tier, text: def.text(value), reward: { kind, amount } };
+}
+const REWARD_NAMES = { zix: r => `${r.amount} ZIX$`, dark: r => `${r.amount} Dark ZIX$`, relic: () => '유물 1개', passive: () => '패시브 1개', sidearm: () => '보조 무기 1개', upgrade: () => '주 무기 업그레이드권', master: () => '마스터 업그레이드권' };
+const rewardName = r => REWARD_NAMES[r.kind](r);
+const missionKey = () => `${Daily.state().slot}:${Daily.state().n}`;
+function missions() {
+  if (S.misKey !== missionKey()) { S.mis = {}; S.misKey = missionKey(); } // 도전이 바뀌면 처음부터 센다
+  return S.mis;
+}
+const missionProgress = (m = Daily.current()) => m.id === 'wave' ? S.floor : missions()[m.id] || 0;
+function note(id, n = 1) {
+  if (S.tutorial || !S.mis) return;
+  missions()[id] = (missions()[id] || 0) + n;
+  checkMission();
+}
+function noteKill(e, cause) {
+  if (S.tutorial || !S.mis) return;
+  const m = missions();
+  m.burst = Math.max(m.burst || 0, S.kills - S.turnKills);
+  m.kill = (m.kill || 0) + 1;
+  if (['weapon', 'side', 'supply', 'fall'].includes(cause)) m[cause] = (m[cause] || 0) + 1;
+  if (isBoss(e)) m.boss = (m.boss || 0) + 1;
+  checkMission();
+}
+function checkMission() {
+  if (S.tutorial || !S.mis || !['play', 'reward', 'camp'].includes(S.phase)) return;
+  const m = Daily.current();
+  if (missionProgress(m) < m.value) return;
+  const text = giveReward(m.reward);
+  Daily.done();
+  S.mis = {};
+  S.misKey = missionKey();
+  say(`일일 도전 완료: ${m.text}. 보상 ${text}.`);
+  emit('chest', { pos: S.player, text });
+}
+function giveReward(r) {
+  if (r.kind === 'zix') { S.zix += r.amount; return `${r.amount} ZIX$`; }
+  if (r.kind === 'dark') { S.dark += r.amount; return `${r.amount} Dark ZIX$`; }
+  if (r.kind === 'upgrade' || r.kind === 'master') { (S.tickets ||= { upgrade: 0, master: 0 })[r.kind]++; return rewardName(r); }
+  if (r.kind === 'sidearm') {
+    const pool = Object.keys(SIDEARMS).filter(id => !S.sidearms.includes(id));
+    if (!pool.length) { S.zix += CFG.chest.spare; return `${CFG.chest.spare} ZIX$`; }
+    const id = pick(pool);
+    S.sidearms.push(id); S.sidearm ||= id;
+    return `보조 무기 ${SIDEARMS[id].name}`;
+  }
+  const pool = Object.keys(ITEMS).filter(id => ITEMS[id].type === r.kind && !S.items.includes(id) && !innate(id) && !ITEMS[id].job);
+  if (!pool.length || held(r.kind).length >= holdLimit(r.kind)) { S.zix += CFG.chest.spare; return `${CFG.chest.spare} ZIX$`; }
+  const id = pick(pool);
+  S.items.push(id);
+  return `${KIND[r.kind]} ${ITEMS[id].name}`;
+}
+// 업그레이드권: 상점이 열려 있을 때 쓴다. upgrade는 상점 등급을, master는 마스터 등급을 올린다
+function canTicket(kind, family) {
+  if (!isShopOpen() || !(S.tickets?.[kind] > 0) || !(family in S.weapons)) return false;
+  return kind === 'master' ? masterReady(family) : weaponPrice(family) !== null;
+}
+function useTicket(kind, family) {
+  if (!canTicket(kind, family)) return;
+  S.tickets[kind]--;
+  S.weapons[family]++;
+  say(`${WEAPONS[family].tiers[S.weapons[family]].name}(으)로 올렸습니다.`);
+  emit('buy');
+}
+
 // ───── 터렛과 분신 ─────
 const clearSpot = i => S.tiles[i] > 0 && !occupied(i) && !trapAt(i) && !webAt(i) && !S.fire[i] && i !== S.key && !S.bombs.some(b => b.pos === i);
 const turretSpots = () => !able() || !has('turret') || S.cd.turret > 0 || turrets().length >= turretMax() ? [] : neighbors(S.player).filter(clearSpot);
@@ -1286,12 +1427,131 @@ function summonClones() {
     a.maxHp = a.hp = CFG.cloneHp + (gearHas(a, 'vital') ? CFG.vitalBonus : 0);
     emit('revive', { pos: a.pos });
   }
-  S.cd.clone = CFG.cooldown.clone;
+  S.cd.clone = cdOf('clone');
   wear('clone');
   S.mode = null;
   say('분신이 나타났습니다.');
   commit();
 }
+
+
+// ───── 네크로맨서: 영혼, 부활권, 래리, 해골왕 ─────
+const souls = () => S.souls || 0;
+const canSoul = cost => able() && has('necromancer') && souls() >= cost;
+const larry = () => S.allies.find(a => a.kind === 'larry');
+const king = () => S.allies.find(a => a.kind === 'king');
+const cheb = (i, j) => Math.max(Math.abs(row(i) - row(j)), Math.abs(col(i) - col(j)));
+const ringOf = a => all().filter(i => !(a.cells || [a.pos]).includes(i) && (a.cells || [a.pos]).some(c => cheb(i, c) === 1));
+function gainSouls(n) {
+  if (S.tutorial || !has('necromancer')) return;
+  S.souls = Math.min(CFG.necro.soulMax, souls() + n);
+}
+const canSoulHeal = () => canSoul(CFG.necro.heal.cost) && S.hp < S.maxHp;
+function soulHeal() {
+  if (!canSoulHeal()) return;
+  S.souls -= CFG.necro.heal.cost;
+  heal(CFG.necro.heal.hp);
+  say(`영혼 ${CFG.necro.heal.cost}개로 체력을 회복했습니다.`);
+  emit('skill', { pos: S.player });
+  commit();
+}
+const canSoulRevive = () => canSoul(CFG.necro.revive.cost) && (S.revives || 0) < CFG.necro.revive.max;
+function soulRevive() {
+  if (!canSoulRevive()) return;
+  S.souls -= CFG.necro.revive.cost;
+  S.revives = (S.revives || 0) + 1;
+  say(`영혼 ${CFG.necro.revive.cost}개로 부활권을 만들었습니다. 낭떠러지로 떨어지면 한 번 살아납니다.`);
+  emit('skill', { pos: S.player });
+  commit();
+}
+// 래리가 설 4x2 빈 자리. 내 가까이를 고른다
+function larrySpot() {
+  const { w, h } = CFG.necro.larry;
+  let best = null;
+  for (let r = 0; r + h <= N; r++) for (let c = 0; c + w <= N; c++) {
+    const cells = [];
+    for (let dr = 0; dr < h; dr++) for (let dc = 0; dc < w; dc++) cells.push((r + dr) * N + c + dc);
+    if (!cells.every(clearSpot)) continue;
+    const d = Math.min(...cells.map(i => dist(i, S.player)));
+    if (!best || d < best.d) best = { d, cells };
+  }
+  return best?.cells;
+}
+const canLarry = () => canSoul(CFG.necro.larry.cost) && !larry() && !!larrySpot();
+function summonLarry() {
+  if (!canLarry()) return;
+  const cells = larrySpot();
+  S.souls -= CFG.necro.larry.cost;
+  const hp = CFG.necro.larry.hp;
+  S.allies.push({ id: S.nextId++, kind: 'larry', pos: cells[0], cells, hp, maxHp: hp, t: 0 });
+  say('해골 래리를 불렀습니다.');
+  emit('revive', { pos: cells[0] });
+  commit();
+}
+const kingSpot = () => all().filter(clearSpot).sort((a, b) => dist(a, S.player) - dist(b, S.player))[0];
+const canKing = () => canSoul(CFG.necro.king.cost) && !king() && !S.kingRevive && kingSpot() !== undefined;
+function summonKing() {
+  if (!canKing()) return;
+  S.souls -= CFG.necro.king.cost;
+  const pos = kingSpot();
+  S.allies.push({ id: S.nextId++, kind: 'king', pos, hp: CFG.necro.king.hp, maxHp: CFG.necro.king.hp });
+  say('해골왕을 불렀습니다.');
+  emit('revive', { pos });
+  commit();
+}
+// 해골을 a의 곁에 세운다. 가장 가까운 적 쪽 빈 자리를 고른다
+function spawnSkeleton(a, owner) {
+  const foe = foes().sort((x, y) => dist(x.pos, a.pos) - dist(y.pos, a.pos))[0];
+  const spots = ringOf(a).filter(clearSpot).sort((x, y) => foe ? dist(x, foe.pos) - dist(y, foe.pos) : 0);
+  if (!spots.length) return;
+  const sk = { id: S.nextId++, kind: 'skeleton', pos: spots[0], hp: 1, maxHp: 1 };
+  if (owner) sk.owner = owner;
+  S.allies.push(sk);
+  emit('revive', { pos: sk.pos });
+}
+const minionsOf = id => S.allies.filter(s => s.kind === 'skeleton' && s.owner === id);
+function larryAct(a) {
+  a.t++;
+  const L = CFG.necro.larry;
+  if (a.t % L.every === 0 && minionsOf(a.id).length < L.cap) spawnSkeleton(a, a.id);
+  if (a.t % L.hitEvery === 0) {
+    const near = foes().filter(e => a.cells.some(c => cheb(c, e.pos) <= 1));
+    if (near.length) {
+      emit('strike', { unit: a.id, from: a.pos, to: near[0].pos });
+      for (const e of near) if (S.enemies.includes(e)) hurt(e, L.hit, 'skeleton');
+    }
+  }
+}
+function kingAct(a) {
+  const K = CFG.necro.king;
+  if (minionsOf(a.id).length < K.cap) spawnSkeleton(a, a.id);
+}
+// 해골왕이 쓰러지면 부하는 사라지고, 몇 턴 뒤 다시 일어난다
+function kingFalls(a) {
+  for (const s of minionsOf(a.id)) { S.allies.splice(S.allies.indexOf(s), 1); emit('die', { pos: s.pos, kind: 'skeleton' }); }
+  S.kingRevive = { turns: CFG.necro.king.revive, pos: a.pos };
+}
+function tickNecro() {
+  if (!JOBS[S.job].summoner) return;
+  if (S.kingRevive && --S.kingRevive.turns <= 0) {
+    const at = S.kingRevive.pos, pos = clearSpot(at) ? at : all().filter(clearSpot).sort((x, y) => dist(x, at) - dist(y, at))[0];
+    S.kingRevive = null;
+    if (pos !== undefined) {
+      S.allies.push({ id: S.nextId++, kind: 'king', pos, hp: CFG.necro.king.hp, maxHp: CFG.necro.king.hp });
+      say('해골왕이 다시 일어났습니다.');
+      emit('revive', { pos });
+    }
+  }
+  if (!S.tutorial) {
+    S.skelIn = (S.skelIn ?? CFG.necro.skeletonEvery) - 1;
+    if (S.skelIn <= 0 && S.supplies.length < supplySlots()) {
+      S.supplies.push('skeleton');
+      S.skelIn = CFG.necro.skeletonEvery;
+      say('해골 병사 보급품이 생겼습니다.');
+    }
+  }
+}
+
 
 // ───── 셰이프시프터: 변신과 핸드 ─────
 function tickMorph() {
@@ -1611,6 +1871,7 @@ function kill(e, cause) {
   if (e.type === 'umbra') { emit('die', { pos: e.pos, kind: e.type, fall: cause === 'fall' }); return; }
   S.kills++;
   S.slew = true;
+  noteKill(e, cause);
   if (playing() && has('bloodsword')) recount(); // 처치하면 공격 횟수가 늘어난다
   if (playing() && curse().killHeal) heal(curse().killHeal);
   // 마법사의 정령과 그림자 병사의 분열 개체는 주인이 쓰러지면 처치로 세지 않고 사라진다
@@ -1621,6 +1882,8 @@ function kill(e, cause) {
   const base = isBoss(e) ? CFG.zix.boss : CFG.zix.kill;
   const earned = Math.round(base * (teamHas('magnet') ? CFG.zix.magnet : 1) * (curse().zix || 1));
   if (has('magnet')) wear('magnet');
+  creditKills(cause);
+  gainSouls(isBoss(e) ? CFG.necro.soulBoss : 1);
   S.zix += earned;
   // Dark ZIX$는 주 무기로 직접 쓰러뜨렸을 때만 얻는다
   const dark = cause === 'weapon' && S.floor >= CFG.dark.from ? CFG.dark[isBoss(e) ? 'boss' : 'kill'] : 0;
@@ -1665,13 +1928,14 @@ function damagePlayer(n, why, direct) {
     emit('shell', { pos: S.player, n: shell });
     if (!n) { say(`${why} (추가 체력 -${shell})`); return; }
   }
+  S.hitWave = true;
   S.hp = Math.max(0, S.hp - n);
   emit('hurt', { pos: S.player, n });
   say(`${why} (-${n})`);
   if (S.hp === 0) defeat(why);
 }
 
-const ALLY_NAMES = { zombie: '좀비', turret: '터렛', clone: '분신', barricade: '바리케이드', skeleton: '해골 병사' };
+const ALLY_NAMES = { zombie: '좀비', turret: '터렛', clone: '분신', barricade: '바리케이드', skeleton: '해골 병사', larry: '래리', king: '해골왕' };
 // direct는 방패로 막을 수 없는 피해
 function damageAlly(a, n, direct) {
   if (!S.allies.includes(a)) return;
@@ -1681,12 +1945,13 @@ function damageAlly(a, n, direct) {
   if (a.hp > 0) return;
   emit('die', { pos: a.pos, kind: a.kind });
   S.allies.splice(S.allies.indexOf(a), 1);
-  if (a.kind === 'turret' && turretMax() === 1) S.cd.turret = CFG.cooldown.turret;
-  say(FIXED.includes(a.kind) ? `${iga(ALLY_NAMES[a.kind])} 부서졌습니다.` : `${iga(ALLY_NAMES[a.kind])} 쓰러졌습니다.`);
+  if (a.kind === 'king') kingFalls(a);
+  if (a.kind === 'turret' && turretMax() === 1) S.cd.turret = cdOf('turret');
+  say(['turret', 'barricade'].includes(a.kind) ? `${iga(ALLY_NAMES[a.kind])} 부서졌습니다.` : `${iga(ALLY_NAMES[a.kind])} 쓰러졌습니다.`);
 }
 // 아군의 발밑이 무너졌을 때
 function allyFall(a) {
-  if (gearHas(a, 'wings')) return;
+  if (a.kind === 'larry' || gearHas(a, 'wings')) return;
   if (gearHas(a, 'stone') && !S.cloneStone[a.n]) {
     const spots = all().filter(i => S.tiles[i] > 0 && !occupied(i));
     if (spots.length) {
@@ -1755,14 +2020,14 @@ function bossFall(e, n) {
 
 // 부유석: 웨이브당 한 번, 가까운 바닥으로 올라온다
 function rescue(from) {
-  if (!has('stone') || S.stoneUsed) return false;
+  const stone = has('stone') && !S.stoneUsed;
+  if (!stone && !(S.revives > 0)) return false;
   const risk = i => dist(from, i) + (S.tiles[i] === 1 && S.warn.includes(i) ? 100 : 0) + (S.fire[i] ? 50 : 0) + Math.random() / 2;
   const spots = all().filter(i => i !== from && S.tiles[i] > 0 && !enemyAt(i) && !allyAt(i) && !blocked(i));
   if (!spots.length) return false;
   const to = spots.map(i => [risk(i), i]).sort((a, b) => a[0] - b[0])[0][1];
-  S.stoneUsed = true;
-  wear('stone');
-  say('부유석이 몸을 띄웠습니다.');
+  if (stone) { S.stoneUsed = true; wear('stone'); say('부유석이 몸을 띄웠습니다.'); }
+  else { S.revives--; say('부활권을 썼습니다. 영혼이 몸을 일으켰습니다.'); }
   emit('skill', { pos: to });
   emit('move', { unit: 'player', how: 'hook', from, to });
   S.player = to;
@@ -1826,7 +2091,7 @@ function targetOf(e) {
   for (const a of S.allies) {
     // 바리케이드는 바로 앞을 막고 있을 때만 때린다
     if (a.kind === 'barricade' && !(dist(e.pos, a.pos) === 1 && dist(e.pos, S.player) > 1)) continue;
-    if (dist(e.pos, a.pos) <= dist(e.pos, best)) best = a.pos;
+    for (const c of a.cells || [a.pos]) if (dist(e.pos, c) <= dist(e.pos, best)) best = c;
   }
   return best;
 }
@@ -2377,6 +2642,8 @@ function allyAct(a) {
   if (a.kind === 'turret') { turretAct(a); return; }
   if (a.kind === 'clone') { cloneAct(a); return; }
   if (a.kind === 'barricade') return;
+  if (a.kind === 'larry') { larryAct(a); return; }
+  if (a.kind === 'king') { kingAct(a); return; }
   if (!foes().length) return;
   const goal = foes().reduce((m, e) => dist(a.pos, e.pos) < dist(a.pos, m.pos) ? e : m);
   const atk = a.kind === 'skeleton' ? CFG.skeletonAtk : CFG.zombieAtk;
