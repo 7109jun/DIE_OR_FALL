@@ -1,5 +1,5 @@
 // ───── 도트 그래픽 (기본 12x12, 그림자왕은 24x24. '.'은 투명) ─────
-const PALETTE = { k:'#0b0c12', w:'#f2efe4', g:'#aab2c5', d:'#626b82', r:'#ff5d5d', y:'#ffd257', o:'#c47a2c', b:'#4f8fe0', n:'#2f4f8a', s:'#e9b98f', m:'#8a6a58', p:'#c9a6ff', t:'#9aa08a', e:'#767c68', z:'#78b86a', O:'#ff8a1f' };
+const PALETTE = { k:'#0b0c12', w:'#f2efe4', g:'#aab2c5', d:'#626b82', r:'#ff5d5d', y:'#ffd257', o:'#c47a2c', b:'#4f8fe0', n:'#2f4f8a', s:'#e9b98f', m:'#8a6a58', p:'#c9a6ff', t:'#9aa08a', e:'#767c68', z:'#78b86a', O:'#ff8a1f', R:'#b02a34' };
 const ART = {
   mage: ['.....kk.....','....kbbk....','...kbbybk...','..kbbbbbbk..','kkkkkkkkkk.y','..ksksksk.ky','..ksssssk.o.','..kwwwwwk.o.','.kbbwwwbbso.','.kbbbwbbbko.','kbbbbbbbbbk.','kkkkkkkkkkk.'],
   spirit: ['.....k......','....kbk.....','....kbbk....','...kbwbbk...','..kbwwwbbk..','..kbkwkwbk..','.kbwkwkwwbk.','.kbwwwwwwbk.','.kbbwkkwbbk.','..kbbwwbbk..','...kkbbkk...','.....kk.....'],
@@ -128,6 +128,10 @@ const ART = {
   slate: ['....kkkk....','....kook....','....kkkk....','....kggk....','...kggggk...','..kgddddgk..','.kgdwdddkgk.','.kddddkkddk.','.kdddkddddk.','..kddkdddk..','...kkkkkk...','............'],
   wrench: ['........kk..','.......kgk..','......kggk.k','......kggkkk','.....kkgggk.','....kgggkk..','...kgggk....','kkkgggk.....','kggkgk......','k.kggk......','..kgk.......','..kk........'],
   giant: ['...kkkkkk...','..kssssssk..','..kskssksk..','..kmmmmmmk..','.kkkmmmmkkk.','ksszzkkzzssk','kssznnnnzssk','ksknnnnnnksk','ksknnyynnksk','.kkddddddkk.','..kddkkddk..','.kkkk..kkkk.'],
+  assassin: ['...kkkkkk...','..knnnnnnk..','.knnnnnnnnk.','.knkkkkkknk.','.knkwkkwknk.','..knkkkknk..','..krrrrrrk..','.knnrrrrnnkw','.knnnnnnnnkw','.kbnnnnnnk.w','..knkkkknk..','..kkk..kkk..'],
+  shifter: ['...kkkkkk...','..kmmmmmmk..','.kmrrrrrrmk.','..kssssssk..','..kskssksk..','..kssssssk..','.kkrrrrrrkk.','krrrrrrrrrkw','ksrrryyrrrsk','.kkrrrrrrkk.','..kddkkddk..','..kkk..kkk..'],
+  beast: ['kw..kkkk..wk','.kkkrrrrkkk.','..krrrrrrk..','..kryrryrk..','..kwwwwwwk..','.kkrrrrrrkk.','krrRrrrrRrrk','krRrRrrRrRrk','krRrrRRrrRrk','kkrrRrrRrrkk','.kknnnnnnkk.','.knnk..knnk.'],
+  scientist: ['...kkkkkk...','..kooooook..','.kooooooook.','.kbbkkkkbbk.','.kbwbkkbwbk.','..ksssssssk.','..kwwwwwwk..','.kwwwrrwwwk.','kswwwwwwwwsk','.kwwwkkwwwk.','..kwwk.kwwk.','..kkk..kkk..'],
   gambler: ['...kkkkkk...','...kddddk...','...krrrrk...','.kkkkkkkkkk.','...kskssk...','...ksssskww.','..kppwwpkwrk','.kpppyypkwwk','.ksppwwppskk','..kppyyppk..','...kdkkdk...','..kkk..kkk..'],
   chest: ['............','............','..kkkkkkkk..','.kooyooyook.','kooyooooyook','kkkkkyykkkkk','kmmmkyykmmmk','kmmmmkkmmmmk','kmymmmmmmymk','kmmmmmmmmmmk','kkkkkkkkkkkk','............'],
   strike: ['.........kkk','........kwwk','.......kwwk.','......kwwk..','.....kwwk...','.kk.kwwk....','.kykwwk.....','..kywk......','..koyk......','.kokkyk.....','kok..kk.....','kk..........']

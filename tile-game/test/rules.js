@@ -292,7 +292,7 @@ test('슬레이트: 구멍 위나 다른 칸에는 불가', () => { quiet(); S.s
 test('분신은 감옥을 씀', () => { quiet(['clone']); summonClones(); const c = clones()[0]; S.cloneGear[c.n].supply = 'jail'; const a = put('heavy', 0); assert(cloneSupply(c) && jailAt(a.pos)); });
 
 // ───── v1.7 ─────
-function jobArena(job, items = []) { arena('sword', 0, items); S.job = job; }
+function jobArena(job, items = []) { arena('sword', 0, items); S.job = job; while (S.cloneGear.length < (JOBS[job].clones || 0)) S.cloneGear.push({ relic: null, passive: null, supply: null }); }
 function oddsOnly(kind) { CFG.chest.odds = { zix: 0, heal: 0, buff: 0, dark: 0, gear: 0, [kind]: 1 }; }
 const ODDS = { ...CFG.chest.odds };
 function boxed(kind) { oddsOnly(kind); openChest(S.player); CFG.chest.odds = { ...ODDS }; }
@@ -344,6 +344,23 @@ test('엔딩: 새 판은 무한 모드가 아님', () => { wonAt(50); goEndless(
 console.log('rules passed', count);
 
 // 자동 플레이
+// ───── v1.9: 암살자, 셰이프시프터, 과학자 ─────
+test('암살자: 체력 10, 걸음 +2, 피해 +1', () => { newGame('assassin'); assert(S.hp === 10 && S.maxHp === 10); S.rig = [1, 1]; roll(); const base = (() => { newGame(); S.rig = [1, 1]; roll(); return S.steps; })(); newGame('assassin'); S.rig = [1, 1]; roll(); assert.equal(S.steps, base + 2); jobArena('assassin'); const e = target(); attack(e); assert.equal(e.maxHp - e.hp, WEAPONS.sword.tiers[0].dmg + 1); });
+test('암살자: 피 섞인 검을 타고남, 받는 피해는 그대로', () => { newGame('assassin'); assert(has('bloodsword') && !S.items.includes('bloodsword')); S.hp = 10; damagePlayer(2, 'x'); assert.equal(S.hp, 8); newGame(); S.items.push('bloodsword'); setEquip('bloodsword', true); damagePlayer(2, 'x'); assert.equal(S.hp, 4); });
+test('암살자: 공격 4번, 처치마다 2번', () => { jobArena('assassin'); S.hasKey = false; assert.equal(bloodLimit(), 4); const e = target(99); for (let k = 0; k < 4; k++) { assert(!S.attacked); attack(e); } assert(S.attacked); });
+test('암살자: 바닥이 3배, 12칸까지', () => { newGame('assassin'); assert.equal(crumble(), 9); S.floor = 17; assert.equal(crumble(), CFG.crumbleCap); newGame(); assert.equal(crumble(), 3); });
+test('셰이프시프터: 약한 몸, 4턴 뒤 변신 3턴', () => { newGame('shifter'); assert(S.hp === 6 && S.maxHp === 6 && !morphed()); const seen = []; for (let t = 1; t <= 12; t++) { S.turn = t + 1; startTurn(); seen.push(morphed() ? 1 : 0); } assert.equal(seen.join(''), '000111000011'); });
+test('셰이프시프터: 변신하면 체력 +30, 피해 +5, 풀리면 원래대로', () => { newGame('shifter'); S.morphIn = 1; S.turn = 2; startTurn(); assert(morphed() && S.maxHp === 36 && S.hp === 36 && jobAtk() === 5); S.hp = 20; S.morphLeft = 1; S.turn = 3; startTurn(); assert(!morphed() && S.maxHp === 6 && S.hp === 6 && jobAtk() === 0); S.morphLeft = 0; S.morphIn = 1; S.turn = 4; startTurn(); S.hp = 1; S.morphLeft = 1; S.turn = 5; startTurn(); assert.equal(S.hp, 1); });
+test('셰이프시프터: 변신 중 공격 피해 +5', () => { jobArena('shifter'); S.morphLeft = 2; const e = target(99); attack(e); assert.equal(e.maxHp - e.hp, WEAPONS.sword.tiers[0].dmg + 5); });
+test('핸드: 모든 적이 내 앞으로', () => { jobArena('shifter'); S.morphLeft = 2; const a = put('heavy', 0), b = put('chaser', 6), c = put('heavy', 48); S.tiles.fill(2); assert(canHand()); useHand(); assert([a, b, c].every(e => dist(e.pos, S.player) === 1) && S.handed && !canHand()); assert.equal(new Set([S.player, ...S.enemies.map(e => e.pos)]).size, 4); });
+test('핸드: 변신 중에만, 턴에 한 번', () => { jobArena('shifter'); put('heavy', 0); assert(!canHand()); S.morphLeft = 2; assert(canHand()); useHand(); assert(!canHand()); S.turn = 2; startTurn(); assert(!S.handed); });
+test('모험가는 변신과 핸드가 없음', () => { jobArena('adventurer'); put('heavy', 0); S.morphLeft = 3; assert(!morphed() && !canHand()); });
+test('과학자: 분신과 터렛을 타고남', () => { newGame('scientist'); assert(S.hp === 5 && has('clone') && has('turret') && !S.items.length); assert.equal(S.cloneGear.length, 8); });
+test('과학자: 분신 8명', () => { jobArena('scientist'); S.tiles.fill(2); summonClones(); assert.equal(clones().length, 8); assert.equal(new Set(S.allies.map(a => a.pos)).size, 8); assert.equal(S.cd.clone, CFG.cooldown.clone); });
+test('과학자: 터렛 6개까지, 쿨타임 없음', () => { jobArena('scientist'); S.tiles.fill(2); for (let k = 0; k < 8 && turrets().length < 6; k++) { S.player = [24, 10, 38, 22, 26, 3, 45][k]; const spots = turretSpots(); assert(spots.length, 'spot ' + k); placeTurret(spots[0]); } assert.equal(turrets().length, 6); assert(!turretSpots().length); assert.equal(S.cd.turret, 0); const t = turrets()[0]; damageAlly(t, 99); assert.equal(turrets().length, 5); assert.equal(S.cd.turret, 0); assert(turretSpots().length > 0); });
+test('과학자: 수리는 가장 다친 터렛부터', () => { jobArena('scientist'); S.tiles.fill(2); for (const p of [24, 10, 38]) { S.player = p; placeTurret(turretSpots()[0]); } const [a, b] = turrets(); a.hp = 6; b.hp = 2; S.zix = 99; mendTurret(); assert(b.hp === 6 && a.hp === 6); });
+test('모험가 터렛은 하나, 부서지면 쿨타임', () => { jobArena('adventurer', ['turret']); S.tiles.fill(2); placeTurret(turretSpots()[0]); assert(!turretSpots().length); damageAlly(turret(), 99); assert.equal(S.cd.turret, CFG.cooldown.turret); });
+
 const bad = new Set(), st = { jobs: new Set(), chests: 0, over: new Set(), buffs: new Set(), broke: new Set(), repairs: 0, kinds: new Set(), buried: 0, chills: 0, curses: new Set(), zones: new Set(), runs: 1500, turns: 0, clears: 0, maxWave: 1, traps: 0, barrels: 0, mages: 0, clones: 0, turrets: 0, side: new Set(), bosses: new Set(), weapons: new Set(), used: new Set() };
 function check(w) {
   if (!playing()) return;
@@ -370,7 +387,7 @@ function check(w) {
   const kinds = k => S.allies.filter(a => a.kind === k).length;
   if (S.allies.some(a => S.tiles[a.pos] <= 0 && !gearHas(a, 'wings'))) bad.add(w + ': ally on hole');
   if (S.allies.some(a => !(a.hp > 0) || a.hp > (a.maxHp || 99))) bad.add(w + ': ally hp');
-  if (kinds('zombie') > 2 || kinds('clone') > 2 || kinds('turret') > 1 || new Set(clones().map(a => a.n)).size !== clones().length) bad.add(w + ': ally count');
+  if (kinds('zombie') > 2 || kinds('clone') > cloneMax() || kinds('turret') > turretMax() || new Set(clones().map(a => a.n)).size !== clones().length) bad.add(w + ': ally count');
   if (S.enemies.filter(e => e.type === 'slime').length > 4 || S.enemies.filter(e => e.type === 'merc').length > 4) bad.add(w + ': enemy count');
   if (S.zix < 0 || S.dark < 0) bad.add(w + ': money');
   if (S.key !== null && S.tiles[S.key] <= 0 && !has('keyfinder')) bad.add(w + ': key in hole');
@@ -393,7 +410,7 @@ function check(w) {
   if (['relic', 'passive'].some(t => worn(t).length > equipLimit(t) || held(t).length > holdLimit(t))) bad.add(w + ': limit');
 }
 for (let run = 0; run < st.runs; run++) {
-  newGame(['adventurer', 'giant', 'gambler'][run % 3]);
+  newGame(['adventurer', 'giant', 'gambler', 'assassin', 'shifter', 'scientist'][run % 6]);
   st.jobs.add(S.job);
   const god = run % 2 === 0;
   if (run % 5 < 2) { for (const id of run % 5 ? ['clone', 'turret', 'lodestone'] : ['clone', 'turret']) { S.items.push(id); setEquip(id, true); } }

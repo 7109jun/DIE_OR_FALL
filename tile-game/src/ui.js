@@ -130,6 +130,7 @@ function statusChips() {
   if (S.over) list.push([`과부하 ${S.over}단계: 피해 ${CFG.overload[S.over].mult}배, 내구도 ${overCost(S.over)}`, '다음 공격에 적용됩니다.']);
   for (const [id, turns] of Object.entries(S.buffs)) list.push([`${BUFFS[id].name} ${turns}턴`, BUFFS[id].desc]);
   if (JOBS[S.job].chests && !S.tutorial) list.push([`상자 ${S.chestCount}/${CFG.chest.max}`, '이번 웨이브에 나온 상자']);
+  if (JOBS[S.job].morph && !S.tutorial) list.push([morphed() ? `괴물 ${S.morphLeft}턴: 피해 +${CFG.morph.atk}, 체력 +${CFG.morph.hp}` : `변신까지 ${Math.max(0, S.morphIn)}턴`, '4턴마다 빨간 괴물이 됩니다. 괴물일 때 핸드를 씁니다.']);
   if (S.curse) list.push([`${curse().name} ${S.curse.turns}턴: ${curse().desc}`, '저주의 턴']);
   if (z === 'ice' && !S.tutorial) list.push([iced() ? `동결 ${S.chill}턴` : `동결까지 ${CFG.frost.limit - S.idle}턴`, zoneOf().desc]);
   if (z === 'factory') {
@@ -144,7 +145,7 @@ function statusChips() {
   if (S.frozen) list.push(['시간 정지', ITEMS.hourglass.desc]);
   if (S.webbed) list.push(['거미줄에 걸림', '이번 턴에는 더 움직일 수 없습니다.']);
   if (weapon().shots > 1 && !S.attacked && !has('bloodsword')) list.push([`저격 ${weapon().shots - S.shots}번 남음`, weapon().desc]);
-  if (has('bloodsword')) list.push([`피 섞인 검: 공격 ${S.warded ? 0 : Math.max(0, bloodLimit() - S.shots)}번 남음, 받는 피해 ${CFG.bloodHurt}배`, ITEMS.bloodsword.desc]);
+  if (has('bloodsword')) list.push([`피 섞인 검: 공격 ${S.warded ? 0 : Math.max(0, bloodLimit() - S.shots)}번 남음${innate('bloodsword') ? '' : `, 받는 피해 ${CFG.bloodHurt}배`}`, ITEMS.bloodsword.desc]);
   if (S.slate) list.push([`석화 ${S.slate.turns}턴, 추가 체력 ${S.slate.hp}${stoneLocked() ? ', 이번 턴 이동 불가' : ''}`, SUPPLIES.slate.desc]);
   for (const r of S.repairs) list.push([`${gearTitle(r.key)} 수리 ${r.turns}턴`, SUPPLIES.wrench.desc]);
   if (S.discs.length) list.push([`날아간 방패 ${S.discs.length}`, '턴이 끝날 때 공격하고 돌아옵니다.']);
@@ -268,7 +269,7 @@ function renderBoard() {
     if (chestAt(i)) h += `<i class="drop chest">${sprite('chest')}</i>`;
     if (ice.has(i)) h += `<i class="icicle">${sprite('icicle')}</i>`;
     if (i === S.player && flying()) h += sprite('wings', 'sprite wingsback', 'data-unit="player"');
-    if (i === S.player) h += (S.guard ? '<i class="guard"></i>' : '') + sprite(JOBS[S.job].icon, `sprite piece${S.slate ? ' stoned' : S.witch > 0 ? ' boosted' : ''}`, 'data-unit="player"');
+    if (i === S.player) h += (S.guard ? '<i class="guard"></i>' : '') + sprite(morphed() ? 'beast' : JOBS[S.job].icon, `sprite piece${S.slate ? ' stoned' : S.witch > 0 ? ' boosted' : ''}`, 'data-unit="player"');
     if (a) {
       if (gearHas(a, 'wings')) h += sprite('wings', 'sprite wingsback', `data-unit="${a.id}"`);
       h += sprite(ALLY_ART[a.kind], 'sprite piece', `data-unit="${a.id}"`) + `<i class="num ally">${a.hp}</i>`;
@@ -338,10 +339,11 @@ function renderControls() {
   const skills = [
     ['overload', !S.tutorial, S.over ? `과부하 ${S.over}단계: ${CFG.overload[S.over].mult}배 (O)` : '과부하 끔 (O)', able() && (canOver() || S.over > 0)],
     ['side', !!side, side && (S.cd[S.sidearm] > 0 ? `${side.name} (${S.cd[S.sidearm]}턴 뒤)` : S.sided ? `${side.name} (사용함)` : `${side.name} (J)`), sideTargets().length > 0],
-    ['turret', equipped('turret') && !t, S.cd.turret > 0 ? `터렛 설치 (${S.cd.turret}턴 뒤)` : '터렛 설치 (Q)', turretSpots().length > 0],
+    ['turret', (equipped('turret') || innate('turret')) && turrets().length < turretMax(), S.cd.turret > 0 ? `터렛 설치 (${S.cd.turret}턴 뒤)` : turretMax() > 1 ? `터렛 설치 ${turrets().length}/${turretMax()} (Q)` : '터렛 설치 (Q)', turretSpots().length > 0],
     ['mend', has('turret') && !!t, S.cd.mend > 0 ? `터렛 수리 (${S.cd.mend}턴 뒤)` : `터렛 수리 ${CFG.turretMendCost} ZIX$ (P)`, canMend()],
     ['upgrade', has('turret') && !S.turretUp, `터렛 업그레이드 ${CFG.turretUpCost} ZIX$ (U)`, canUpgradeTurret()],
-    ['clone', equipped('clone'), S.cd.clone > 0 ? `분신 (${S.cd.clone}턴 뒤)` : '분신 (N)', canClone()],
+    ['clone', equipped('clone') || innate('clone'), S.cd.clone > 0 ? `분신 (${S.cd.clone}턴 뒤)` : '분신 (N)', canClone()],
+    ['hand', morphed(), S.handed ? '핸드 (사용함)' : '핸드: 적을 끌어오기 (L)', canHand()],
     ['trap', ...worth('trap', '덫 설치', 'X', trapSpots().length > 0, S.cd.trap).slice(1)],
     ['hook', ...worth('hook', '갈고리', 'H', hookTargets().length > 0, S.cd.hook).slice(1)],
     ['eye', ...worth('eye', '도박사의 눈', 'G', canEye(), S.cd.eye).slice(1)],
@@ -669,7 +671,7 @@ for (let i = 0; i < CELLS; i++) {
   $('board').appendChild(b);
 }
 
-const BUTTONS = { overload: cycleOver, side: toggleSide, turret: toggleTurret, mend: mendTurret, upgrade: upgradeTurret, clone: summonClones, trap: toggleTrap, swap: openGear, roll, bonus: rollBonus, undo, end: endTurn, hook: toggleHook, eye: useEye, witch: drinkWitch, hourglass: useHourglass, shield: useShield, burger: eatBurger };
+const BUTTONS = { overload: cycleOver, side: toggleSide, turret: toggleTurret, mend: mendTurret, upgrade: upgradeTurret, clone: summonClones, trap: toggleTrap, swap: openGear, roll, bonus: rollBonus, undo, end: endTurn, hook: toggleHook, hand: useHand, eye: useEye, witch: drinkWitch, hourglass: useHourglass, shield: useShield, burger: eatBurger };
 for (const [id, fn] of Object.entries(BUTTONS)) {
   $(id).addEventListener('click', ev => { if (ev.detail > 0) $(id).blur(); act(fn); });
 }
@@ -720,7 +722,7 @@ $('dialog').addEventListener('change', ev => {
 const MOVES = { ArrowUp:[-1,0], ArrowDown:[1,0], ArrowLeft:[0,-1], ArrowRight:[0,1], KeyW:[-1,0], KeyS:[1,0], KeyA:[0,-1], KeyD:[0,1] };
 const HOTKEYS = {
   KeyX: toggleTrap, KeyR: rollBonus, KeyZ: undo, KeyH: toggleHook, KeyG: useEye, KeyV: drinkWitch, KeyT: useHourglass, KeyF: useShield, KeyC: eatBurger,
-  KeyO: cycleOver, KeyJ: toggleSide, KeyQ: toggleTurret, KeyP: mendTurret, KeyU: upgradeTurret, KeyN: summonClones,
+  KeyO: cycleOver, KeyJ: toggleSide, KeyQ: toggleTurret, KeyP: mendTurret, KeyU: upgradeTurret, KeyN: summonClones, KeyL: useHand,
   Digit1: () => selectSupply(0), Digit2: () => selectSupply(1), Digit3: () => selectSupply(2), Digit4: () => selectSupply(3), Digit5: () => selectSupply(4)
 };
 // 효과음과 음악 설정

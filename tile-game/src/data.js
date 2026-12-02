@@ -44,6 +44,8 @@ const CFG = {
   // 구역 전용 적. 고드름 피해 / 기술자: turn개의 방향을 바꾸고 every턴마다 함정을 max개까지 / 저주 인형: 반동 recoil, chance 확률로 다른 적에게 damage
   icicle: 2, engineer: { turn: 9, every: 3, max: 3, damage: 5 }, doll: { recoil: 2, chance: 1 / 3, damage: 4 },
   soldier: { every: 2, max: 4 }, bloodHurt: 3,
+  // 셰이프시프터: every턴을 평소로 보낸 뒤 turns턴 동안 괴물. 괴물일 때 피해 +atk, 체력 +hp. 암살자의 붕괴 배수는 crumbleCap칸까지
+  morph: { every: 4, turns: 3, atk: 5, hp: 30 }, crumbleCap: 12,
   master: { dark: 35, zix: 200 }, poison: { turns: 3, damage: 1 }, disc: { range: 3, hits: 2, turns: 2 },
   barrelTiles: 2, barrelDamage: 3, rideMax: 6,
   barricadeHp: 20, barricadeDecay: 1,
@@ -197,7 +199,11 @@ const KIND = { relic:'유물', passive:'패시브' };
 const JOBS = {
   adventurer: { icon:'player',  name:'모험가', hp:0,  steps:0,  innate:[], desc:'특별한 장점도 단점도 없습니다.' },
   giant:      { icon:'giant',   name:'거인',   hp:10, steps:-3, innate:[], desc:'체력 +10으로 시작합니다. 주사위 걸음에서 3을 뺍니다(최소 1걸음).' },
-  gambler:    { icon:'gambler', name:'도박사', hp:0,  steps:0,  innate:['eye'], chests:true, desc:'도박사의 눈을 타고납니다(칸과 내구도 없음). 적을 처치하면 상자가 떨어집니다.' }
+  gambler:    { icon:'gambler', name:'도박사', hp:0,  steps:0,  innate:['eye'], chests:true, desc:'도박사의 눈을 타고납니다(칸과 내구도 없음). 적을 처치하면 상자가 떨어집니다.' },
+  // atk는 내 모든 공격 피해에 더하고, crumble은 턴마다 무너지는 칸 수에 곱한다(CFG.crumbleCap까지)
+  assassin:   { icon:'assassin', name:'암살자', hp:0, steps:2, atk:1, crumble:3, innate:['bloodsword'], desc:'공격 피해 +1, 주사위 걸음 +2. 피 섞인 검을 타고나며 받는 피해가 늘지 않습니다(칸과 내구도 없음). 대신 바닥이 3배 빨리 무너집니다.' },
+  shifter:    { icon:'shifter', name:'셰이프시프터', hp:-4, steps:0, innate:[], morph:true, desc:'체력이 매우 약합니다. 4턴마다 빨간 괴물로 변해 3턴 동안 피해 +5, 체력 +30을 얻고 핸드를 씁니다. 핸드는 모든 적을 내 앞으로 끌어옵니다(턴에 한 번).' },
+  scientist:  { icon:'scientist', name:'과학자', hp:-5, steps:0, innate:['clone', 'turret'], clones:8, turrets:6, desc:'분신과 터렛을 타고납니다(칸과 내구도 없음). 분신은 8명, 터렛은 6개까지 둡니다. 본체는 매우 약합니다.' }
 };
 
 // 상자에서 나오는 버프. turns는 얻은 턴을 포함해 이어지는 턴 수
