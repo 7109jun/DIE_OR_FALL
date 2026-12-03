@@ -412,6 +412,69 @@ test('시간도둑: 맞으면 다음 굴림의 걸음이 줄고 최대 6', () =>
 test('엘리트는 가둘 수 없고 구멍에 빠져도 죽지 않는다', () => {
   const e = eliteArena('rift'); e.pos = 20; S.tiles[20] = 1; damageTile(20); assert(S.enemies.includes(e)); assert(S.tiles[e.pos] > 0);
 });
+// ───── 마법사와 웨어러블로봇 ─────
+const wizArena = () => { newGame('wizard'); S.enemies = []; S.key = null; S.drops = []; S.tiles.fill(2); S.player = 24; S.path = [snapshot()]; S.warn = []; S.rolled = true; };
+test('마법사: 체력 8, 마력 3에서 시작해 턴마다 1, 최대 10', () => {
+  newGame('wizard'); assert(S.hp === 8 && S.maxHp === 8 && mana() === 3);
+  for (let t = 2; t <= 20; t++) { S.turn = t; startTurn(); } assert.equal(mana(), CFG.wizard.max);
+  newGame(); assert(!isWizard() && jobSkills().length === 0);
+});
+test('마법사: 마력이 모자라면 주문을 못 쓴다', () => { wizArena(); S.mana = 1; assert(!canSkill('barrier')); S.mana = 2; assert(canSkill('barrier')); });
+test('마법사: 방어막이 피해를 먼저 막고 깨지거나 사라진다', () => {
+  wizArena(); S.mana = 5; toggleSkill('barrier'); assert.equal(mana(), 3); assert.equal(S.barrier.hp, 6);
+  S.hp = 8; damagePlayer(4, 'x'); assert(S.hp === 8 && S.barrier.hp === 2);
+  damagePlayer(5, 'x'); assert(!S.barrier && S.hp === 5);
+  S.mana = 5; toggleSkill('barrier'); for (let t = 2; t <= 4; t++) { S.turn = t; startTurn(); } assert(!S.barrier);
+});
+test('마법사: 마력 채찍은 같은 줄의 적을 때려 끌어온다', () => {
+  wizArena(); S.mana = 5; const a = put('doll', 27), b = put('doll', 11); b.hp = b.maxHp = 9; // 같은 줄(행 4)과 다른 줄
+  assert.deepEqual(whipFoes().map(e => e.pos), [27]); a.hp = a.maxHp = 9;
+  toggleSkill('whip'); assert(S.mode?.type === 'skill'); assert(skillTargets().includes(27) && !skillTargets().includes(11)); skillTap(27);
+  assert.equal(a.hp, 9 - CFG.wizard.whip.dmg); assert.equal(a.pos, 25); assert.equal(mana(), 3);
+});
+test('마법사: 차원포탈은 두 칸을 잇고 한 쌍만, 시간이 지나면 닫힘', () => {
+  wizArena(); S.mana = 10; toggleSkill('portal'); skillTap(0); assert.equal(S.mode.first, 0); skillTap(0); assert(S.mode === null); // 같은 칸은 취소
+  toggleSkill('portal'); skillTap(0); skillTap(48);
+  assert(S.special[0].pair === 48 && S.special[48].pair === 0); assert.equal(mana(), 7);
+  toggleSkill('portal'); skillTap(2); skillTap(46); assert(!S.special[0] && !S.special[48] && S.special[2].pair === 46);
+  for (let t = 2; t <= CFG.wizard.portal.turns + 1; t++) { S.turn = t; startTurn(); } assert(!S.special[2] && !S.special[46]);
+});
+test('마법사: 솔라리스의 눈은 적을 들어 옮기고, 구멍에 놓으면 떨어진다', () => {
+  wizArena(); S.mana = 10; const e = put('doll', 5); e.hp = e.maxHp = 9; S.tiles[40] = 0;
+  toggleSkill('solar'); assert.deepEqual(skillTargets(), [5]); skillTap(5); assert.equal(S.mode.first, 5); assert(skillTargets().includes(40)); skillTap(30);
+  assert.equal(e.pos, 30); assert.equal(e.hp, 9 - CFG.wizard.solar.dmg); assert.equal(mana(), 5);
+  S.mana = 10; toggleSkill('solar'); skillTap(30); skillTap(40); assert(!S.enemies.includes(e)); assert.equal(S.kills, 1);
+});
+test('마법사: 보스와 엘리트는 들 수 없다', () => { wizArena(); S.mana = 10; put('golem', 5); put('rift', 6); assert(!canSkill('solar')); });
+test('웨어러블로봇: 슈트가 없으면 모험가와 같다', () => { newGame('robot'); assert(S.hp === 10 && !S.suit && jobAtk() === 0); S.rig = [1, 1]; roll(); const a = S.steps; newGame(); S.rig = [1, 1]; roll(); assert.equal(S.steps, a); });
+test('웨어러블로봇: 슈트는 5턴 뒤 도착해 피해 +3, 걸음 -1', () => {
+  newGame('robot'); S.tiles.fill(2); S.rolled = true; assert(canSkill('call') && !canSkill('beam')); toggleSkill('call'); assert.equal(S.suitIn, 5); assert(!canSkill('call'));
+  for (let t = 2; t <= 5; t++) { S.turn = t; startTurn(); assert(!S.suit, '턴 ' + t); }
+  S.turn = 6; startTurn(); assert(S.suit && S.suit.hp === CFG.robot.suitHp && jobAtk() === CFG.robot.atk && !(S.suitIn > 0));
+  S.rig = [3, 3]; roll(); assert.equal(S.steps, stepsFrom(6) - 1);
+});
+const mechArena = () => { newGame('robot'); S.enemies = []; S.key = null; S.drops = []; S.tiles.fill(2); S.player = 24; S.suit = { hp: CFG.robot.suitHp }; S.path = [snapshot()]; S.warn = []; S.rolled = true; };
+test('웨어러블로봇: 슈트가 피해를 먼저 받고 부서지면 벗겨진다', () => {
+  mechArena(); S.hp = 10; damagePlayer(5, 'x'); assert(S.hp === 10 && S.suit.hp === 9); damagePlayer(12, 'x'); assert(!S.suit && S.hp === 7); assert(canSkill('call'));
+});
+test('웨어러블로봇: 빔은 줄의 모든 적을 꿰뚫는다', () => {
+  mechArena(); const dmg = CFG.robot.beam.dmg + jobAtk(); const a = put('doll', 26), b = put('doll', 27), c = put('doll', 10); for (const e of [a, b, c]) e.hp = e.maxHp = 30;
+  toggleSkill('beam'); assert(skillTargets().includes(27) && skillTargets().includes(10)); skillTap(26);
+  assert(a.hp === 30 - dmg && b.hp === 30 - dmg && c.hp === 30); assert.equal(S.cd.beam, CFG.robot.beam.cd); assert(!canSkill('beam'));
+  for (let t = 2; t <= 3; t++) { S.turn = t; startTurn(); } assert(canSkill('beam'));
+});
+test('웨어러블로봇: 미사일은 고른 칸과 상하좌우에 떨어지고 나는 맞지 않는다', () => {
+  mechArena(); const dmg = CFG.robot.missile.dmg + jobAtk(); const hit = [27, 26, 20, 34].map(p => { const e = put('doll', p); e.hp = e.maxHp = 30; return e; });
+  const miss = put('doll', 0); miss.hp = miss.maxHp = 30; S.hp = 10; assert(!skillTargets().includes(24));
+  toggleSkill('missile'); assert(!skillTargets().includes(24)); skillTap(27);
+  assert(hit.every(e => e.hp === 30 - dmg)); assert(miss.hp === 30 && S.hp === 10 && S.cd.missile === CFG.robot.missile.cd);
+});
+test('웨어러블로봇: 자폭은 3x3에 15, 나는 5, 슈트는 사라진다', () => {
+  mechArena(); S.hp = 10; const near = put('doll', 25), far = put('doll', 40); near.hp = near.maxHp = 20; far.hp = far.maxHp = 20;
+  toggleSkill('blast'); assert(near.hp === 5 && far.hp === 20); assert(S.hp === 5 && !S.suit);
+  mechArena(); S.hp = CFG.robot.blast.self; assert(!canSkill('blast')); S.hp = 6; assert(canSkill('blast'));
+});
+test('웨어러블로봇: 방패는 다음 공격을 패리하고 쿨타임', () => { mechArena(); toggleSkill('shield'); assert(S.guard && S.cd.rshield === CFG.robot.shield.cd && !canSkill('shield')); S.hp = 10; damagePlayer(3, 'x'); assert(S.hp === 10 && S.suit.hp === CFG.robot.suitHp); });
 console.log('rules passed', count);
 
 // 자동 플레이
@@ -518,7 +581,7 @@ function check(w) {
   if (['relic', 'passive'].some(t => worn(t).length > equipLimit(t) || held(t).length > holdLimit(t))) bad.add(w + ': limit');
 }
 for (let run = 0; run < st.runs; run++) {
-  newGame(['adventurer', 'giant', 'gambler', 'assassin', 'shifter', 'scientist', 'necro'][run % 7]);
+  newGame(['adventurer', 'giant', 'gambler', 'assassin', 'shifter', 'scientist', 'necro', 'wizard', 'robot'][run % 9]);
   st.jobs.add(S.job);
   const god = run % 2 === 0;
   if (run % 5 < 2) { for (const id of run % 5 ? ['clone', 'turret', 'lodestone'] : ['clone', 'turret']) { S.items.push(id); setEquip(id, true); } }
@@ -534,6 +597,7 @@ for (let run = 0; run < st.runs; run++) {
     if (canMend() && Math.random() < .5) { mendTurret(); check('mend'); }
     if (canUpgradeTurret() && Math.random() < .3) upgradeTurret();
     if (sideTargets().length && Math.random() < .7) { toggleSide(); st.side.add(S.sidearm); useSide(pick(sideTargets())); check('side ' + S.sidearm); }
+    if (jobSkills().length) for (let k = 0; k < 2; k++) { const id = pick(jobSkills()); if (canSkill(id) && Math.random() < .8) { toggleSkill(id); for (let g = 0; g < 3 && S.mode?.type === 'skill'; g++) skillTap(pick(skillTargets())); (st.skills ||= new Set()).add(id); check('skill ' + id); } }
     if (Math.random() < .05 && S.sidearms.length) { equipSide(pick(S.sidearms)); check('side swap'); }
     if (Math.random() < .15) { const n = rand(2), slot = pick(['relic', 'passive', 'supply']); setCloneGear(n, slot, pick(['', ...(slot === 'supply' ? S.supplies : held(slot))])); check('clone gear'); }
   };
@@ -578,6 +642,6 @@ for (let run = 0; run < st.runs; run++) {
     if (playing()) { roll(); if (!canEnd()) { bad.add('stuck'); break; } endTurn(); st.turns++; check('end'); }
   }
 }
-console.log({ ...st, broke: [...st.broke].join(), kinds: [...st.kinds].join(), weapons: st.weapons.size, bosses: [...st.bosses].join(), curses: [...st.curses].join(), zones: [...st.zones].join(), used: [...st.used].join(), side: [...st.side].join(), bad: [...bad], jobs: [...st.jobs].join(), over: [...st.over].join(), buffs: [...st.buffs].join() });
+console.log({ ...st, broke: [...st.broke].join(), kinds: [...st.kinds].join(), weapons: st.weapons.size, bosses: [...st.bosses].join(), curses: [...st.curses].join(), zones: [...st.zones].join(), used: [...st.used].join(), side: [...st.side].join(), bad: [...bad], jobs: [...st.jobs].join(), skills: [...(st.skills || [])].join(), over: [...st.over].join(), buffs: [...st.buffs].join() });
 if (bad.size) process.exitCode = 1;
 `);

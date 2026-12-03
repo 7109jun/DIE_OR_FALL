@@ -49,6 +49,11 @@ const CFG = {
   soldier: { every: 2, max: 4 }, bloodHurt: 3,
   // 셰이프시프터: every턴을 평소로 보낸 뒤 turns턴 동안 괴물. 괴물일 때 피해 +atk, 체력 +hp. 암살자의 붕괴 배수는 crumbleCap칸까지
   morph: { every: 4, turns: 3, atk: 5, hp: 30 }, crumbleCap: 12,
+  // 마법사: 턴마다 마력이 차고, 마력으로 주문을 쓴다
+  wizard: { start: 3, max: 10, gain: 1,
+            barrier: { cost: 2, hp: 6, turns: 3 }, whip: { cost: 2, dmg: 3, range: 4 }, portal: { cost: 3, turns: 4 }, solar: { cost: 5, dmg: 2 } },
+  // 웨어러블로봇: 슈트를 부르면 callTurns턴 뒤 도착해 입는다. 슈트의 체력이 먼저 닳고, 다 닳거나 자폭하면 벗겨진다
+  robot: { callTurns: 5, suitHp: 14, atk: 3, steps: -1, beam: { dmg: 6, cd: 2 }, missile: { dmg: 4, cd: 4 }, blast: { dmg: 15, self: 5 }, shield: { cd: 3 } },
   // 네크로맨서: 영혼으로 회복(heal), 부활권(revive), 해골 래리(4x2칸), 해골왕을 쓴다
   necro: { skeletonEvery: 6, soulMax: 99, soulBoss: 5, heal: { cost: 2, hp: 2 }, revive: { cost: 8, max: 2 },
            larry: { cost: 14, hp: 20, w: 4, h: 2, every: 2, hitEvery: 3, hit: 1, cap: 8 }, king: { cost: 18, hp: 5, revive: 5, cap: 10 } },
@@ -229,6 +234,8 @@ const JOBS = {
   assassin:   { icon:'assassin', name:'암살자', hp:0, steps:2, atk:1, crumble:3, innate:['bloodsword'], desc:'공격 피해 +1, 주사위 걸음 +2. 피 섞인 검을 타고나며 받는 피해가 늘지 않습니다(칸과 내구도 없음). 대신 바닥이 3배 빨리 무너집니다.' },
   shifter:    { icon:'shifter', name:'셰이프시프터', hp:-4, steps:0, innate:[], morph:true, desc:'체력이 매우 약합니다. 4턴마다 빨간 괴물로 변해 3턴 동안 피해 +5, 체력 +30을 얻고 핸드를 씁니다. 핸드는 모든 적을 내 앞으로 끌어옵니다(턴에 한 번).' },
   necro:      { icon:'necro', name:'네크로맨서', hp:-4, steps:-2, crumble:2, innate:['necromancer'], summoner:true, desc:'체력 6, 주사위 걸음 -2, 바닥이 2배 빨리 무너집니다. 6턴마다 해골 병사를 받고, 적이 쓰러질 때마다 영혼을 얻습니다. 영혼으로 회복, 부활권, 래리, 해골왕을 씁니다.' },
+  wizard:     { icon:'wizard', name:'마법사', hp:-2, steps:0, innate:[], mana:true, desc:'체력 8. 마력이 턴마다 1씩 차고(처음 3, 최대 10) 주문에 씁니다. 방어막(2), 마력 채찍(2), 차원포탈(3), 솔라리스의 눈(5).' },
+  robot:      { icon:'robot', name:'웨어러블로봇', hp:0, steps:0, innate:[], suit:true, desc:'슈트를 입기 전에는 모험가와 같습니다. 슈트를 부르면 5턴 뒤 도착해, 피해 +3과 슈트 체력 14를 얻고 걸음 -1. 빔, 미사일 폭격, 자폭, 방패를 씁니다.' },
   scientist:  { icon:'scientist', name:'과학자', hp:-5, steps:0, innate:['clone', 'turret'], clones:8, turrets:6, desc:'분신과 터렛을 타고납니다(칸과 내구도 없음). 분신은 8명, 터렛은 6개까지 둡니다. 본체는 매우 약합니다.' }
 };
 

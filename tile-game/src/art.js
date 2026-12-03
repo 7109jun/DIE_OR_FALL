@@ -42,6 +42,8 @@ const ART = {
   caller: ['....kkkk....','...kppppk...','..kppppppk..','..kpkkkkpk..','..kpkyykpk..','..kppppppk.o','.kppwppwppko','kppppppppppo','kpppnppnpppo','.kppppppppk.','.kkppppppkk.','..kkkkkkkk..'],
   chrono: ['....kkkk....','...kbbbbk...','..kbbbbbbk..','..kbkkkkbk..','..kbkwwkbk..','..kkbbbbkk..','.kbbkwwkbbk.','kbbbbkykbbbk','kbbbkwwkbbbk','.kbbkwwkbbk.','..kbk..kbk..','..kkk..kkk..'],
   imp: ['k..........k','kpk......kpk','.kpkkkkkkpk.','..kppppppk..','..kpkyykpk..','..kppppppk..','...kpkkpk...','..kppppppk..','.kpppppppk..','..kppkkppk..','..kpk..kpk..','..kkk..kkk..'],
+  wizard: ['.....kk...y.','....kppk..o.','...kppppk.o.','..kppyppk.o.','.kkkkkkkkko.','..kskssksko.','..kswwwwsko.','.kppwwwwppo.','kppppkkpppo.','kpppppppppo.','.kppkkkkppo.','..kkk..kkko.'],
+  robot: ['...kkkkkk...','..kggggggk..','..kdrrrrdk..','..kggggggk..','kkkggyyggkkk','kdkggyyggkdk','kddkggggkddk','kdgkkddkkgdk','.kk.kggk.kk.','..kggkkggk..','..kggk.kggk.','.kkkkk.kkkkk'],
   barricade: ['............','kk........kk','kokkkkkkkkok','kooooooooook','kommmmmmmmok','kokkkkkkkkok','kokkkkkkkkok','kooooooooook','kommmmmmmmok','kokkkkkkkkok','ko........ok','kk........kk'],
   barrel: ['.......ry...','......k.....','..kkkkkkkk..','.kmmmmmmmmk.','.kkkkkkkkkk.','.krrrrrrrrk.','krrrwwwwrrrk','krrrwkkwrrrk','.krrrrrrrrk.','.kkkkkkkkkk.','.kmmmmmmmmk.','..kkkkkkkk..'],
   spring: ['............','.....kk.....','....kzzk....','...kzzzzk...','..kkkzzkkk..','....kzzk....','....kkkk....','..kkkkkkkk..','.krryyyyrrk.','.kkkkkkkkkk.','..kk....kk..','..kk....kk..'],

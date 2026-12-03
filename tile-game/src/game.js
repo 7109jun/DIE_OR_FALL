@@ -44,7 +44,7 @@ const turretMax = () => JOBS[S.job].turrets || 1;
 const cloneMax = () => JOBS[S.job].clones || CFG.cloneCount;
 // 셰이프시프터: 괴물인 동안
 const morphed = () => !!JOBS[S.job].morph && (S.morphLeft || 0) > 0;
-const jobAtk = () => (JOBS[S.job].atk || 0) + (morphed() ? CFG.morph.atk : 0);
+const jobAtk = () => (JOBS[S.job].atk || 0) + (morphed() ? CFG.morph.atk : 0) + (S.suit ? CFG.robot.atk : 0);
 const gearHas = (a, id) => a.kind === 'clone' && (S.cloneGear[a.n].relic === id || S.cloneGear[a.n].passive === id);
 const equipLimit = type => CFG.limit[type].equip + S.perks[type];
 const holdLimit = type => CFG.limit[type].hold + S.perks.hold;
@@ -206,6 +206,8 @@ function startTurn() {
     tickRepairs();
     tickMorph();
     tickNecro();
+    tickWizard();
+    tickSuit();
     for (const id in S.buffs) if (--S.buffs[id] <= 0) delete S.buffs[id];
     if (S.slate && --S.slate.turns <= 0) { S.slate = null; say('돌에서 풀려났습니다.'); }
   }
@@ -815,7 +817,7 @@ function commit() {
 }
 
 const stepsFrom = sum => S.witch > 0 ? Math.ceil(sum / 2) : sum;
-const rolledSteps = sum => Math.max(1, stepsFrom(sum) + (curse().steps || 0) + JOBS[S.job].steps + buffed('speed') - (S.drain || 0)); // 저주와 직업, 버프는 턴마다 한 번만 적용한다
+const rolledSteps = sum => Math.max(1, stepsFrom(sum) + (curse().steps || 0) + JOBS[S.job].steps + (S.suit ? CFG.robot.steps : 0) + buffed('speed') - (S.drain || 0)); // 저주와 직업, 버프는 턴마다 한 번만 적용한다
 
 function roll() {
   if (!acting() || S.rolled) return;
@@ -1572,6 +1574,197 @@ function tickNecro() {
 }
 
 
+// ───── 마법사와 웨어러블로봇: 주문과 슈트 ─────
+const isWizard = () => !!JOBS[S.job].mana;
+const isRobot = () => !!JOBS[S.job].suit;
+const mana = () => S.mana ?? CFG.wizard.start;
+const jobSkills = () => isWizard() ? ['barrier', 'whip', 'portal', 'solar'] : isRobot() ? ['call', 'beam', 'missile', 'blast', 'shield'] : [];
+const cdLeft = id => S.cd[id] || 0;
+function tickWizard() {
+  if (isWizard()) {
+    S.mana = Math.min(CFG.wizard.max, mana() + CFG.wizard.gain);
+    if (S.barrier && --S.barrier.turns <= 0) { S.barrier = null; say('방어막이 사라졌습니다.'); }
+  }
+  for (const i of all()) {
+    const s = S.special[i];
+    if (s?.ttl && --s.ttl <= 0) { clearSpecial(i); say('차원포탈이 닫혔습니다.'); }
+  }
+}
+// ── 마법사 ──
+const portalSpot = i => clearSpot(i) && !S.special[i];
+const whipFoes = () => foes().filter(e => lit(e.pos) && (row(e.pos) === row(S.player) || col(e.pos) === col(S.player)) && dist(e.pos, S.player) <= CFG.wizard.whip.range);
+const liftable = () => foes().filter(e => lit(e.pos) && !isBig(e) && e.type !== 'shadow' && !jailed(e));
+function canSkill(id) {
+  if (!able() || !jobSkills().includes(id)) return false;
+  if (isWizard()) {
+    if (mana() < CFG.wizard[id].cost) return false;
+    if (id === 'whip') return whipFoes().length > 0;
+    if (id === 'portal') return all().filter(portalSpot).length >= 2;
+    if (id === 'solar') return liftable().length > 0;
+    return id === 'barrier';
+  }
+  if (id === 'call') return !S.suit && !(S.suitIn > 0);
+  if (!S.suit) return false;
+  if (id === 'blast') return S.hp > CFG.robot.blast.self;
+  if (id === 'shield') return cdLeft('rshield') === 0 && !S.guard;
+  return cdLeft(id) === 0;
+}
+// 칸을 눌러 고르는 스킬의 눌러도 되는 칸
+function skillTargets() {
+  const m = S.mode;
+  if (m?.type !== 'skill') return [];
+  if (m.id === 'whip') return whipFoes().map(e => e.pos);
+  if (m.id === 'portal') return all().filter(i => portalSpot(i) && i !== m.first);
+  if (m.id === 'solar') return m.first === null ? liftable().map(e => e.pos) : all().filter(i => i !== m.first && !occupied(i) && i !== S.key);
+  if (m.id === 'beam') return DIRS.flatMap(([dr, dc]) => {
+    const out = [];
+    for (let k = 1; k < N; k++) { const j = offset(S.player, dr * k, dc * k); if (j < 0 || blocked(j)) break; out.push(j); }
+    return out;
+  });
+  if (m.id === 'missile') return all().filter(i => i !== S.player && lit(i));
+  return [];
+}
+const needsTarget = id => ['whip', 'portal', 'solar', 'beam', 'missile'].includes(id);
+function toggleSkill(id) {
+  if (S.mode?.type === 'skill' && S.mode.id === id) { S.mode = null; return; }
+  if (!canSkill(id)) return;
+  S.mode = null;
+  if (needsTarget(id)) { S.mode = { type: 'skill', id, first: null }; return; }
+  ({ barrier: castBarrier, call: callSuit, blast: selfDestruct, shield: robotShield })[id]();
+}
+function skillTap(i) {
+  const m = S.mode;
+  if (!skillTargets().includes(i)) { S.mode = null; return; }
+  if (m.id === 'whip') castWhip(i);
+  else if (m.id === 'portal') { if (m.first === null) m.first = i; else castPortal(m.first, i); }
+  else if (m.id === 'solar') { if (m.first === null) m.first = i; else castSolar(m.first, i); }
+  else if (m.id === 'beam') fireBeam(i);
+  else if (m.id === 'missile') fireMissiles(i);
+}
+const spend = id => { S.mana = mana() - CFG.wizard[id].cost; };
+function castBarrier() {
+  spend('barrier');
+  S.barrier = { hp: CFG.wizard.barrier.hp, turns: CFG.wizard.barrier.turns };
+  say(`방어막을 쳤습니다. 피해 ${CFG.wizard.barrier.hp}를 막고 ${CFG.wizard.barrier.turns}턴 이어집니다.`);
+  emit('skill', { pos: S.player });
+  commit();
+}
+// 마력 채찍: 같은 줄의 적을 때려 내 앞으로 끌어온다
+function castWhip(i) {
+  const e = foeAt(i);
+  if (!e) { S.mode = null; return; }
+  spend('whip');
+  S.mode = null;
+  emit('magic', { from: S.player, to: e.pos });
+  beat++;
+  hurt(e, CFG.wizard.whip.dmg + jobAtk(), 'skill');
+  if (S.enemies.includes(e) && !isBig(e)) {
+    const dr = Math.sign(row(S.player) - row(e.pos)), dc = Math.sign(col(S.player) - col(e.pos));
+    for (let k = 0; k < N; k++) {
+      const next = offset(e.pos, dr, dc);
+      if (next < 0 || next === S.player || !clearSpot(next) || !shift(e, next) || !S.enemies.includes(e)) break;
+    }
+  }
+  say('마력 채찍으로 적을 끌어왔습니다.');
+  commit();
+}
+// 차원포탈: 고른 두 칸을 잇는다. 나와 적 모두 들어가면 반대편으로 나온다. 한 쌍만 둔다
+function castPortal(a, b) {
+  if (a === b) return;
+  spend('portal');
+  S.mode = null;
+  for (const i of all()) if (S.special[i]?.ttl) clearSpecial(i);
+  S.special[a] = { type: 'portal', pair: b, no: 7, ttl: CFG.wizard.portal.turns };
+  S.special[b] = { type: 'portal', pair: a, no: 7, ttl: CFG.wizard.portal.turns };
+  say(`차원포탈을 열었습니다. ${CFG.wizard.portal.turns}턴 동안 이어집니다.`);
+  emit('place', { pos: a });
+  emit('place', { pos: b });
+  commit();
+}
+// 솔라리스의 눈: 적 하나를 염력으로 들어 다른 칸에 내려놓는다. 구멍에 놓으면 떨어진다
+function castSolar(from, to) {
+  const e = foeAt(from);
+  if (!e) { S.mode = null; return; }
+  spend('solar');
+  S.mode = null;
+  emit('magic', { from: S.player, to: from });
+  say('솔라리스의 눈이 적을 들어 올렸습니다.');
+  beat++;
+  const free = shift(e, to);
+  if (S.enemies.includes(e)) {
+    if (S.tiles[to] <= 0) drop(e);
+    else if (free) hurt(e, CFG.wizard.solar.dmg + jobAtk(), 'skill');
+  }
+  commit();
+}
+// ── 웨어러블로봇 ──
+function callSuit() {
+  S.suitIn = CFG.robot.callTurns;
+  say(`슈트를 불렀습니다. ${CFG.robot.callTurns}턴 뒤 날아옵니다.`);
+  emit('skill', { pos: S.player });
+  commit();
+}
+function tickSuit() {
+  if (!(S.suitIn > 0) || --S.suitIn > 0) return;
+  S.suit = { hp: CFG.robot.suitHp };
+  say(`슈트가 날아와 몸을 감쌌습니다. 피해 +${CFG.robot.atk}, 슈트 체력 ${CFG.robot.suitHp}, 걸음 ${CFG.robot.steps}.`);
+  emit('slam', { pos: S.player });
+}
+function fireBeam(i) {
+  const dr = Math.sign(row(i) - row(S.player)), dc = Math.sign(col(i) - col(S.player));
+  const cells = [];
+  for (let k = 1; k < N; k++) { const j = offset(S.player, dr * k, dc * k); if (j < 0 || blocked(j)) break; cells.push(j); }
+  if (!cells.length) { S.mode = null; return; }
+  S.cd.beam = CFG.robot.beam.cd;
+  S.mode = null;
+  emit('snipe', { from: S.player, to: cells[cells.length - 1], cells });
+  beat++;
+  let hits = 0;
+  for (const j of cells) { const e = foeAt(j); if (e) { hits++; hurt(e, CFG.robot.beam.dmg + jobAtk(), 'skill'); } }
+  say(hits ? `빔이 ${hits}명을 꿰뚫었습니다.` : '빔을 쐈습니다.');
+  commit();
+}
+// 미사일 폭격: 고른 칸과 그 상하좌우, 최대 다섯 곳에 떨어진다. 나는 맞지 않는다
+function fireMissiles(i) {
+  const cells = [i, ...neighbors(i)].filter(j => j !== S.player);
+  S.cd.missile = CFG.robot.missile.cd;
+  S.mode = null;
+  emit('explode', { pos: i, cells });
+  beat++;
+  let hits = 0;
+  for (const j of cells) {
+    const e = foeAt(j);
+    if (e) { hits++; hurt(e, CFG.robot.missile.dmg + jobAtk(), 'skill'); }
+    if (barrelAt(j)) blowBarrel(j);
+    else damageTile(j);
+  }
+  say(hits ? `미사일 ${cells.length}발로 ${hits}명을 맞혔습니다.` : `미사일 ${cells.length}발을 쏘았습니다.`);
+  commit();
+}
+// 자폭: 3x3의 적에게 피해 15, 나는 피해 5. 슈트는 부서진다
+function selfDestruct() {
+  const cells = [S.player, ...all().filter(i => cheb(i, S.player) === 1)];
+  S.suit = null;
+  emit('explode', { pos: S.player, cells });
+  beat++;
+  let hits = 0;
+  for (const j of cells) {
+    const e = foeAt(j);
+    if (e) { hits++; hurt(e, CFG.robot.blast.dmg, 'skill'); }
+    if (j !== S.player) { if (barrelAt(j)) blowBarrel(j); else damageTile(j); }
+  }
+  say(hits ? `슈트가 자폭해 ${hits}명에게 피해 ${CFG.robot.blast.dmg}를 입혔습니다.` : '슈트가 자폭했습니다.');
+  damagePlayer(CFG.robot.blast.self, '자폭의 충격을 받았습니다.', true);
+  commit();
+}
+function robotShield() {
+  S.guard = true;
+  S.cd.rshield = CFG.robot.shield.cd;
+  say('방패를 들었습니다. 다음 공격 한 번을 패리합니다.');
+  emit('skill', { pos: S.player });
+  commit();
+}
+
 // ───── 셰이프시프터: 변신과 핸드 ─────
 function tickMorph() {
   if (!JOBS[S.job].morph) return;
@@ -1966,6 +2159,17 @@ function damagePlayer(n, why, direct) {
     n -= shell;
     emit('shell', { pos: S.player, n: shell });
     if (!n) { say(`${why} (추가 체력 -${shell})`); return; }
+  }
+  // 방어막과 슈트가 먼저 막는다
+  for (const [k, name] of [['barrier', '방어막'], ['suit', '슈트']]) {
+    const pool = S[k];
+    if (!pool) continue;
+    const take = Math.min(pool.hp, n);
+    pool.hp -= take;
+    n -= take;
+    emit('shell', { pos: S.player, n: take });
+    if (pool.hp <= 0) { S[k] = null; say(k === 'suit' ? '슈트가 부서졌습니다. 다시 불러야 합니다.' : '방어막이 깨졌습니다.'); }
+    if (n <= 0) { say(`${why} (${name} -${take})`); return; }
   }
   S.hitWave = true;
   S.hp = Math.max(0, S.hp - n);
