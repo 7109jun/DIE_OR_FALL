@@ -8,6 +8,9 @@ const MUSIC = {
   main: { title: '7109jun - Die of fall', start: 1, loopStart: 1, loopEnd: 101, level: 1, fade: 0.6, resume: true },
   shop: { title: '7109jun - SHOP with', start: 1, loopStart: 1, loopEnd: 65, level: 1.05, fade: 0.6 },
   boss: { title: '7109jun - Dark Boss fight', start: 0, loopStart: BOSS_INTRO + 1, loopEnd: BOSS_INTRO + BOSS_LOOP + 1, level: 0.9, fade: 0.05 },
+  elite: { title: '7109jun - Elite Hunt', start: 1, loopStart: 1, loopEnd: 1 + 32 * 4 * 60 / 140, level: 0.98, fade: 0.05 },
+  fight: { title: '7109jun - Boss fight', start: 1, loopStart: 1, loopEnd: 1 + 32 * 4 * 60 / 130, level: 0.98, fade: 0.05 },
+  late: { title: '7109jun - Last Shadows', start: 1, loopStart: 1, loopEnd: 1 + 32 * 4 * 60 / 132, level: 1.1, fade: 0.6, resume: true },
   story: { title: '7109jun - intro music', start: 0, level: 1.05, fade: 0.03, once: true },
   ending: { title: '7109jun - ending music', start: 0, level: 1.05, fade: 0.03, once: true }
 };

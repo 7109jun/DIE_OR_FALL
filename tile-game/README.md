@@ -1,10 +1,10 @@
 # Die or Fall
 
-무너지는 던전. v2.2
+무너지는 던전. v2.3
 
 - 실행: `index.html`을 브라우저로 엽니다.
 - 빌드: `python3 build.py` (src/ + sounds/ + music/ → index.html, page.html)
-- 배경음악: 7109jun의 네 곡 (아래 "배경음악")
+- 배경음악: 7109jun의 일곱 곡 (아래 "배경음악")
 - 검사: `node test/rules.js` (규칙), `node test/ui.js` (화면), `node test/fx.js` (연출과 효과음), `node test/auto.js` (자동 턴 종료), `node test/tutorial.js` (튜토리얼), `node test/save.js` (저장과 이어하기), `node test/intro.js` (인트로), `node test/ending.js` (엔딩), `node test/codex.js` (도감). 화면 검사는 Playwright가 필요합니다.
 
 | 파일 | 내용 |
@@ -22,7 +22,7 @@
 | sounds/ | 효과음 파일 |
 | tools/make_sounds.py | 기본 효과음 합성 |
 | music/ | 배경음악 |
-| tools/make_music.py, make_shop_music.py, make_boss_music.py, make_intro_music.py, make_ending_music.py | 배경음악 합성 |
+| tools/make_music.py, make_shop_music.py, make_boss_music.py, make_intro_music.py, make_ending_music.py, make_battle_music.py | 배경음악 합성 |
 
 ## 효과음 바꾸기
 
@@ -48,6 +48,9 @@
 |---|---|---|---|
 | 7109jun - Die of fall | 아래 두 곳을 뺀 모든 화면 | 8비트, 120BPM, 100초 반복 | die-of-fall.mp3, make_music.py |
 | 7109jun - SHOP with | 상점이 열린 정비 화면 | 8비트, 90BPM, 64초 반복 | shop-with.mp3, make_shop_music.py |
+| 7109jun - Elite Hunt | 엘리트가 살아 있는 동안 | 8비트, 140BPM, A단조, 55초 반복 | elite-hunt.mp3, make_battle_music.py |
+| 7109jun - Boss fight | 그림자왕이 아닌 보스가 살아 있는 동안 | 8비트, 130BPM, E단조, 59초 반복 | boss-fight.mp3, make_battle_music.py |
+| 7109jun - Last Shadows | 40웨이브부터 (본곡 대신) | 8비트, 132BPM, D단조, 58초 반복 | last-shadows.mp3, make_battle_music.py |
 | 7109jun - Dark Boss fight | 그림자왕전 | 8비트, 145BPM, 도입 13초 뒤 66초 반복 | dark-boss-fight.mp3, make_boss_music.py |
 | 7109jun - intro music | 인트로 | 16비트, 100BPM, 62초, 한 번 | intro-music.mp3, make_intro_music.py |
 | 7109jun - ending music | 엔딩 | 16비트, 100BPM, 54초, 한 번 | ending-music.mp3, make_ending_music.py |

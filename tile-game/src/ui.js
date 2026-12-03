@@ -586,7 +586,13 @@ function musicScene() {
   if (Intro.active()) return Intro.gated() ? 'none' : Intro.track();
   if (choosing() || asking() || S.tutorial) return 'main';
   if (isShopOpen()) return 'shop';
-  return S.phase === 'play' && shadowFight() ? 'boss' : 'main';
+  if (S.phase === 'play') {
+    if (shadowFight()) return 'boss';
+    if (S.enemies.some(isBoss)) return 'fight';
+    if (S.enemies.some(isElite)) return 'elite';
+  }
+  if (S.phase === 'ending' || S.phase === 'done') return 'main'; // 엔딩을 고르는 동안은 본곡
+  return S.floor >= CFG.lateMusic ? 'late' : 'main';
 }
 function renderMusic() {
   const scene = musicScene();

@@ -61,11 +61,15 @@ const { chromium } = require('playwright'); const path = require('path'), fs = r
   await expect('상점 없는 정비', 'main', () => { act(() => { S.floor = 1; S.phase = 'camp'; }); });
   await expect('상점', 'shop', () => { act(() => { S.floor = CFG.shopEvery; S.phase = 'camp'; }); });
   await expect('암시장', 'shop', () => document.querySelector('[data-darkopen]').click());
-  const back = await expect('다음 웨이브', 'main', () => { act(() => { darkOpen = false; nextWave(); }); });
+  const back = await expect('다음 웨이브', 'main', () => { act(() => { darkOpen = false; S.floor = 6; nextWave(); }); });
   scenes['본곡 이어짐'] = back > 2 ? 'ok' : back;
   await expect('그림자왕전', 'boss', () => { act(() => { S.floor = 24; S.phase = 'camp'; nextWave(); }); });
   scenes['보스곡은 처음부터'] = (await p.evaluate(() => [S.arena, SFX.status().offset])).join() === 'shadow,0' ? 'ok' : await p.evaluate(() => [S.arena, S.floor, SFX.status().offset]);
   await expect('보스 처치', 'main', () => { act(() => { S.enemies = []; checkClear(); }); });
+  await expect('엘리트전', 'elite', () => { act(() => { S.floor = 2; S.phase = 'camp'; nextWave(); }); });
+  await expect('엘리트 처치', 'main', () => { act(() => { S.enemies = S.enemies.filter(e => !isElite(e)); render(); renderOverlay(); }); });
+  await expect('일반 보스전', 'fight', () => { act(() => { S.floor = 4; S.phase = 'camp'; nextWave(); }); });
+  await expect('후반부', 'late', () => { act(() => { S.floor = 40; S.phase = 'camp'; nextWave(); }); });
   await expect('다시 상점', 'shop', () => { act(() => { S.floor = CFG.shopEvery; S.phase = 'camp'; }); });
   await expect('쓰러짐', 'main', () => { act(() => { S.phase = 'dead'; S.cause = ''; }); });
   await p.evaluate(() => { newGame(); render(); renderOverlay(); });

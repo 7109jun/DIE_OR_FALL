@@ -4,6 +4,7 @@ const N = 7, CELLS = N * N;
 const CFG = {
   maxHp: 10, clearHeal: 3, goal: 8,
   maxEnemies: 4, startEnemies: 3,
+  lateMusic: 40, // 이 웨이브부터 본곡 대신 후반부 곡
   bossEvery: 5, shopEvery: 2,
   // ending 웨이브를 넘기면 엔딩. 그 뒤는 무한 모드를 골랐을 때 이어진다
   ending: 50,
