@@ -14,12 +14,15 @@ const CFG = {
   bossFallDamage: 4,
   // 보급품: repairEvery 턴마다 복구 두루마리, wrenchEvery 턴마다 렌치가 떨어지고, 바닥에는 maxDrops개까지 남는다
   repairEvery: 3, wrenchEvery: 4, radioDrops: 2, maxDrops: 6,
+  shovel: { range: 2, zix: [15, 30], supply: 0.4 }, balance: { perWave: 2 },
+  rewind: { turns: 3, uses: 1 }, debtor: { cost: 100, hp: 5, interest: 0.2 },
+  messiah: { miracle: { heal: 5, cd: 4 }, judgment: { dmg: 5, cd: 3 }, sanctuary: { turns: 3, cd: 5, cut: 1 }, nova: { dmg: 3, cd: 3 } },
   trapRange: 2, trapMax: 2, trapDamage: 3, trapTurns: 5,
   healAmount: 1, healRange: 2, sniperKeep: 4,
   webCount: 3, webMax: 8, webBurnDamage: 4, chargeFallDamage: 6,
   zombieHp: 6, zombieAtk: 1, maxZombies: 2,
   // 눌러 쓰는 장비는 모두 3턴마다 쓴다 (보조 무기는 SIDEARMS의 cooldown)
-  cooldown: { hook: 3, eye: 3, burger: 3, witch: 3, trap: 3, turret: 3, clone: 3, shield: 3, hourglass: 3 },
+  cooldown: { hook: 3, eye: 3, burger: 3, witch: 3, trap: 3, shovel: 3, turret: 3, clone: 3, shield: 3, hourglass: 3 },
   // 내구도: 웨이브가 시작될 때 가득 찬다. 장비가 일할 때마다 1씩 닳는다
   durability: { weapon: 10, side: 8, relic: 6, passive: 15 },
   wrench: { turns: 2, amount: 5 }, jail: { turns: 2 }, slate: { turns: 4, hp: 10 },
@@ -188,6 +191,17 @@ const WEAPONS = {
     { icon:'thornwhip', name:'가시 채찍', shape:'line', max:3, dmg:3, pull:2, desc:'피해 3. 직선 3칸의 적을 2칸 끌어당깁니다.' },
     { icon:'abysswhip', name:'심연의 채찍', master:true, shape:'line', max:6, dmg:4, pull:4, desc:'피해 4. 직선 끝까지 닿고 적을 4칸 끌어당깁니다.' }
   ]},
+  mace: { label:'철퇴', tiers: [
+    { icon:'mace',      name:'쇠사슬 철퇴', shape:'line', max:3, dmg:2, pierce:true, push:1, desc:'피해 2. 직선 3칸의 적을 모두 때리고 1칸 밀어냅니다. 구멍 쪽으로 밀면 떨어집니다.' },
+    { icon:'ironmace',  name:'강철 철퇴',   shape:'line', max:3, dmg:3, pierce:true, push:2, desc:'피해 3. 직선 3칸의 적을 모두 때리고 2칸 밀어냅니다.' },
+    { icon:'wreckmace', name:'파쇄 철퇴',   master:true, shape:'line', max:4, dmg:4, pierce:true, push:3, desc:'피해 4. 직선 4칸의 적을 모두 때리고 3칸 밀어냅니다.' }
+  ]},
+  cannon: { label:'대포', tiers: [
+    { icon:'cannon',      name:'대포',            shape:'line', min:2, max:6, dmg:5, splash:2, boom:true, ignoreShield:true, reload:3, desc:'피해 5. 직선 2~6칸의 첫 적을 맞히고 상하좌우 적에게 피해 2. 쏘고 나면 3턴 동안 장전합니다. 방패를 무시합니다.' },
+    { icon:'fastcannon',  name:'재장전 빠른 대포', shape:'line', min:2, max:6, dmg:5, splash:2, boom:true, ignoreShield:true, reload:2, desc:'대포와 같지만 장전이 2턴으로 줄어듭니다.' },
+    { icon:'multicannon', name:'멀티 대포',       shape:'line', min:2, max:6, dmg:4, splash:2, boom:true, ignoreShield:true, reload:2, multi:2, desc:'피해 4. 대상 말고도 사거리 안의 가까운 적 2명에게 포탄이 따로 날아갑니다. 장전 2턴.' },
+    { icon:'missilepod',  name:'미사일 발사기',   master:true, shape:'line', min:2, max:7, dmg:5, splash:3, boom:true, ignoreShield:true, reload:1, multi:3, desc:'피해 5, 상하좌우 피해 3. 사거리 안의 가까운 적 3명에게 미사일이 더 날아갑니다. 장전 1턴.' }
+  ]},
   boomerang: { label:'부메랑', tiers: [
     { icon:'boomerang', name:'부메랑',   shape:'line', max:3, dmg:2, pierce:true, returns:true, desc:'피해 2. 직선 3칸을 타격하고, 턴이 끝나면 내 위치로 돌아오며 다시 타격합니다.' },
     { icon:'twinboom',  name:'쌍부메랑', shape:'line', max:3, dmg:3, pierce:true, returns:true, both:true, desc:'피해 3. 앞뒤 두 방향으로 던지고 둘 다 돌아옵니다.' },
@@ -200,6 +214,8 @@ const ITEMS = {
   hook:      { type:'relic', icon:'hook',   name:'모험가의 갈고리', desc:'상하좌우 원하는 칸으로 직선 이동. 구멍은 넘고 적은 못 넘습니다. 쿨타임 3턴.' },
   eye:       { type:'relic', icon:'eye',    name:'도박사의 눈',     desc:'굴린 뒤 이동 전에 4개를 더 굴려 6개 중 2개를 고릅니다. 쿨타임 3턴.' },
   hourglass: { type:'relic', icon:'hourglass', name:'시간의 모래시계', desc:'이어지는 적 차례를 건너뜁니다. 쿨타임 3턴.' },
+  shovel:    { type:'relic', icon:'shovel', name:'도굴꾼의 삽', desc:'2칸 안의 빈 바닥을 파서 보급품이나 ZIX$를 얻습니다. 판 칸은 구멍이 됩니다. 쿨타임 3턴.' },
+  rewind:    { type:'relic', icon:'rewind', name:'되감기 시계', desc:'쓰면 3턴 전의 상태로 돌아갑니다. 그 사이 얻은 ZIX$와 Dark ZIX$는 가져옵니다. 판당 1번.' },
   wings:     { type:'relic', icon:'wings', name:'날개',            desc:'주사위 없이 매 턴 최대 5칸을 날고 구멍을 무시합니다. 장착한 동안 무기 공격 불가.' },
   stone:     { type:'relic', icon:'stone',  name:'부유석',          desc:'웨이브당 1회, 발밑이 무너지면 가까운 바닥으로 올라옵니다.' },
   trap:      { type:'relic', icon:'trap',   name:'덫',              desc:'2칸 안의 빈 바닥에 설치합니다. 밟은 적은 피해 3을 입고 5턴 동안 못 움직입니다. 최대 2개, 쿨타임 3턴.' },
@@ -213,6 +229,8 @@ const ITEMS = {
   necro:     { type:'passive', icon:'staff',  name:'네크로맨서 지팡이', desc:'쓰러뜨린 적이 약한 좀비로 일어납니다. 최대 2마리. 보스와 낙사는 제외.' },
   shield:    { type:'passive', icon:'shield', name:'용사의 방패',   desc:'무기 공격 대신 사용해 이어지는 적 차례의 첫 공격을 패리합니다. 쿨타임 3턴.' },
   pole:      { type:'passive', icon:'pole',   name:'장대',          desc:'일직선의 구멍을 최대 2칸까지 뛰어넘습니다. 한 번 넘는 데 걸음 1을 씁니다.' },
+  balance:   { type:'passive', icon:'balance', name:'균형 감각', desc:'웨이브마다 2번, 붕괴 예고 칸 위에서 턴을 끝내도 내 발밑은 무너지지 않습니다.' },
+  debtor:    { type:'passive', icon:'debt', name:'빚쟁이', desc:'체력이 0이 되거나 떨어질 때 웨이브당 한 번 ZIX$ 100을 내고 살아납니다(체력 5). 모자라면 빚으로 남고, 다음 웨이브에 갚으며 이자가 붙습니다. 빚이 있으면 쓸 수 없습니다.' },
   feet:      { type:'passive', icon:'boot',   name:'가벼운 발',     desc:'턴을 끝낸 발밑 칸은 턴 끝 붕괴를 받지 않습니다.' },
   lodestone: { type:'passive', icon:'lodestone', name:'자석',      desc:'2턴마다 2칸 이내의 적은 1칸 밀고, 3~4칸의 적은 1칸 당깁니다. 구멍에 빠지면 낙사. 보스 제외.' },
   radio:     { type:'passive', icon:'radio',  name:'무전기',        desc:'턴마다 보급품 2개가 바닥에 떨어집니다. 바닥에는 6개까지 남습니다.' },
@@ -235,6 +253,7 @@ const JOBS = {
   shifter:    { icon:'shifter', name:'셰이프시프터', hp:-4, steps:0, innate:[], morph:true, desc:'체력이 매우 약합니다. 4턴마다 빨간 괴물로 변해 3턴 동안 피해 +5, 체력 +30을 얻고 핸드를 씁니다. 핸드는 모든 적을 내 앞으로 끌어옵니다(턴에 한 번).' },
   necro:      { icon:'necro', name:'네크로맨서', hp:-4, steps:-2, crumble:2, innate:['necromancer'], summoner:true, desc:'체력 6, 주사위 걸음 -2, 바닥이 2배 빨리 무너집니다. 6턴마다 해골 병사를 받고, 적이 쓰러질 때마다 영혼을 얻습니다. 영혼으로 회복, 부활권, 래리, 해골왕을 씁니다.' },
   wizard:     { icon:'wizard', name:'마법사', hp:-2, steps:0, innate:[], mana:true, desc:'체력 8. 마력이 턴마다 1씩 차고(처음 3, 최대 10) 주문에 씁니다. 방어막(2), 마력 채찍(2), 차원포탈(3), 솔라리스의 눈(5).' },
+  messiah:    { icon:'messiah', name:'메시아', hp:0, steps:0, innate:[], rise:true, desc:'웨이브마다 한 번, 쓰러지거나 떨어져도 체력 절반으로 부활합니다. 기적(회복), 심판(줄 관통), 성역(보호 구역), 성광(주변 밀어내기)을 씁니다.' },
   robot:      { icon:'robot', name:'웨어러블로봇', hp:0, steps:0, innate:[], suit:true, desc:'슈트를 입기 전에는 모험가와 같습니다. 슈트를 부르면 5턴 뒤 도착해, 피해 +3과 슈트 체력 14를 얻고 걸음 -1. 빔, 미사일 폭격, 자폭, 방패를 씁니다.' },
   scientist:  { icon:'scientist', name:'과학자', hp:-5, steps:0, innate:['clone', 'turret'], clones:8, turrets:6, desc:'분신과 터렛을 타고납니다(칸과 내구도 없음). 분신은 8명, 터렛은 6개까지 둡니다. 본체는 매우 약합니다.' }
 };
@@ -263,6 +282,8 @@ const SUPPLIES = {
 const SIDEARMS = {
   shuriken: { icon:'shuriken', name:'표창',   price:100, cooldown:3,  dmg:2, range:3, desc:'직선 3칸의 첫 적에게 피해 2. 쿨타임 3턴.' },
   pickaxe:  { icon:'pickaxe',  name:'곡괭이', price:100, cooldown:3,  range:3, dig:true, desc:'3칸 안의 타일을 한 단계 부숩니다. 쿨타임 3턴.' },
+  talisman: { icon:'talisman', name:'부적',   price:150, cooldown:3,  dmg:4, range:4, charm:true, fuse:3, ignoreShield:true, desc:'직선 4칸의 첫 적에게 붙입니다. 3턴 뒤 그 적을 중심으로 3x3이 폭발해 피해 4. 나는 맞지 않습니다. 쿨타임 3턴.' },
+  grapnel:  { icon:'grapnel', name:'갈고리', price:120, cooldown:3, range:4, fetch:true, ignoreShield:true, desc:'바닥의 보급품과 상자를 거리에 상관없이 끌어옵니다. 직선 4칸의 적은 2칸 끌어당깁니다. 쿨타임 3턴.' },
   pistol:   { icon:'pistol',   name:'권총',   price:200, cooldown:3,  dmg:5, range:N, ignoreShield:true, desc:'직선 끝까지의 첫 적에게 피해 5. 방패 무시. 쿨타임 3턴.' }
 };
 

@@ -224,6 +224,7 @@ h1 small{font-family:var(--body);font-size:.9rem;color:var(--dim)}
 .cell .fusing{inset:1px;z-index:2;border:4px solid var(--accent);border-radius:6px;animation:fusing .6s ease-in-out infinite alternate}
 @keyframes fusing{from{opacity:1}to{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.cell .fusing{animation:none}}
+.cell .charmed{left:50%;bottom:-2px;transform:translateX(-50%);z-index:2;padding:0 3px;border-radius:3px;background:#b02a34;color:#fff;font:700 10px/13px system-ui,sans-serif;white-space:nowrap}
 .cell .poisoned{left:50%;bottom:-2px;transform:translateX(-50%);z-index:2;padding:0 3px;border-radius:3px;background:var(--moss);color:#fff;font:700 10px/13px system-ui,sans-serif;white-space:nowrap}
 .cell .grudge{left:1px;bottom:1px;z-index:2;padding:0 3px;border-radius:3px;background:var(--panel);border:2px solid var(--blood);color:var(--blood);font:700 10px/11px system-ui,sans-serif}
 .cell .corner.hover{left:1px;right:auto;bottom:auto;top:38%;z-index:2}
@@ -371,11 +372,13 @@ body{-webkit-text-size-adjust:100%}
   .box{padding:8px}
 }
 .cell.sp-spike{background-image:linear-gradient(135deg,transparent 40%,rgba(120,40,40,.18) 41% 60%,transparent 61%)}
+
+.cell.sanct{box-shadow:inset 0 0 0 3px #ffd257,inset 0 0 14px rgba(255,210,87,.55)}
 </style>
 
 <div class="wrap">
   <header class="top">
-    <h1 id="title">Die or Fall <small>무너지는 던전 v2.4</small></h1>
+    <h1 id="title">Die or Fall <small>무너지는 던전 v2.6</small></h1>
     <div class="sound">
       <button class="btn" id="dex">도감 (I)</button>
       <button class="btn" id="story">인트로</button>
@@ -436,6 +439,12 @@ body{-webkit-text-size-adjust:100%}
           <button class="btn" id="rmissile" hidden></button>
           <button class="btn" id="rblast" hidden></button>
           <button class="btn" id="rshield" hidden></button>
+          <button class="btn" id="mmiracle" hidden></button>
+          <button class="btn" id="mjudgment" hidden></button>
+          <button class="btn" id="msanct" hidden></button>
+          <button class="btn" id="mnova" hidden></button>
+          <button class="btn" id="rewind" hidden></button>
+          <button class="btn" id="dig" hidden></button>
           <button class="btn" id="trap" hidden></button>
           <button class="btn" id="hook" hidden></button>
           <button class="btn" id="witch" hidden></button>
@@ -559,12 +568,15 @@ const CFG = {
   bossFallDamage: 4,
   // 보급품: repairEvery 턴마다 복구 두루마리, wrenchEvery 턴마다 렌치가 떨어지고, 바닥에는 maxDrops개까지 남는다
   repairEvery: 3, wrenchEvery: 4, radioDrops: 2, maxDrops: 6,
+  shovel: { range: 2, zix: [15, 30], supply: 0.4 }, balance: { perWave: 2 },
+  rewind: { turns: 3, uses: 1 }, debtor: { cost: 100, hp: 5, interest: 0.2 },
+  messiah: { miracle: { heal: 5, cd: 4 }, judgment: { dmg: 5, cd: 3 }, sanctuary: { turns: 3, cd: 5, cut: 1 }, nova: { dmg: 3, cd: 3 } },
   trapRange: 2, trapMax: 2, trapDamage: 3, trapTurns: 5,
   healAmount: 1, healRange: 2, sniperKeep: 4,
   webCount: 3, webMax: 8, webBurnDamage: 4, chargeFallDamage: 6,
   zombieHp: 6, zombieAtk: 1, maxZombies: 2,
   // 눌러 쓰는 장비는 모두 3턴마다 쓴다 (보조 무기는 SIDEARMS의 cooldown)
-  cooldown: { hook: 3, eye: 3, burger: 3, witch: 3, trap: 3, turret: 3, clone: 3, shield: 3, hourglass: 3 },
+  cooldown: { hook: 3, eye: 3, burger: 3, witch: 3, trap: 3, shovel: 3, turret: 3, clone: 3, shield: 3, hourglass: 3 },
   // 내구도: 웨이브가 시작될 때 가득 찬다. 장비가 일할 때마다 1씩 닳는다
   durability: { weapon: 10, side: 8, relic: 6, passive: 15 },
   wrench: { turns: 2, amount: 5 }, jail: { turns: 2 }, slate: { turns: 4, hp: 10 },
@@ -733,6 +745,17 @@ const WEAPONS = {
     { icon:'thornwhip', name:'가시 채찍', shape:'line', max:3, dmg:3, pull:2, desc:'피해 3. 직선 3칸의 적을 2칸 끌어당깁니다.' },
     { icon:'abysswhip', name:'심연의 채찍', master:true, shape:'line', max:6, dmg:4, pull:4, desc:'피해 4. 직선 끝까지 닿고 적을 4칸 끌어당깁니다.' }
   ]},
+  mace: { label:'철퇴', tiers: [
+    { icon:'mace',      name:'쇠사슬 철퇴', shape:'line', max:3, dmg:2, pierce:true, push:1, desc:'피해 2. 직선 3칸의 적을 모두 때리고 1칸 밀어냅니다. 구멍 쪽으로 밀면 떨어집니다.' },
+    { icon:'ironmace',  name:'강철 철퇴',   shape:'line', max:3, dmg:3, pierce:true, push:2, desc:'피해 3. 직선 3칸의 적을 모두 때리고 2칸 밀어냅니다.' },
+    { icon:'wreckmace', name:'파쇄 철퇴',   master:true, shape:'line', max:4, dmg:4, pierce:true, push:3, desc:'피해 4. 직선 4칸의 적을 모두 때리고 3칸 밀어냅니다.' }
+  ]},
+  cannon: { label:'대포', tiers: [
+    { icon:'cannon',      name:'대포',            shape:'line', min:2, max:6, dmg:5, splash:2, boom:true, ignoreShield:true, reload:3, desc:'피해 5. 직선 2~6칸의 첫 적을 맞히고 상하좌우 적에게 피해 2. 쏘고 나면 3턴 동안 장전합니다. 방패를 무시합니다.' },
+    { icon:'fastcannon',  name:'재장전 빠른 대포', shape:'line', min:2, max:6, dmg:5, splash:2, boom:true, ignoreShield:true, reload:2, desc:'대포와 같지만 장전이 2턴으로 줄어듭니다.' },
+    { icon:'multicannon', name:'멀티 대포',       shape:'line', min:2, max:6, dmg:4, splash:2, boom:true, ignoreShield:true, reload:2, multi:2, desc:'피해 4. 대상 말고도 사거리 안의 가까운 적 2명에게 포탄이 따로 날아갑니다. 장전 2턴.' },
+    { icon:'missilepod',  name:'미사일 발사기',   master:true, shape:'line', min:2, max:7, dmg:5, splash:3, boom:true, ignoreShield:true, reload:1, multi:3, desc:'피해 5, 상하좌우 피해 3. 사거리 안의 가까운 적 3명에게 미사일이 더 날아갑니다. 장전 1턴.' }
+  ]},
   boomerang: { label:'부메랑', tiers: [
     { icon:'boomerang', name:'부메랑',   shape:'line', max:3, dmg:2, pierce:true, returns:true, desc:'피해 2. 직선 3칸을 타격하고, 턴이 끝나면 내 위치로 돌아오며 다시 타격합니다.' },
     { icon:'twinboom',  name:'쌍부메랑', shape:'line', max:3, dmg:3, pierce:true, returns:true, both:true, desc:'피해 3. 앞뒤 두 방향으로 던지고 둘 다 돌아옵니다.' },
@@ -745,6 +768,8 @@ const ITEMS = {
   hook:      { type:'relic', icon:'hook',   name:'모험가의 갈고리', desc:'상하좌우 원하는 칸으로 직선 이동. 구멍은 넘고 적은 못 넘습니다. 쿨타임 3턴.' },
   eye:       { type:'relic', icon:'eye',    name:'도박사의 눈',     desc:'굴린 뒤 이동 전에 4개를 더 굴려 6개 중 2개를 고릅니다. 쿨타임 3턴.' },
   hourglass: { type:'relic', icon:'hourglass', name:'시간의 모래시계', desc:'이어지는 적 차례를 건너뜁니다. 쿨타임 3턴.' },
+  shovel:    { type:'relic', icon:'shovel', name:'도굴꾼의 삽', desc:'2칸 안의 빈 바닥을 파서 보급품이나 ZIX$를 얻습니다. 판 칸은 구멍이 됩니다. 쿨타임 3턴.' },
+  rewind:    { type:'relic', icon:'rewind', name:'되감기 시계', desc:'쓰면 3턴 전의 상태로 돌아갑니다. 그 사이 얻은 ZIX$와 Dark ZIX$는 가져옵니다. 판당 1번.' },
   wings:     { type:'relic', icon:'wings', name:'날개',            desc:'주사위 없이 매 턴 최대 5칸을 날고 구멍을 무시합니다. 장착한 동안 무기 공격 불가.' },
   stone:     { type:'relic', icon:'stone',  name:'부유석',          desc:'웨이브당 1회, 발밑이 무너지면 가까운 바닥으로 올라옵니다.' },
   trap:      { type:'relic', icon:'trap',   name:'덫',              desc:'2칸 안의 빈 바닥에 설치합니다. 밟은 적은 피해 3을 입고 5턴 동안 못 움직입니다. 최대 2개, 쿨타임 3턴.' },
@@ -758,6 +783,8 @@ const ITEMS = {
   necro:     { type:'passive', icon:'staff',  name:'네크로맨서 지팡이', desc:'쓰러뜨린 적이 약한 좀비로 일어납니다. 최대 2마리. 보스와 낙사는 제외.' },
   shield:    { type:'passive', icon:'shield', name:'용사의 방패',   desc:'무기 공격 대신 사용해 이어지는 적 차례의 첫 공격을 패리합니다. 쿨타임 3턴.' },
   pole:      { type:'passive', icon:'pole',   name:'장대',          desc:'일직선의 구멍을 최대 2칸까지 뛰어넘습니다. 한 번 넘는 데 걸음 1을 씁니다.' },
+  balance:   { type:'passive', icon:'balance', name:'균형 감각', desc:'웨이브마다 2번, 붕괴 예고 칸 위에서 턴을 끝내도 내 발밑은 무너지지 않습니다.' },
+  debtor:    { type:'passive', icon:'debt', name:'빚쟁이', desc:'체력이 0이 되거나 떨어질 때 웨이브당 한 번 ZIX$ 100을 내고 살아납니다(체력 5). 모자라면 빚으로 남고, 다음 웨이브에 갚으며 이자가 붙습니다. 빚이 있으면 쓸 수 없습니다.' },
   feet:      { type:'passive', icon:'boot',   name:'가벼운 발',     desc:'턴을 끝낸 발밑 칸은 턴 끝 붕괴를 받지 않습니다.' },
   lodestone: { type:'passive', icon:'lodestone', name:'자석',      desc:'2턴마다 2칸 이내의 적은 1칸 밀고, 3~4칸의 적은 1칸 당깁니다. 구멍에 빠지면 낙사. 보스 제외.' },
   radio:     { type:'passive', icon:'radio',  name:'무전기',        desc:'턴마다 보급품 2개가 바닥에 떨어집니다. 바닥에는 6개까지 남습니다.' },
@@ -780,6 +807,7 @@ const JOBS = {
   shifter:    { icon:'shifter', name:'셰이프시프터', hp:-4, steps:0, innate:[], morph:true, desc:'체력이 매우 약합니다. 4턴마다 빨간 괴물로 변해 3턴 동안 피해 +5, 체력 +30을 얻고 핸드를 씁니다. 핸드는 모든 적을 내 앞으로 끌어옵니다(턴에 한 번).' },
   necro:      { icon:'necro', name:'네크로맨서', hp:-4, steps:-2, crumble:2, innate:['necromancer'], summoner:true, desc:'체력 6, 주사위 걸음 -2, 바닥이 2배 빨리 무너집니다. 6턴마다 해골 병사를 받고, 적이 쓰러질 때마다 영혼을 얻습니다. 영혼으로 회복, 부활권, 래리, 해골왕을 씁니다.' },
   wizard:     { icon:'wizard', name:'마법사', hp:-2, steps:0, innate:[], mana:true, desc:'체력 8. 마력이 턴마다 1씩 차고(처음 3, 최대 10) 주문에 씁니다. 방어막(2), 마력 채찍(2), 차원포탈(3), 솔라리스의 눈(5).' },
+  messiah:    { icon:'messiah', name:'메시아', hp:0, steps:0, innate:[], rise:true, desc:'웨이브마다 한 번, 쓰러지거나 떨어져도 체력 절반으로 부활합니다. 기적(회복), 심판(줄 관통), 성역(보호 구역), 성광(주변 밀어내기)을 씁니다.' },
   robot:      { icon:'robot', name:'웨어러블로봇', hp:0, steps:0, innate:[], suit:true, desc:'슈트를 입기 전에는 모험가와 같습니다. 슈트를 부르면 5턴 뒤 도착해, 피해 +3과 슈트 체력 14를 얻고 걸음 -1. 빔, 미사일 폭격, 자폭, 방패를 씁니다.' },
   scientist:  { icon:'scientist', name:'과학자', hp:-5, steps:0, innate:['clone', 'turret'], clones:8, turrets:6, desc:'분신과 터렛을 타고납니다(칸과 내구도 없음). 분신은 8명, 터렛은 6개까지 둡니다. 본체는 매우 약합니다.' }
 };
@@ -808,6 +836,8 @@ const SUPPLIES = {
 const SIDEARMS = {
   shuriken: { icon:'shuriken', name:'표창',   price:100, cooldown:3,  dmg:2, range:3, desc:'직선 3칸의 첫 적에게 피해 2. 쿨타임 3턴.' },
   pickaxe:  { icon:'pickaxe',  name:'곡괭이', price:100, cooldown:3,  range:3, dig:true, desc:'3칸 안의 타일을 한 단계 부숩니다. 쿨타임 3턴.' },
+  talisman: { icon:'talisman', name:'부적',   price:150, cooldown:3,  dmg:4, range:4, charm:true, fuse:3, ignoreShield:true, desc:'직선 4칸의 첫 적에게 붙입니다. 3턴 뒤 그 적을 중심으로 3x3이 폭발해 피해 4. 나는 맞지 않습니다. 쿨타임 3턴.' },
+  grapnel:  { icon:'grapnel', name:'갈고리', price:120, cooldown:3, range:4, fetch:true, ignoreShield:true, desc:'바닥의 보급품과 상자를 거리에 상관없이 끌어옵니다. 직선 4칸의 적은 2칸 끌어당깁니다. 쿨타임 3턴.' },
   pistol:   { icon:'pistol',   name:'권총',   price:200, cooldown:3,  dmg:5, range:N, ignoreShield:true, desc:'직선 끝까지의 첫 적에게 피해 5. 방패 무시. 쿨타임 3턴.' }
 };
 
@@ -902,6 +932,20 @@ const ART = {
   lodestone: ['.....kk.....','....kppk....','...kk..kk...','..k.kkkk.k..','.kkkppppkkk.','kp.kpwwpk.pk','kp.kpwwpk.pk','.kkkppppkkk.','..k.kkkk.k..','...kk..kk...','....kppk....','.....kk.....'],
   warp: ['............','.kkkkkkkkkk.','kwwwwwwwwwwk','.kkkkkkkkkk.','..kwwpppwk..','..kwpwwwpk..','..kwpwppwk..','..kwpwwpwk..','..kwwppwwk..','.kkkkkkkkkk.','kwwwwwwwwwwk','.kkkkkkkkkk.'],
   shuriken: ['.....kk.....','.....kgk....','.....kgk....','....kkggk...','kk.kggggk...','kggggkkggkk.','.kkggkkggggk','...kggggk.kk','...kggkk....','....kgk.....','....kgk.....','.....kk.....'],
+  mace: ['.........kk.','........kggk','.......kgddk','........kgk.','..kk...kk...','.kwwk.kk....','kwk.kwk.....','.k.kwk......','..kwk.......','.kwk........','kwk.........','kk..........'],
+  ironmace: ['........kkk.','.......kgggk','......kgdddk','.......kggk.','..kk..kk....','.kwwk.k.....','kwk.kwk.....','.k.kwk......','..kwk.......','.kwk........','kwk.........','kk..........'],
+  wreckmace: ['.......kkkk.','......kyyyyk','.....kyggggk','......kggdk.','..kk..kk....','.kwwk.k.....','kwk.kwk.....','.k.kwk......','..kwk.......','.kwk........','kwk.........','kk..........'],
+  talisman: ['....kkkkk...','...kyyyyyk..','...kyrrryk..','...kyrkryk..','...kyrrryk..','...kyyrryk..','...kyrrryk..','...kyrkryk..','...kyrrryk..','...kyyyyyk..','....kkkkk...','............'],
+  shovel: ['.......kkk..','......kgggk.','.....kgggk..','......kgk...','.....kok....','....kok.....','...kok......','..kok.......','.kok........','kmmk........','kmk.........','kk..........'],
+  balance: ['............','.....kk.....','....kwwk....','....kwwk....','.kkkkwwkkkk.','kyyyykwwkyyk','.kkk.kwwk.kk','.....kwwk...','.....kwwk...','...kkkwwkkk.','..kddddddddk','...kkkkkkkk.'],
+  messiah: ['..kkkkkkkk..','.kyyyyyyyyk.','..kkkkkkkk..','..kssssssk..','..kskssksk..','..kwwwwwwk..','.kwwwwwwwwk.','kswwwyywwwsk','.kwwwwwwwwk.','.kwwwwwwwwk.','.kwwwwwwwwk.','..kkkkkkkk..'],
+  cannon: ['........kkk.','.......kddgk','......kddggk','.....kddggk.','....kddggk..','...kddggk...','..kddggk....','.kddggkkkk..','.kmmmmmmmk..','kyyk..kyyk..','kyyk..kyyk..','.kk....kk...'],
+  fastcannon: ['........kkk.','.......kddgk','......krrggk','.....kddggk.','....krrggk..','...kddggk...','..kddggk....','.kddggkkkk..','.kmmmmmmmk..','kyyk..kyyk..','kyyk..kyyk..','.kk....kk...'],
+  multicannon: ['....k.k.k...','...kgkgkgk..','...kdkdkdk..','...kgkgkgk..','..kdkdkdkk..','..kdddddgk..','..kddddggk..','.kkddggkkk..','.kmmmmmmmk..','kyyk..kyyk..','kyyk..kyyk..','.kk....kk...'],
+  missilepod: ['..kr.kr.kr..','.kwwkwwkwwk.','.kwwkwwkwwk.','.kwwkwwkwwk.','.kggkggkggk.','kdddddddddk.','kdyydddyydk.','kdddddddddk.','.kkkkkkkkk..','.kmmmmmmmk..','..kk....kk..','............'],
+  grapnel: ['....kkkk....','...kggggk...','...kgkkgk...','..kgk..kgk..','..kk....kk..','....kwwk....','....kwwk....','....kwwk....','....kwwk....','...kwwk.....','..kwwk......','..kkk.......'],
+  rewind: ['...kkkkkk...','..kyyyyyyk..','.kywwwwwwyk.','kywwwkwwwwyk','kywwwkwwwwyk','kywwwkkkwwyk','kywwwwwwwwyk','.kywwwwwwyk.','..kyyyyyyk..','...kkkkkk...','.rrr........','..r.........'],
+  debt: ['...kkkkkk...','..kyyyyyyk..','.kyyooooyyk.','kyyoyyyyoyyk','kyyyyyyoyyyk','kyyyyyoyyyyk','kyyyyoyyyyyk','kyyyoyyyyyyk','kyyooooooyyk','.kyyyyyyyyk.','..kyyyyyyk..','...kkkkkk...'],
   pickaxe: ['...kkkkk....','..kgggggkk..','...kkkkgggk.','.......kggk.','......kokgk.','.....kok.kk.','....kok.....','...kok......','..kok.......','.kok........','kok.........','kk..........'],
   pistol: ['............','............','kkkkkkkkkkk.','kgggggggggdk','kdddddddddk.','.kkkddkkkk..','...kmmk.k...','..kmmk..k...','..kmmkkk....','.kmmk.......','.kmmk.......','..kk........'],
   shaman: ['....pppp....','...kppppk.y.','..kppppppkyk','..kpkkkkpkyk','..kpkykykk.k','..kppkkppk.o','..kppwwppkso','.kpppppppppo','.kpnppppnk.o','.kpppppppk.o','.kppnppnpk.o','..kkkkkkk..k'],
@@ -1043,6 +1087,7 @@ const nextBeat = mark => { if (FX.length > mark) beat++; };
 
 // ───── 상태 조회 ─────
 let S;
+let HIST = []; // 되감기 시계: 최근 턴 시작 상태
 const enemyAt = i => S.enemies.find(e => e.pos === i);
 const allyAt = i => S.allies.find(a => a.pos === i || a.cells?.includes(i));
 const pillarAt = i => S.pillars.includes(i);
@@ -1129,6 +1174,7 @@ const buffed = id => S.buffs[id] ? BUFFS[id].amount : 0;
 const trapAt = i => S.traps.includes(i);
 const webAt = i => S.webs.includes(i);
 // 받침에 맞는 주격 조사
+const eul = word => word + ((word.charCodeAt(word.length - 1) - 0xAC00) % 28 ? '을' : '를');
 const iga = word => word + ((word.charCodeAt(word.length - 1) - 0xAC00) % 28 ? '이' : '가');
 const freeTiles = () => all().filter(i => S.tiles[i] > 0 && i !== S.key && !occupied(i));
 const playing = () => S.phase === 'play';
@@ -1188,13 +1234,20 @@ function restoreWeapon() {
 
 function newFloor() {
   restoreWeapon();
+  HIST = [];
+  if (S.debt > 0) {
+    const pay = Math.min(S.zix, S.debt);
+    S.zix -= pay; S.debt -= pay;
+    if (S.debt > 0) S.debt = Math.ceil(S.debt * (1 + CFG.debtor.interest));
+    say(S.debt > 0 ? `빚 ${pay} ZIX$를 갚았습니다. 남은 빚 ${S.debt} ZIX$.` : `빚 ${pay} ZIX$를 모두 갚았습니다.`);
+  }
   Object.assign(S, { special: {}, pillars: [], orbs: [], boom: [], beam: null, arena: null,
                      layout: null, curse: null, chill: 0, idle: 0, slew: false, discs: [], fuseAt: null,
                      wear: {}, repairs: [], jails: [], slate: null, winged: false, bloody: false, usedNow: [], hitWave: false, chests: [], chestCount: 0, buffs: {}, over: 0, drain: 0, eliteBonus: 0, bonusRound: false });
   Object.assign(S, { phase: 'play', tiles: Array(CELLS).fill(2), fire: Array(CELLS).fill(0), player: 45,
                      enemies: [], allies: [], corpses: [], bombs: [], returns: [], drops: [], traps: [], webs: [],
-                     kills: 0, hasKey: false, key: null, turn: 1, warn: [], witch: 0, frozen: false, stoneUsed: false,
-                     cloneStone: [], kingRevive: null, cd: { hook: 0, eye: 0, burger: 0, witch: 0, trap: 0, turret: 0, mend: 0, clone: 0, shield: 0, hourglass: 0, shuriken: 0, pickaxe: 0, pistol: 0 } });
+                     kills: 0, hasKey: false, key: null, turn: 1, warn: [], witch: 0, frozen: false, stoneUsed: false, balanceUsed: 0, riseUsed: false, debtUsed: false, reload: 0, sanct: null,
+                     cloneStone: [], kingRevive: null, cd: { hook: 0, eye: 0, burger: 0, witch: 0, trap: 0, turret: 0, mend: 0, clone: 0, shield: 0, hourglass: 0, shuriken: 0, pickaxe: 0, pistol: 0, shovel: 0, talisman: 0, grapnel: 0, miracle: 0, judgment: 0, nova: 0 } });
   if (isBossFloor()) S.arena = bossType();
   if (shadowFight()) setupShadow();
   else {
@@ -1224,6 +1277,8 @@ function startTurn() {
     tickNecro();
     tickWizard();
     tickSuit();
+    tickMessiah();
+    if (S.reload > 0) S.reload--;
     for (const id in S.buffs) if (--S.buffs[id] <= 0) delete S.buffs[id];
     if (S.slate && --S.slate.turns <= 0) { S.slate = null; say('돌에서 풀려났습니다.'); }
   }
@@ -1253,6 +1308,7 @@ function startTurn() {
   const pool = all().filter(i => S.tiles[i] > 0);
   S.warn = [];
   while (S.warn.length < crumble() && pool.length) S.warn.push(pool.splice(rand(pool.length), 1)[0]);
+  if (!S.tutorial) { HIST.push(JSON.stringify(S)); if (HIST.length > CFG.rewind.turns + 2) HIST.shift(); }
 }
 
 // 저주의 턴: 평범한 턴이 쌓이면 저주 하나가 몇 턴 동안 이어진다
@@ -2048,6 +2104,46 @@ function drinkWitch() {
   emit('skill', { pos: S.player });
 }
 
+// ───── 되감기 시계 ─────
+const canRewind = () => able() && !S.tutorial && has('rewind') && (S.rewinds || 0) < CFG.rewind.uses && HIST.length > 1;
+function useRewind() {
+  if (!canRewind()) return;
+  const idx = Math.max(0, HIST.length - 1 - CFG.rewind.turns), old = JSON.parse(HIST[idx]);
+  const keep = { zix: S.zix, dark: S.dark, rewinds: (S.rewinds || 0) + 1 };
+  countUse('rewind');
+  HIST = HIST.slice(0, idx + 1);
+  S = Object.assign(old, keep);
+  S.mode = null;
+  wear('rewind');
+  say(`시계를 되감았습니다. ${S.turn}턴으로 돌아왔습니다. ZIX$와 Dark ZIX$는 그대로입니다.`);
+  emit('skill', { pos: S.player });
+}
+
+// ───── 도굴꾼의 삽 ─────
+const canDig = () => able() && has('shovel') && S.cd.shovel === 0 && !shadowFight();
+const digSpots = () => !canDig() ? [] : all().filter(i => S.tiles[i] > 0 && i !== S.player && dist(i, S.player) <= CFG.shovel.range && !occupied(i) &&
+  !trapAt(i) && !jailAt(i) && !S.special[i] && !S.fire[i] && !dropAt(i) && !chestAt(i) && i !== S.key && lit(i));
+function toggleDig() {
+  if (S.mode?.type === 'dig') S.mode = null;
+  else if (digSpots().length) S.mode = { type: 'dig' };
+}
+function dig(i) {
+  if (!digSpots().includes(i)) return;
+  S.cd.shovel = cdOf('shovel');
+  wear('shovel');
+  S.mode = null;
+  emit('place', { pos: i });
+  S.tiles[i] = 1;
+  damageTile(i);
+  let got;
+  if (rand(100) < CFG.shovel.supply * 100 && S.supplies.length < supplySlots()) {
+    const id = pick(Object.keys(SUPPLIES).filter(k => k !== 'repair'));
+    S.supplies.push(id); got = SUPPLIES[id].name;
+  } else { const n = between(CFG.shovel.zix); S.zix += n; got = `${n} ZIX$`; }
+  say(`땅을 파서 ${eul(got)} 얻었습니다.`);
+  commit();
+}
+
 // ───── 덫 ─────
 const canTrap = () => able() && has('trap') && S.cd.trap === 0;
 const trapSpots = () => !canTrap() ? [] : all().filter(i =>
@@ -2235,6 +2331,11 @@ const canSide = () => able() && !!S.sidearm && usable(S.sidearm) && !S.sided && 
 function sideTargets() {
   if (!canSide()) return [];
   const w = sidearm();
+  if (w.fetch) {
+    const items = [...S.drops.filter(d => S.supplies.length < supplySlots()).map(d => d.pos), ...S.chests.map(c => c.pos)].filter(lit);
+    const pulls = DIRS.map(dir => ray(dir, w.range).find(j => foeAt(j) || blocked(j))).filter(j => j !== undefined && !pillarAt(j) && lit(j) && foeAt(j) && !isBig(foeAt(j)) && dist(j, S.player) > 1);
+    return [...items, ...pulls];
+  }
   if (w.dig) return shadowFight() ? [] : all().filter(i => i !== S.player && S.tiles[i] > 0 && !jailAt(i) && dist(i, S.player) <= w.range && lit(i));
   const list = [];
   for (const dir of DIRS) {
@@ -2253,7 +2354,7 @@ function useSide(i) {
   if (!sideTargets().includes(i)) return;
   const id = S.sidearm, w = sidearm();
   // 곡괭이질과 화약통은 피해를 늘릴 것이 없어 과부하를 아낀다
-  const level = w.dig || barrelAt(i) ? 0 : S.over, { mult, cost } = CFG.overload[level];
+  const level = w.dig || w.fetch || barrelAt(i) ? 0 : S.over, { mult, cost } = CFG.overload[level];
   if (level && !overSide(level)) { S.notice = `과부하 ${level}단계에는 ${w.name} 내구도가 ${cost} 필요합니다.`; return; }
   S.sided = true;
   S.cd[id] = w.cooldown;
@@ -2262,9 +2363,29 @@ function useSide(i) {
   if (level) overloaded(level);
   emit('side', { id, from: S.player, to: i });
   beat++;
-  if (barrelAt(i)) blowBarrel(i);
+  if (w.fetch) {
+    const drop = S.supplies.length < supplySlots() ? dropAt(i) : null, chest = chestAt(i);
+    if (drop) {
+      S.supplies.push(drop.id); S.drops.splice(S.drops.indexOf(drop), 1);
+      emit('pickup', { pos: S.player });
+      say(`갈고리로 ${SUPPLIES[drop.id].name}을(를) 끌어왔습니다.`);
+    } else if (chest) {
+      S.chests.splice(S.chests.indexOf(chest), 1);
+      S.chests.push({ pos: S.player });
+      collect(S.player);
+      say('갈고리로 상자를 끌어와 열었습니다.');
+    } else {
+      const e = enemyAt(i);
+      shove(e, 2, -1);
+      say('갈고리로 적을 끌어당겼습니다.');
+    }
+  } else if (barrelAt(i)) blowBarrel(i);
   else if (w.dig) damageTile(i);
-  else {
+  else if (w.charm) {
+    const e = enemyAt(i);
+    e.charm = { turns: w.fuse, dmg: Math.ceil(Math.max(1, w.dmg + (curse().atk || 0) + buffed('power') + jobAtk()) * mult) * avenge(e) };
+    say(`${iga(TYPES[e.type].name)} 부적이 붙었습니다. ${w.fuse}턴 뒤 폭발합니다.`);
+  } else {
     const e = enemyAt(i);
     hurt(e, Math.ceil(Math.max(1, w.dmg + (curse().atk || 0) + buffed('power') + jobAtk()) * mult) * avenge(e), 'side');
     if (e.type === 'doll') backlash(e);
@@ -2275,6 +2396,26 @@ function useSide(i) {
   checkClear();
 }
 
+
+// 부적이 붙은 적은 차례가 끝날 때마다 한 턴씩 줄고, 0이 되면 3x3이 터진다
+function tickCharms() {
+  for (const e of [...S.enemies]) {
+    if (!e.charm || !S.enemies.includes(e)) continue;
+    if (--e.charm.turns > 0) continue;
+    const { dmg } = e.charm, at = e.pos, cells = [at, ...neighbors(at), ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([dr, dc]) => offset(at, dr, dc)).filter(j => j >= 0)];
+    delete e.charm;
+    say('부적이 폭발했습니다.');
+    emit('explode', { pos: at, cells });
+    beat++;
+    const present = new Set(S.enemies);
+    for (const i of cells) {
+      const f = enemyAt(i);
+      if (f && present.has(f)) hurt(f, dmg, 'side');
+      blowBarrel(i);
+    }
+    if (!playing()) return;
+  }
+}
 
 // ───── 저장소: 마스터리와 일일 도전은 판이 끝나도 남는다 ─────
 const keep = {
@@ -2594,7 +2735,9 @@ function tickNecro() {
 const isWizard = () => !!JOBS[S.job].mana;
 const isRobot = () => !!JOBS[S.job].suit;
 const mana = () => S.mana ?? CFG.wizard.start;
-const jobSkills = () => isWizard() ? ['barrier', 'whip', 'portal', 'solar'] : isRobot() ? ['call', 'beam', 'missile', 'blast', 'shield'] : [];
+const isMessiah = () => !!JOBS[S.job].rise;
+const inSanct = i => !!S.sanct && cheb(i, S.sanct.at) <= 1;
+const jobSkills = () => isMessiah() ? ['miracle', 'judgment', 'sanctuary', 'nova'] : isWizard() ? ['barrier', 'whip', 'portal', 'solar'] : isRobot() ? ['call', 'beam', 'missile', 'blast', 'shield'] : [];
 const cdLeft = id => S.cd[id] || 0;
 function tickWizard() {
   if (isWizard()) {
@@ -2612,6 +2755,13 @@ const whipFoes = () => foes().filter(e => lit(e.pos) && (row(e.pos) === row(S.pl
 const liftable = () => foes().filter(e => lit(e.pos) && !isBig(e) && e.type !== 'shadow' && !jailed(e));
 function canSkill(id) {
   if (!able() || !jobSkills().includes(id)) return false;
+  if (isMessiah()) {
+    if (cdLeft(id) > 0) return false;
+    if (id === 'miracle') return S.hp < S.maxHp;
+    if (id === 'sanctuary') return !S.sanct;
+    if (id === 'nova') return foes().some(e => lit(e.pos) && cheb(e.pos, S.player) === 1 && !isBig(e));
+    return true;
+  }
   if (isWizard()) {
     if (mana() < CFG.wizard[id].cost) return false;
     if (id === 'whip') return whipFoes().length > 0;
@@ -2632,7 +2782,7 @@ function skillTargets() {
   if (m.id === 'whip') return whipFoes().map(e => e.pos);
   if (m.id === 'portal') return all().filter(i => portalSpot(i) && i !== m.first);
   if (m.id === 'solar') return m.first === null ? liftable().map(e => e.pos) : all().filter(i => i !== m.first && !occupied(i) && i !== S.key);
-  if (m.id === 'beam') return DIRS.flatMap(([dr, dc]) => {
+  if (m.id === 'beam' || m.id === 'judgment') return DIRS.flatMap(([dr, dc]) => {
     const out = [];
     for (let k = 1; k < N; k++) { const j = offset(S.player, dr * k, dc * k); if (j < 0 || blocked(j)) break; out.push(j); }
     return out;
@@ -2640,13 +2790,13 @@ function skillTargets() {
   if (m.id === 'missile') return all().filter(i => i !== S.player && lit(i));
   return [];
 }
-const needsTarget = id => ['whip', 'portal', 'solar', 'beam', 'missile'].includes(id);
+const needsTarget = id => ['whip', 'portal', 'solar', 'beam', 'missile', 'judgment'].includes(id);
 function toggleSkill(id) {
   if (S.mode?.type === 'skill' && S.mode.id === id) { S.mode = null; return; }
   if (!canSkill(id)) return;
   S.mode = null;
   if (needsTarget(id)) { S.mode = { type: 'skill', id, first: null }; return; }
-  ({ barrier: castBarrier, call: callSuit, blast: selfDestruct, shield: robotShield })[id]();
+  ({ barrier: castBarrier, call: callSuit, blast: selfDestruct, shield: robotShield, miracle: castMiracle, sanctuary: castSanctuary, nova: castNova })[id]();
 }
 function skillTap(i) {
   const m = S.mode;
@@ -2654,7 +2804,7 @@ function skillTap(i) {
   if (m.id === 'whip') castWhip(i);
   else if (m.id === 'portal') { if (m.first === null) m.first = i; else castPortal(m.first, i); }
   else if (m.id === 'solar') { if (m.first === null) m.first = i; else castSolar(m.first, i); }
-  else if (m.id === 'beam') fireBeam(i);
+  else if (m.id === 'beam' || m.id === 'judgment') fireBeam(i);
   else if (m.id === 'missile') fireMissiles(i);
 }
 const spend = id => { S.mana = mana() - CFG.wizard[id].cost; };
@@ -2731,13 +2881,14 @@ function fireBeam(i) {
   const cells = [];
   for (let k = 1; k < N; k++) { const j = offset(S.player, dr * k, dc * k); if (j < 0 || blocked(j)) break; cells.push(j); }
   if (!cells.length) { S.mode = null; return; }
-  S.cd.beam = CFG.robot.beam.cd;
+  const holy = S.mode?.id === 'judgment', cfg = holy ? CFG.messiah.judgment : CFG.robot.beam;
+  S.cd[holy ? 'judgment' : 'beam'] = cfg.cd;
   S.mode = null;
   emit('snipe', { from: S.player, to: cells[cells.length - 1], cells });
   beat++;
   let hits = 0;
-  for (const j of cells) { const e = foeAt(j); if (e) { hits++; hurt(e, CFG.robot.beam.dmg + jobAtk(), 'skill'); } }
-  say(hits ? `빔이 ${hits}명을 꿰뚫었습니다.` : '빔을 쐈습니다.');
+  for (const j of cells) { const e = foeAt(j); if (e) { hits++; hurt(e, cfg.dmg + jobAtk(), 'skill'); } }
+  say(holy ? (hits ? `심판의 빛이 ${hits}명을 꿰뚫었습니다.` : '심판의 빛을 내렸습니다.') : hits ? `빔이 ${hits}명을 꿰뚫었습니다.` : '빔을 쐈습니다.');
   commit();
 }
 // 미사일 폭격: 고른 칸과 그 상하좌우, 최대 다섯 곳에 떨어진다. 나는 맞지 않는다
@@ -2778,6 +2929,41 @@ function robotShield() {
   S.cd.rshield = CFG.robot.shield.cd;
   say('방패를 들었습니다. 다음 공격 한 번을 패리합니다.');
   emit('skill', { pos: S.player });
+  commit();
+}
+
+// ── 메시아 ──
+function tickMessiah() {
+  if (S.sanct && --S.sanct.turns <= 0) { S.sanct = null; say('성역이 사라졌습니다.'); }
+}
+function castMiracle() {
+  const before = S.hp;
+  S.hp = Math.min(S.maxHp, S.hp + CFG.messiah.miracle.heal);
+  S.cd.miracle = CFG.messiah.miracle.cd;
+  for (const a of S.allies) a.hp = Math.min(a.maxHp || a.hp, a.hp + CFG.messiah.miracle.heal);
+  say(`기적: 체력 ${S.hp - before} 회복.`);
+  emit('skill', { pos: S.player });
+  commit();
+}
+function castSanctuary() {
+  S.sanct = { at: S.player, turns: CFG.messiah.sanctuary.turns };
+  S.cd.sanctuary = CFG.messiah.sanctuary.cd;
+  say(`성역을 펼쳤습니다. ${CFG.messiah.sanctuary.turns}턴 동안 이 3x3은 무너지지 않고, 안에서는 받는 피해가 ${CFG.messiah.sanctuary.cut} 줄어듭니다.`);
+  emit('skill', { pos: S.player });
+  commit();
+}
+function castNova() {
+  S.cd.nova = CFG.messiah.nova.cd;
+  const cells = [S.player, ...all().filter(i => cheb(i, S.player) === 1)];
+  emit('explode', { pos: S.player, cells });
+  beat++;
+  let hits = 0;
+  for (const e of foes().filter(e => cheb(e.pos, S.player) === 1)) {
+    hits++;
+    hurt(e, CFG.messiah.nova.dmg + jobAtk(), 'skill');
+    if (S.enemies.includes(e) && !isBig(e)) shove(e, 1, 1);
+  }
+  say(hits ? `성광이 ${hits}명을 밀어냈습니다.` : '성광이 퍼졌습니다.');
   commit();
 }
 
@@ -2855,6 +3041,7 @@ function ray([dr, dc], length) {
 }
 
 function canTarget(e) {
+  if (weapon().reload && S.reload > 0) return false;
   if (e.under || !inReach(e.pos) || !lit(e.pos) || !armed()) return false;
   const w = weapon();
   if (w.shape !== 'line') return true;
@@ -2993,6 +3180,7 @@ function attack(target) {
   if (!acting() || S.attacked || !canTarget(target)) return;
   const w = weapon();
   if (!worthHitting(target)) { S.notice = '정면은 방패에 막힙니다. 옆이나 뒤로 돌아가세요.'; return; }
+  if (w.reload && S.reload > 0) { S.notice = `대포를 장전하는 중입니다. ${S.reload}턴 뒤에 쏠 수 있습니다.`; return; }
   const level = S.over, { mult, cost } = CFG.overload[level];
   if (level && !overWeapon(level)) { S.notice = `과부하 ${level}단계에는 주 무기 내구도가 ${cost} 필요합니다.`; return; }
   spendShot();
@@ -3012,10 +3200,13 @@ function attack(target) {
     const reach = [];
     for (const d of dirs) {
       const cells = ray(d, maxReach());
-      for (const e of cells.map(foeAt).filter(Boolean)) {
+      const foes = cells.map(foeAt).filter(Boolean);
+      for (const e of foes) {
         reach.push(dist(e.pos, S.player));
         if (strikeEnemy(e, dmg) && w.poison && S.enemies.includes(e)) e.poison = CFG.poison.turns;
       }
+      // 철퇴: 먼 적부터 밀어야 앞의 적에게 막히지 않는다
+      if (w.push) for (const e of [...foes].reverse()) if (S.enemies.includes(e)) shove(e, w.push, 1);
       cells.forEach(blowBarrel);
       if (w.returns && cells.length) S.returns.push({ tip: cells[cells.length - 1], dmg, icon: w.icon });
     }
@@ -3023,8 +3214,12 @@ function attack(target) {
   } else {
     const around = w.splash ? neighbors(at).map(foeAt).filter(Boolean) : [];
     const struck = [at, ...neighbors(at)].filter(foeAt); // 티타늄 합금 망치가 금을 낼 칸
+    if (w.boom) emit('explode', { pos: at, cells: [at, ...neighbors(at)] });
+    // 멀티 대포: 사거리 안의 가까운 적에게 포탄이 따로 날아간다
+    const extra = w.multi ? foes().filter(e => e !== target && lit(e.pos) && dist(e.pos, S.player) <= maxReach()).sort((a, b) => dist(a.pos, S.player) - dist(b.pos, S.player)).slice(0, w.multi) : [];
     strikeEnemy(target, dmg);
     around.forEach(e => strikeEnemy(e, splash));
+    for (const e of extra) if (S.enemies.includes(e)) { beat++; emit('explode', { pos: e.pos, cells: [e.pos] }); strikeEnemy(e, dmg); }
     if (w.echo && S.enemies.includes(target)) {
       beat++;
       emit('wave', { from: S.player, to: target.pos });
@@ -3037,6 +3232,7 @@ function attack(target) {
     if (w.stun && S.enemies.includes(target) && !isBig(target)) target.rooted = Math.max(target.rooted, w.stun);
     if (w.crack === 'foes') struck.forEach(damageTile);
   }
+  if (w.reload) S.reload = w.reload;
   if (w.crack === 'target') damageTile(at);
   if (w.crack === 'cross') [at, ...neighbors(at)].filter(i => i !== S.player).forEach(damageTile);
   if (tire) wear(gearKey(family), cost);
@@ -3167,7 +3363,7 @@ function damagePlayer(n, why, direct) {
   if (!playing()) return;
   if (striker && !direct) striker.grudge = true; // 복수의 대상
   if (S.guard && !direct) { S.guard = false; say('방패로 패리했습니다.'); emit('parry', { pos: S.player }); return; }
-  n = Math.max(1, n + (curse().hurt || 0) - buffed('guard')) * (has('bloodsword') && !innate('bloodsword') ? CFG.bloodHurt : 1); // 암살자의 피 섞인 검은 대가가 없다
+  n = Math.max(1, n + (curse().hurt || 0) - buffed('guard') - (inSanct(S.player) ? CFG.messiah.sanctuary.cut : 0)) * (has('bloodsword') && !innate('bloodsword') ? CFG.bloodHurt : 1); // 암살자의 피 섞인 검은 대가가 없다
   // 돌의 추가 체력이 먼저 깎인다
   const shell = Math.min(S.slate?.hp || 0, n);
   if (shell) {
@@ -3191,7 +3387,7 @@ function damagePlayer(n, why, direct) {
   S.hp = Math.max(0, S.hp - n);
   emit('hurt', { pos: S.player, n });
   say(`${why} (-${n})`);
-  if (S.hp === 0) defeat(why);
+  if (S.hp === 0 && !lastChance(false)) defeat(why);
 }
 
 const ALLY_NAMES = { zombie: '좀비', turret: '터렛', clone: '분신', barricade: '바리케이드', skeleton: '해골 병사', larry: '래리', king: '해골왕' };
@@ -3225,7 +3421,7 @@ function allyFall(a) {
 }
 
 function damageTile(i) {
-  if (S.tiles[i] <= 0 || shadowFight() || holdFast(i)) return; // 그림자왕전의 바닥, 감옥, 못 움직이는 돌의 발밑은 부서지지 않는다
+  if (S.tiles[i] <= 0 || shadowFight() || holdFast(i) || inSanct(i)) return; // 그림자왕전의 바닥, 감옥, 못 움직이는 돌의 발밑은 부서지지 않는다
   S.tiles[i] = S.special[i]?.type === 'glass' ? 0 : S.tiles[i] - 1;
   if (S.tiles[i] > 0) { emit('crack', { pos: i }); return; }
   emit('collapse', { pos: i });
@@ -3277,16 +3473,42 @@ function bossFall(e, n) {
   e.pos = to;
 }
 
+// 메시아의 부활과 빚쟁이: 쓰러질 때 웨이브당 한 번씩 살려 준다
+const riseReady = () => !!JOBS[S.job].rise && !S.riseUsed;
+const debtReady = () => has('debtor') && !S.debtUsed && !(S.debt > 0);
+const chanceKind = () => riseReady() ? 'rise' : debtReady() ? 'debt' : null;
+// fall이면 체력은 그대로 두고 자리만 옮긴다
+function lastChance(fall) {
+  const kind = chanceKind();
+  if (!kind) return false;
+  if (kind === 'rise') {
+    S.riseUsed = true;
+    if (!fall) S.hp = Math.max(1, Math.ceil(S.maxHp / 2));
+    say('메시아의 부활! 쓰러진 몸이 빛 속에서 일어났습니다.');
+  } else {
+    const pay = Math.min(S.zix, CFG.debtor.cost);
+    S.zix -= pay;
+    S.debt = (S.debt || 0) + CFG.debtor.cost - pay;
+    S.debtUsed = true;
+    if (!fall) S.hp = Math.min(S.maxHp, CFG.debtor.hp);
+    wear('debtor');
+    say(`빚쟁이: ${pay} ZIX$를 내고 살아났습니다.${S.debt > 0 ? ` 빚 ${S.debt} ZIX$가 남았습니다.` : ''}`);
+  }
+  emit('skill', { pos: S.player });
+  return true;
+}
+
 // 부유석: 웨이브당 한 번, 가까운 바닥으로 올라온다
 function rescue(from) {
   const stone = has('stone') && !S.stoneUsed;
-  if (!stone && !(S.revives > 0)) return false;
+  if (!stone && !(S.revives > 0) && !chanceKind()) return false;
   const risk = i => dist(from, i) + (S.tiles[i] === 1 && S.warn.includes(i) ? 100 : 0) + (S.fire[i] ? 50 : 0) + Math.random() / 2;
   const spots = all().filter(i => i !== from && S.tiles[i] > 0 && !enemyAt(i) && !allyAt(i) && !blocked(i));
   if (!spots.length) return false;
   const to = spots.map(i => [risk(i), i]).sort((a, b) => a[0] - b[0])[0][1];
   if (stone) { S.stoneUsed = true; wear('stone'); say('부유석이 몸을 띄웠습니다.'); }
-  else { S.revives--; say('부활권을 썼습니다. 영혼이 몸을 일으켰습니다.'); }
+  else if (S.revives > 0) { S.revives--; say('부활권을 썼습니다. 영혼이 몸을 일으켰습니다.'); }
+  else lastChance(true);
   emit('skill', { pos: to });
   emit('move', { unit: 'player', how: 'hook', from, to });
   S.player = to;
@@ -4140,6 +4362,7 @@ function endTurn() {
       nextBeat(mark);
     }
     if (playing() && S.enemies.some(e => e.type === 'shadow')) { movePillars(); aimBeam(); }
+    if (playing()) tickCharms();
   }
   S.guard = false;
   S.frozen = false;
@@ -4148,7 +4371,10 @@ function endTurn() {
   runBelts();
   if (!playing()) return;
   beat++;
-  const falling = S.warn.filter(i => !lightFoot(i));
+  // 균형 감각은 웨이브마다 몇 번, 발밑이 예고 칸일 때 지켜 준다
+  const steady = S.warn.includes(S.player) && !lightFoot(S.player) && has('balance') && !flying() && S.tiles[S.player] > 0 && S.balanceUsed < CFG.balance.perWave;
+  if (steady) { S.balanceUsed++; wear('balance'); say('균형 감각이 발밑을 지켰습니다.'); }
+  const falling = S.warn.filter(i => !lightFoot(i) && !(steady && i === S.player));
   // 가벼운 발은 발밑을 지켜 줄 때 닳는다
   if (S.warn.includes(S.player) && has('feet') && !flying() && !holdFast(S.player) && S.tiles[S.player] > 0) wear('feet');
   falling.forEach(damageTile);
@@ -4431,6 +4657,8 @@ const Effects = (() => {
     whip: ['whip', 'lash'], thornwhip: ['whip', 'lash'],
     boomerang: ['boomerang', 'throw'], twinboom: ['boomerang', 'throw'],
     dragonsword: ['swing', 'slash'], sniperbow: ['gun', 'arrow'], prosthetic: ['punch', 'punch'], venomspear: ['thrust', 'thrust'],
+    cannon: ['gun', 'shot'], fastcannon: ['gun', 'shot'], multicannon: ['gun', 'shot'], missilepod: ['gun', 'shot'],
+    mace: ['smash', 'smash'], ironmace: ['smash', 'smash'], wreckmace: ['smash', 'smash'],
     titanium: ['smash', 'smash'], abysswhip: ['whip', 'lash'], disc: ['boomerang', 'fling']
   };
 
@@ -5434,7 +5662,7 @@ function describe(i) {
   }
   const e = enemyAt(i), a = allyAt(i);
   if (e?.under) notes.push(`땅속의 두더지 (체력 ${e.hp}/${e.maxHp}). 이 칸은 지나갈 수 없고, 두더지는 맞지 않습니다.`);
-  else if (e) notes.push(`${TYPES[e.type].name} (체력 ${e.hp}/${e.maxHp}${TYPES[e.type].atk ? `, 공격 ${TYPES[e.type].atk}` : ''}). ${TYPES[e.type].desc}${e.rooted ? ` ${e.rooted}턴 동안 움직이지 못합니다.` : ''}${e.poison ? ` 중독: ${e.poison}턴 동안 턴이 끝날 때 피해 ${CFG.poison.damage}.` : ''}${has('revenge') && e.grudge ? ' 복수 대상: 피해 2배.' : ''}`);
+  else if (e) notes.push(`${TYPES[e.type].name} (체력 ${e.hp}/${e.maxHp}${TYPES[e.type].atk ? `, 공격 ${TYPES[e.type].atk}` : ''}). ${TYPES[e.type].desc}${e.rooted ? ` ${e.rooted}턴 동안 움직이지 못합니다.` : ''}${e.charm ? ` 부적: ${e.charm.turns}턴 뒤 3x3 폭발, 피해 ${e.charm.dmg}.` : ''}${e.poison ? ` 중독: ${e.poison}턴 동안 턴이 끝날 때 피해 ${CFG.poison.damage}.` : ''}${has('revenge') && e.grudge ? ' 복수 대상: 피해 2배.' : ''}`);
   else if (a) notes.push(describeAlly(a));
   else if (i === S.player) notes.push('플레이어.');
   if (pillarAt(i)) return '기둥. 이동, 구체, 빔을 모두 막습니다. 적의 차례가 끝날 때마다 다른 자리로 옮겨 갑니다.';
@@ -5490,6 +5718,10 @@ function statusChips() {
   for (const [id, turns] of Object.entries(S.buffs)) list.push([`${BUFFS[id].name} ${turns}턴`, BUFFS[id].desc]);
   if (S.drain > 0) list.push([`시간 도둑질: 걸음 -${S.drain}`, '시간도둑에게 맞아 이번 굴림의 걸음이 줄었습니다.']);
   if (S.enemies.some(isElite)) list.push([`엘리트: ${S.enemies.filter(isElite).map(e => TYPES[e.type].name).join(', ')}`, '쓰러뜨려야 웨이브가 끝납니다. 처치하면 유물 보상이 한 번 더 나옵니다.']);
+  if (isMessiah()) list.push(S.riseUsed ? ['부활 사용함', '이번 웨이브의 부활을 썼습니다.'] : ['부활 준비됨', '쓰러지거나 떨어져도 체력 절반으로 한 번 살아납니다.']);
+  if (S.sanct) list.push([`성역 ${S.sanct.turns}턴`, '3x3은 무너지지 않고 안에서 받는 피해가 줄어듭니다.']);
+  if (S.debt > 0) list.push([`빚 ${S.debt} ZIX$`, '다음 웨이브 시작에 갚고, 남으면 이자가 붙습니다.']);
+  if (weapon().reload && S.reload > 0) list.push([`대포 장전 ${S.reload}턴`, '장전이 끝나면 다시 쏠 수 있습니다.']);
   if (isWizard()) list.push([`마력 ${mana()}/${CFG.wizard.max}`, '턴마다 1씩 찹니다. 주문에 씁니다.']);
   if (S.barrier) list.push([`방어막 ${S.barrier.hp} (${S.barrier.turns}턴)`, '받는 피해를 먼저 막습니다.']);
   if (isRobot()) list.push(S.suit ? [`슈트 체력 ${S.suit.hp}/${CFG.robot.suitHp}`, `피해 +${CFG.robot.atk}, 걸음 ${CFG.robot.steps}. 슈트가 먼저 피해를 막고, 다 닳으면 벗겨집니다.`]
@@ -5529,6 +5761,7 @@ function tapCell(i) {
   if (S.mode?.type === 'supply') { S.notice = ''; useSupply(i); return; }
   if (S.mode?.type === 'hook') { S.notice = ''; if (hookTargets().includes(i)) hook(i); else S.mode = null; return; }
   if (S.mode?.type === 'trap') { S.notice = ''; if (trapSpots().includes(i)) placeTrap(i); else S.mode = null; return; }
+  if (S.mode?.type === 'dig') { S.notice = ''; if (digSpots().includes(i)) dig(i); else S.mode = null; return; }
   if (S.mode?.type === 'turret') { S.notice = ''; if (turretSpots().includes(i)) placeTurret(i); else S.mode = null; return; }
   if (S.mode?.type === 'side') { S.notice = ''; if (sideTargets().includes(i)) useSide(i); else S.mode = null; return; }
   if (S.mode?.type === 'skill') { S.notice = ''; skillTap(i); return; }
@@ -5587,7 +5820,7 @@ function renderBoard() {
   const targeting = S.mode?.type;
   const steps = new Set(targeting ? [] : legalSteps());
   const hooks = new Set(targeting === 'hook' ? hookTargets() : []);
-  const spots = new Set(targeting === 'trap' ? trapSpots() : targeting === 'turret' ? turretSpots() : []);
+  const spots = new Set(targeting === 'trap' ? trapSpots() : targeting === 'dig' ? digSpots() : targeting === 'turret' ? turretSpots() : []);
   const aims = new Set(targeting === 'side' ? sideTargets() : targeting === 'skill' ? skillTargets() : []);
   const trail = new Set(S.path.slice(0, -1).map(p => p.pos));
   const danger = new Set(), blast = new Set();
@@ -5615,10 +5848,10 @@ function renderBoard() {
       return;
     }
     const t = S.tiles[i];
-    const warned = S.warn.includes(i) && !lightFoot(i) && !holdFast(i);
+    const warned = S.warn.includes(i) && !lightFoot(i) && !holdFast(i) && !inSanct(i);
     const special = t > 0 ? S.special[i] : null;
     b.className = 'cell' + (t === 0 ? ' hole' : t === 1 ? ' cracked' : '') + (special ? ` sp-${special.type}` : '') +
-      (S.beam?.includes(i) ? ' beamline' : '') + (warned ? ' warn' : '') + (targeting === 'supply' ? ' aimable' : '');
+      (S.beam?.includes(i) ? ' beamline' : '') + (warned ? ' warn' : '') + (inSanct(i) ? ' sanct' : '') + (targeting === 'supply' ? ' aimable' : '');
     const e = enemyAt(i), a = allyAt(i), bomb = S.bombs.find(x => x.pos === i), thrown = S.enemies.flatMap(o => o.bombs || []).find(x => x.pos === i);
     let h = '';
     if (special?.type === 'belt') h += `<i class="mark belt" style="transform:rotate(${TURN[special.dir.join()]}deg)">${sprite('belt')}</i>`;
@@ -5659,6 +5892,7 @@ function renderBoard() {
       if (hasShield(e)) h += `<i class="face ${SIDE[e.face.join()]}"></i>`;
       if (e.rooted) h += `<i class="rooted">${e.rooted}</i>`;
       if (e.poison) h += `<i class="poisoned">독${e.poison}</i>`;
+      if (e.charm) h += `<i class="charmed">부적${e.charm.turns}</i>`;
       if (has('revenge') && e.grudge) h += '<i class="grudge">x2</i>';
       if (willStrike(e) || willCast(e)) h += `<i class="intent">${sprite('strike')}</i>`;
     }
@@ -5730,6 +5964,12 @@ function renderControls() {
     ['rblast', isRobot() && !!S.suit, `자폭 ${CFG.robot.blast.dmg}/-${CFG.robot.blast.self} (9)`, canSkill('blast')],
     ['rshield', isRobot() && !!S.suit, cdLeft('rshield') ? `방패 (${cdLeft('rshield')}턴 뒤)` : '방패 (0)', canSkill('shield')],
     ['hand', morphed(), S.handed ? '핸드 (사용함)' : '핸드: 적을 끌어오기 (L)', canHand()],
+    ['dig', ...worth('shovel', '삽질', 'I', digSpots().length > 0, S.cd.shovel).slice(1)],
+    ['rewind', ...worth('rewind', '되감기', '/', canRewind(), 0).slice(1)],
+    ['mmiracle', isMessiah(), cdLeft('miracle') ? `기적 (${cdLeft('miracle')}턴 뒤)` : '기적: 회복 (6)', canSkill('miracle')],
+    ['mjudgment', isMessiah(), cdLeft('judgment') ? `심판 (${cdLeft('judgment')}턴 뒤)` : '심판의 빛 (7)', canSkill('judgment')],
+    ['msanct', isMessiah(), S.sanct ? `성역 (${S.sanct.turns}턴 남음)` : cdLeft('sanctuary') ? `성역 (${cdLeft('sanctuary')}턴 뒤)` : '성역 (8)', canSkill('sanctuary')],
+    ['mnova', isMessiah(), cdLeft('nova') ? `성광 (${cdLeft('nova')}턴 뒤)` : '성광: 밀어내기 (9)', canSkill('nova')],
     ['trap', ...worth('trap', '덫 설치', 'X', trapSpots().length > 0, S.cd.trap).slice(1)],
     ['hook', ...worth('hook', '갈고리', 'H', hookTargets().length > 0, S.cd.hook).slice(1)],
     ['eye', ...worth('eye', '도박사의 눈', 'G', canEye(), S.cd.eye).slice(1)],
@@ -5746,7 +5986,7 @@ function renderControls() {
     el.textContent = show && item && !usable(key) ? `${item.name} (${wearInfo(key).text})` : label || '';
     el.disabled = !ready;
   }
-  for (const id of ['side', 'turret', 'hook', 'trap']) $(id).classList.toggle('on', S.mode?.type === id);
+  for (const id of ['side', 'turret', 'hook', 'trap', 'dig']) $(id).classList.toggle('on', S.mode?.type === id);
   for (const [id, skill] of Object.entries(SKILL_BUTTONS)) $(id).classList.toggle('on', S.mode?.type === 'skill' && S.mode.id === skill);
   $('overload').classList.toggle('on', S.over > 0);
   $('overload').setAttribute('aria-pressed', S.over > 0);
@@ -5766,6 +6006,7 @@ function renderControls() {
     : S.mode?.type === 'side' ? '테두리가 켜진 칸을 누르세요. Esc로 취소합니다.'
     : S.mode?.type === 'skill' ? skillHint()
     : S.mode?.type === 'hook' ? '날아갈 칸을 누르세요. Esc로 취소합니다.'
+    : S.mode?.type === 'dig' ? '파낼 빈 칸을 누르세요. 그 칸은 구멍이 됩니다. Esc로 취소합니다.'
     : S.mode?.type === 'trap' ? '덫을 놓을 칸을 누르세요. Esc로 취소합니다.'
     : acting() && beltRisk() ? (S.tiles[beltNext(S.player)] > 0 ? '이대로 턴을 끝내면 함정 컨베이어에 실려 갑니다.' : '이대로 턴을 끝내면 컨베이어에 밀려 구멍에 빠집니다.')
     : iced() ? '몸이 얼어붙었습니다. 보급품만 쓸 수 있습니다. 턴을 끝내세요.'
@@ -5998,7 +6239,7 @@ let autoOn = true, autoTimer = null, autoHeld = null;
 try { autoOn = localStorage.getItem('auto-end') !== 'off'; } catch (_) {}
 
 const mustChoose = () => Intro.active() || Codex.active() || Tutorial.active() || choosing() || asking() || gearOpen || !canEnd() || S.mode || S.bonus || beltRisk() || legalSteps().length > 0 || (!S.attacked && S.enemies.some(worthHitting));
-const hasOption = () => barrelTargets().length > 0 || canSupply() || canShield() || canEat() || canGlass() || canEye() || hookTargets().length > 0 || trapSpots().length > 0 ||
+const hasOption = () => barrelTargets().length > 0 || canSupply() || canShield() || canEat() || canGlass() || canEye() || hookTargets().length > 0 || trapSpots().length > 0 || digSpots().length > 0 ||
   sideTargets().length > 0 || turretSpots().length > 0 || canMend() || canClone() || canUpgradeTurret();
 
 function stopAuto() {
@@ -6084,16 +6325,17 @@ for (let i = 0; i < CELLS; i++) {
   $('board').appendChild(b);
 }
 
-const SKILL_BUTTONS = { mbarrier: 'barrier', mwhip: 'whip', mportal: 'portal', msolar: 'solar', rcall: 'call', rbeam: 'beam', rmissile: 'missile', rblast: 'blast', rshield: 'shield' };
+const SKILL_BUTTONS = { mbarrier: 'barrier', mwhip: 'whip', mportal: 'portal', msolar: 'solar', rcall: 'call', rbeam: 'beam', rmissile: 'missile', rblast: 'blast', rshield: 'shield', mmiracle: 'miracle', mjudgment: 'judgment', msanct: 'sanctuary', mnova: 'nova' };
 const skillHint = () => ({
   whip: '같은 줄 4칸 안의 적을 누르세요. 때리고 내 앞으로 끌어옵니다.',
   portal: S.mode.first === null ? '포탈을 열 첫 칸을 누르세요.' : '이어질 두 번째 칸을 누르세요.',
   solar: S.mode.first === null ? '들어 올릴 적을 누르세요.' : '내려놓을 칸을 누르세요. 구멍에 놓으면 떨어집니다.',
+  judgment: '빛을 내릴 방향의 칸을 누르세요. 그 줄의 모든 적을 꿰뚫습니다.',
   beam: '쏠 방향의 칸을 누르세요. 그 줄의 모든 적을 꿰뚫습니다.',
   missile: '폭격할 칸을 누르세요. 그 칸과 상하좌우에 떨어집니다.'
 }[S.mode.id] + ' Esc로 취소합니다.');
 const BUTTONS = {
-  ...Object.fromEntries(Object.entries(SKILL_BUTTONS).map(([id, skill]) => [id, () => toggleSkill(skill)])), overload: cycleOver, side: toggleSide, turret: toggleTurret, mend: mendTurret, upgrade: upgradeTurret, clone: summonClones, trap: toggleTrap, swap: openGear, roll, bonus: rollBonus, undo, end: endTurn, hook: toggleHook, hand: useHand, soulheal: soulHeal, soulrevive: soulRevive, larry: summonLarry, king: summonKing, eye: useEye, witch: drinkWitch, hourglass: useHourglass, shield: useShield, burger: eatBurger };
+  ...Object.fromEntries(Object.entries(SKILL_BUTTONS).map(([id, skill]) => [id, () => toggleSkill(skill)])), overload: cycleOver, side: toggleSide, turret: toggleTurret, mend: mendTurret, upgrade: upgradeTurret, clone: summonClones, trap: toggleTrap, dig: toggleDig, rewind: useRewind, swap: openGear, roll, bonus: rollBonus, undo, end: endTurn, hook: toggleHook, hand: useHand, soulheal: soulHeal, soulrevive: soulRevive, larry: summonLarry, king: summonKing, eye: useEye, witch: drinkWitch, hourglass: useHourglass, shield: useShield, burger: eatBurger };
 for (const [id, fn] of Object.entries(BUTTONS)) {
   $(id).addEventListener('click', ev => { if (ev.detail > 0) $(id).blur(); act(fn); });
 }
@@ -6143,7 +6385,7 @@ $('dialog').addEventListener('change', ev => {
 
 const MOVES = { ArrowUp:[-1,0], ArrowDown:[1,0], ArrowLeft:[0,-1], ArrowRight:[0,1], KeyW:[-1,0], KeyS:[1,0], KeyA:[0,-1], KeyD:[0,1] };
 const HOTKEYS = {
-  KeyX: toggleTrap, KeyR: rollBonus, KeyZ: undo, KeyH: toggleHook, KeyG: useEye, KeyV: drinkWitch, KeyT: useHourglass, KeyF: useShield, KeyC: eatBurger,
+  KeyX: toggleTrap, KeyI: toggleDig, Slash: useRewind, KeyR: rollBonus, KeyZ: undo, KeyH: toggleHook, KeyG: useEye, KeyV: drinkWitch, KeyT: useHourglass, KeyF: useShield, KeyC: eatBurger,
   KeyO: cycleOver, KeyJ: toggleSide, KeyQ: toggleTurret, KeyP: mendTurret, KeyU: upgradeTurret, KeyN: summonClones, KeyY: soulHeal, KeyL: useHand,
   Digit6: () => toggleSkill(jobSkills()[0]), Digit7: () => toggleSkill(jobSkills()[1]), Digit8: () => toggleSkill(jobSkills()[2]), Digit9: () => toggleSkill(jobSkills()[3]), Digit0: () => toggleSkill(jobSkills()[4]),
   Digit1: () => selectSupply(0), Digit2: () => selectSupply(1), Digit3: () => selectSupply(2), Digit4: () => selectSupply(3), Digit5: () => selectSupply(4)

@@ -216,6 +216,7 @@ h1 small{font-family:var(--body);font-size:.9rem;color:var(--dim)}
 .cell .fusing{inset:1px;z-index:2;border:4px solid var(--accent);border-radius:6px;animation:fusing .6s ease-in-out infinite alternate}
 @keyframes fusing{from{opacity:1}to{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.cell .fusing{animation:none}}
+.cell .charmed{left:50%;bottom:-2px;transform:translateX(-50%);z-index:2;padding:0 3px;border-radius:3px;background:#b02a34;color:#fff;font:700 10px/13px system-ui,sans-serif;white-space:nowrap}
 .cell .poisoned{left:50%;bottom:-2px;transform:translateX(-50%);z-index:2;padding:0 3px;border-radius:3px;background:var(--moss);color:#fff;font:700 10px/13px system-ui,sans-serif;white-space:nowrap}
 .cell .grudge{left:1px;bottom:1px;z-index:2;padding:0 3px;border-radius:3px;background:var(--panel);border:2px solid var(--blood);color:var(--blood);font:700 10px/11px system-ui,sans-serif}
 .cell .corner.hover{left:1px;right:auto;bottom:auto;top:38%;z-index:2}
@@ -363,3 +364,5 @@ body{-webkit-text-size-adjust:100%}
   .box{padding:8px}
 }
 .cell.sp-spike{background-image:linear-gradient(135deg,transparent 40%,rgba(120,40,40,.18) 41% 60%,transparent 61%)}
+
+.cell.sanct{box-shadow:inset 0 0 0 3px #ffd257,inset 0 0 14px rgba(255,210,87,.55)}

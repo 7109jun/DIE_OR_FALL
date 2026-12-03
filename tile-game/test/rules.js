@@ -312,7 +312,7 @@ test('상자를 밟으면 열리고 취소 불가', () => { jobArena('gambler');
 test('갈고리로 지나간 상자도 열림', () => { jobArena('gambler', ['hook']); S.chests = [{ pos: 25 }]; oddsOnly('zix'); hook(26); CFG.chest.odds = { ...ODDS }; assert(!S.chests.length && S.zix >= 10); });
 test('상자: Dark ZIX', () => { jobArena('gambler'); boxed('dark'); assert(S.dark >= 1 && S.dark <= 3); });
 test('상자: 회복, 가득 차면 ZIX', () => { jobArena('gambler'); S.hp = 2; boxed('heal'); assert.equal(S.hp, 5); S.hp = 10; boxed('heal'); assert(S.zix >= 10); });
-test('상자: 장비는 보관만', () => { jobArena('gambler'); for (let k = 0; k < 40; k++) boxed('gear'); assert(held('relic').length === holdLimit('relic') && held('passive').length === holdLimit('passive') && S.sidearms.length === 3 && S.sidearm && !S.equipped.length && !S.items.includes('eye')); const z = S.zix; boxed('gear'); assert.equal(S.zix, z + CFG.chest.spare); });
+test('상자: 장비는 보관만', () => { jobArena('gambler'); for (let k = 0; k < 40; k++) boxed('gear'); assert(held('relic').length === holdLimit('relic') && held('passive').length === holdLimit('passive') && S.sidearms.length === Object.keys(SIDEARMS).length && S.sidearm && !S.equipped.length && !S.items.includes('eye')); const z = S.zix; boxed('gear'); assert.equal(S.zix, z + CFG.chest.spare); });
 test('상자: 버프', () => { jobArena('gambler'); boxed('buff'); assert.equal(Object.keys(S.buffs).length, 1); });
 test('웨이브를 끝낸 처치의 상자는 바로 열림', () => { jobArena('gambler'); S.kills = CFG.goal - 1; S.hasKey = true; oddsOnly('zix'); attack(put('chaser', 25)); CFG.chest.odds = { ...ODDS }; assert(S.phase === 'reward' && !S.chests.length && S.zix >= CFG.zix.kill + 10); });
 test('무너진 칸의 상자는 사라짐', () => { jobArena('gambler'); S.chests = [{ pos: 3 }]; S.tiles[3] = 1; damageTile(3); assert.equal(S.chests.length, 0); });
@@ -475,6 +475,19 @@ test('웨어러블로봇: 자폭은 3x3에 15, 나는 5, 슈트는 사라진다'
   mechArena(); S.hp = CFG.robot.blast.self; assert(!canSkill('blast')); S.hp = 6; assert(canSkill('blast'));
 });
 test('웨어러블로봇: 방패는 다음 공격을 패리하고 쿨타임', () => { mechArena(); toggleSkill('shield'); assert(S.guard && S.cd.rshield === CFG.robot.shield.cd && !canSkill('shield')); S.hp = 10; damagePlayer(3, 'x'); assert(S.hp === 10 && S.suit.hp === CFG.robot.suitHp); });
+test('철퇴는 줄의 적을 모두 때려 밀어냄', () => { arena('mace'); S.tiles.fill(3); const a = put('heavy', 25), b = put('heavy', 26); a.hp = a.maxHp = 9; b.hp = b.maxHp = 9; attack(a); assert.equal(a.hp, 7); assert.equal(b.hp, 7); assert(a.pos === 26 || a.pos === 25); assert(b.pos === 27); });
+test('철퇴로 구멍에 밀면 낙사', () => { arena('mace'); S.tiles.fill(3); S.tiles[26] = 0; const a = put('heavy', 25); a.hp = a.maxHp = 9; attack(a); assert(!S.enemies.includes(a)); });
+test('부적은 3턴 뒤 3x3 폭발', () => { arena('sword'); S.tiles.fill(3); S.sidearms = ['talisman']; S.sidearm = 'talisman'; const a = put('heavy', 26), b = put('heavy', 19); a.hp = a.maxHp = 20; b.hp = b.maxHp = 20; b.rooted = 9; a.rooted = 9; useSide(26); assert.equal(a.charm.turns, 3); assert.equal(a.hp, 20); for (let k = 0; k < 2; k++) { S.frozen = false; end(); assert(a.charm); } const hp = S.hp; end(); assert(!a.charm); assert.equal(a.hp, 16); assert.equal(b.hp, 16); assert.equal(S.hp, hp); });
+test('삽은 구멍을 내고 보상', () => { arena('sword', 0, ['shovel']); S.tiles.fill(3); const z = S.zix, n = S.supplies.length; assert(digSpots().includes(25)); dig(25); assert.equal(S.tiles[25], 0); assert(S.zix > z || S.supplies.length > n); assert(!canDig()); assert(!digSpots().length); });
+test('균형 감각은 웨이브당 2번', () => { arena('sword', 0); S.passives ||= []; S.items.push('balance'); S.equipped.push('balance'); S.tiles.fill(3); for (let k = 0; k < 3; k++) { S.tiles[24] = 3; S.warn = [24]; S.frozen = true; ready(); endTurn(); if (k < 2) assert(S.tiles[24] === 3, 'k' + k); } assert(S.tiles[24] < 3 || S.phase !== 'play'); });
+test('대포: 장전과 폭발', () => { arena('cannon'); S.tiles.fill(3); const a = put('heavy', 27), b = put('heavy', 20); a.hp = a.maxHp = 20; b.hp = b.maxHp = 20; a.face = [0, 1]; attack(a); assert.equal(a.hp, 15); assert.equal(S.reload, 3); S.attacked = false; S.shots = 0; assert(!canTarget(a)); S.frozen = true; end(); S.frozen = true; end(); S.frozen = true; end(); assert.equal(S.reload, 0); });
+test('멀티 대포는 가까운 적 둘을 더 맞힌다', () => { arena('cannon', 2); S.tiles.fill(3); const a = put('heavy', 27), b = put('heavy', 10), c = put('heavy', 38), d = put('heavy', 45); [a,b,c,d].forEach(e => { e.hp = e.maxHp = 20; }); attack(a); assert.equal(a.hp, 16); assert.equal([b, c, d].filter(e => e.hp === 16).length, 2); });
+test('갈고리: 보급품과 적', () => { arena('sword'); S.tiles.fill(3); S.sidearms = ['grapnel']; S.sidearm = 'grapnel'; S.supplies = []; S.drops = [{ pos: 5, id: 'bomb' }]; assert(sideTargets().includes(5)); useSide(5); assert.deepEqual(S.supplies, ['bomb']); S.sided = false; S.cd.grapnel = 0; const a = put('heavy', 27); a.hp = a.maxHp = 9; assert(sideTargets().includes(27)); useSide(27); assert.equal(a.pos, 25); });
+test('되감기 시계', () => { arena('sword', 0, ['rewind']); S.tutorial = false; S.tiles.fill(3); S.enemies = []; startTurn(); const first = S.turn; for (let k = 0; k < 3; k++) { S.hp = 10 - k; ready(); S.warn = []; S.zix += 10; endTurn(); } assert(S.turn > first); const z = S.zix; assert(canRewind()); useRewind(); assert.equal(S.turn, first); assert.equal(S.zix, z); assert.equal(S.rewinds, 1); assert(!canRewind()); });
+test('빚쟁이: 쓰러질 때 한 번 부활', () => { arena('sword', 0, ['debtor']); S.zix = 30; S.hp = 2; damagePlayer(5, '시험', true); assert.equal(S.phase, 'play'); assert.equal(S.hp, 5); assert.equal(S.zix, 0); assert.equal(S.debt, 70); S.hp = 1; damagePlayer(5, '시험', true); assert.equal(S.phase, 'dead'); });
+test('빚은 다음 웨이브에 갚고 이자', () => { arena('sword', 0, ['debtor']); S.debt = 50; S.zix = 20; newFloor(); assert.equal(S.zix, 0); assert.equal(S.debt, 36); });
+test('메시아: 부활과 기적', () => { jobArena('messiah'); S.hp = 3; damagePlayer(9, '시험', true); assert.equal(S.phase, 'play'); assert.equal(S.hp, Math.ceil(S.maxHp / 2)); assert(S.riseUsed); S.hp = 1; damagePlayer(9, '시험', true); assert.equal(S.phase, 'dead'); });
+test('메시아 스킬: 기적 심판 성광 성역', () => { jobArena('messiah'); S.tiles.fill(3); S.hp = 3; toggleSkill('miracle'); assert.equal(S.hp, 8); assert(!canSkill('miracle')); const a = put('doll', 26), b = put('doll', 27); a.hp = a.maxHp = b.hp = b.maxHp = 20; toggleSkill('judgment'); skillTap(25); assert.equal(a.hp, 15); assert.equal(b.hp, 15); const c = put('doll', 25); c.hp = c.maxHp = 20; toggleSkill('nova'); assert(canSkill('nova') === false); });
 console.log('rules passed', count);
 
 // 자동 플레이
@@ -581,7 +594,7 @@ function check(w) {
   if (['relic', 'passive'].some(t => worn(t).length > equipLimit(t) || held(t).length > holdLimit(t))) bad.add(w + ': limit');
 }
 for (let run = 0; run < st.runs; run++) {
-  newGame(['adventurer', 'giant', 'gambler', 'assassin', 'shifter', 'scientist', 'necro', 'wizard', 'robot'][run % 9]);
+  newGame(['adventurer', 'giant', 'gambler', 'assassin', 'shifter', 'scientist', 'necro', 'wizard', 'robot', 'messiah'][run % 10]);
   st.jobs.add(S.job);
   const god = run % 2 === 0;
   if (run % 5 < 2) { for (const id of run % 5 ? ['clone', 'turret', 'lodestone'] : ['clone', 'turret']) { S.items.push(id); setEquip(id, true); } }
