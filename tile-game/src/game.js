@@ -103,7 +103,7 @@ const inFoot = i => has('footprint') && (S.foot.includes(i) || S.footPrev.includ
 const holdFast = i => jailAt(i) || (i === S.player && stoneLocked()) || inFoot(i); // 이 칸은 무너지지 않는다
 const isBossFloor = () => S.floor % CFG.bossEvery === 0;
 const isShopOpen = () => S.phase === 'camp' && S.floor % CFG.shopEvery === 0;
-const bossType = (floor = S.floor) => floor % CFG.chainsawEvery === 0 ? 'saw' : BOSSES[(Math.floor(floor / CFG.bossEvery) - 1) % BOSSES.length];
+const bossType = (floor = S.floor) => floor % CFG.chainsawEvery === 0 ? 'saw' : CFG.quintFloors.includes(floor) ? 'quint' : BOSSES[(Math.floor(floor / CFG.bossEvery) - 1) % BOSSES.length];
 const isBoss = e => !!TYPES[e.type].boss;
 const isElite = e => !!TYPES[e.type].elite;
 const isBig = e => isBoss(e) || isElite(e); // 가두거나 밀거나 끌어올 수 없고, 구멍에 빠져도 죽지 않는다
@@ -187,8 +187,8 @@ function newFloor() {
                      wear: {}, repairs: [], jails: [], slate: null, winged: false, bloody: false, usedNow: [], hitWave: false, chests: [], chestCount: 0, buffs: {}, over: 0, drain: 0, eliteBonus: 0, bonusRound: false });
   Object.assign(S, { phase: 'play', tiles: Array(CELLS).fill(2), fire: Array(CELLS).fill(0), player: 45,
                      enemies: [], allies: [], corpses: [], bombs: [], returns: [], drops: [], traps: [], webs: [],
-                     kills: 0, hasKey: false, key: null, turn: 1, warn: [], witch: 0, frozen: false, stoneUsed: false, balanceUsed: 0, riseUsed: false, debtUsed: false, herbs: [], invuln: 0, power: 0, tentacle: null, tStreak: 0, clouds: [], foot: [], footPrev: [], twin: { prev: null, now: { steps: [], atk: null }, gone: false }, reload: 0, sanct: null,
-                     cloneStone: [], kingRevive: null, cd: { hook: 0, eye: 0, burger: 0, witch: 0, trap: 0, turret: 0, mend: 0, clone: 0, shield: 0, hourglass: 0, shuriken: 0, pickaxe: 0, pistol: 0, shovel: 0, talisman: 0, grapnel: 0, miracle: 0, judgment: 0, nova: 0, stormcloud: 0, clonestar: 0, sumsoldier: 0, sumarcher: 0, sumguard: 0, sumbat: 0, sumbomber: 0, sumspirit: 0, sumgolem: 0 } });
+                     kills: 0, hasKey: false, key: null, turn: 1, warn: [], witch: 0, frozen: false, stoneUsed: false, balanceUsed: 0, riseUsed: false, debtUsed: false, herbs: [], invuln: 0, power: 0, tentacle: null, tStreak: 0, clouds: [], foot: [], footPrev: [], twin: { prev: null, now: { steps: [], atk: null }, gone: false }, smoke: 0, aegis: null, reload: 0, sanct: null,
+                     cloneStone: [], kingRevive: null, cd: { hook: 0, eye: 0, burger: 0, witch: 0, trap: 0, turret: 0, mend: 0, clone: 0, shield: 0, hourglass: 0, shuriken: 0, pickaxe: 0, pistol: 0, shovel: 0, talisman: 0, grapnel: 0, miracle: 0, judgment: 0, nova: 0, stormcloud: 0, clonestar: 0, spiders: 0, sumsoldier: 0, sumarcher: 0, sumguard: 0, sumbat: 0, sumbomber: 0, sumspirit: 0, sumgolem: 0 } });
   if (isBossFloor()) S.arena = bossType();
   if (shadowFight()) setupShadow();
   else {
@@ -211,10 +211,10 @@ function newFloor() {
 
 // 새 기능이 더해지기 전에 저장된 판에는 없는 값을 채운다
 function fillDefaults(s) {
-  const base = { twin: { prev: null, now: { steps: [], atk: null }, gone: false }, herbs: [], bag: { grass: 0, flower: 0, herb: 0 }, charges: 0, invuln: 0, power: 0, tentacle: null, tStreak: 0, clouds: [], foot: [], footPrev: [],
+  const base = { twin: { prev: null, now: { steps: [], atk: null }, gone: false }, smoke: 0, aegis: null, herbs: [], bag: { grass: 0, flower: 0, herb: 0 }, charges: 0, invuln: 0, power: 0, tentacle: null, tStreak: 0, clouds: [], foot: [], footPrev: [],
                  riseUsed: false, debtUsed: false, reload: 0, sanct: null, balanceUsed: 0, rewinds: 0 };
   for (const k in base) if (s[k] === undefined) s[k] = base[k];
-  for (const k of ['shovel', 'talisman', 'grapnel', 'miracle', 'judgment', 'nova', 'stormcloud', 'clonestar', 'sumsoldier', 'sumarcher', 'sumguard', 'sumbat', 'sumbomber', 'sumspirit', 'sumgolem']) if (s.cd && s.cd[k] === undefined) s.cd[k] = 0;
+  for (const k of ['shovel', 'talisman', 'grapnel', 'miracle', 'judgment', 'nova', 'stormcloud', 'clonestar', 'spiders', 'sumsoldier', 'sumarcher', 'sumguard', 'sumbat', 'sumbomber', 'sumspirit', 'sumgolem']) if (s.cd && s.cd[k] === undefined) s.cd[k] = 0;
 }
 
 function startTurn() {
@@ -628,6 +628,10 @@ function spawn(type) {
   let spots = free.filter(i => dist(i, S.player) >= 3);
   if (!spots.length) spots = free.filter(i => dist(i, S.player) >= 2);
   if (!spots.length) return false;
+  if (type === 'quint') {
+    for (let k = 0; k < 5 && spots.length; k++) addEnemy('quint', spots.splice(rand(spots.length), 1)[0]);
+    return true;
+  }
   if (!type) {
     const pool = ['chaser', 'chaser', 'archer'];
     const count = t => S.enemies.filter(e => e.type === t).length;
@@ -638,6 +642,7 @@ function spawn(type) {
     if (S.floor >= 4 && count('slime') < 1) pool.push('slime');
     if (S.floor >= 5 && count('flamer') < 1) pool.push('flamer');
     if (S.floor >= 7 && count('mage') < 1) pool.push('mage');
+    if (S.floor >= 6 && count('bellman') < 1) pool.push('bellman');
     const local = zoneOf().enemy;
     if (local && count(local) < 1) pool.push(local);
     type = pick(pool);
@@ -1044,6 +1049,31 @@ function eatBurger() {
   say(`치즈버거로 체력 ${S.hp - before} 회복.`);
 }
 
+const canSpiders = () => able() && has('spiders') && S.cd.spiders === 0 && S.enemies.length > 0 && !S.frozen;
+function useSpiders() {
+  if (!canSpiders()) return;
+  const spots = all().filter(i => S.tiles[i] > 0 && !occupied(i) && i !== S.key && !S.warn.includes(i)).sort((a, b) => dist(a, S.player) - dist(b, S.player)).slice(0, CFG.spiders.count);
+  if (!spots.length) return;
+  S.cd.spiders = cdOf('spiders');
+  wear('spiders');
+  for (const pos of spots) S.allies.push({ id: S.nextId++, kind: 'spiderling', pos, hp: 1, maxHp: 1, turns: CFG.spiders.turns });
+  say(`거미 ${spots.length}마리가 나타났습니다. ${CFG.spiders.turns}턴 동안 싸웁니다.`);
+  emit('skill', { pos: S.player, sound: 'revive' });
+}
+function spiderAct(a) {
+  let steps = CFG.spiders.steps, hits = CFG.spiders.hits;
+  while (S.allies.includes(a) && playing()) {
+    const g = nearestFoe(a);
+    if (!g) break;
+    if (dist(a.pos, g.pos) === 1) {
+      if (hits-- <= 0) break;
+      emit('strike', { unit: a.id, from: a.pos, to: g.pos });
+      hurt(g, 1, 'spider');
+    } else if (steps-- > 0) approach(a, g.pos, true);
+    else break;
+  }
+  if (S.allies.includes(a) && --a.turns <= 0) { S.allies.splice(S.allies.indexOf(a), 1); emit('die', { pos: a.pos, kind: 'spiderling' }); }
+}
 const canGlass = () => able() && has('hourglass') && S.cd.hourglass === 0 && !S.frozen;
 function useHourglass() {
   if (!canGlass()) return;
@@ -1166,6 +1196,7 @@ function useSupply(i) {
   if (id === 'wrench') { S.notice = '수리할 장비를 고르세요.'; return; }
   if (id === 'jail' && (S.tiles[i] <= 0 || blocked(i) || !lit(i))) { S.notice = '감옥은 보이는 바닥에만 만들 수 있습니다.'; return; }
   if (id === 'slate' && (i !== S.player || S.tiles[i] <= 0)) { S.notice = '슬레이트 포션은 바닥 위의 내 칸에만 쓸 수 있습니다.'; return; }
+  if (id === 'aegis' && i === S.player) { S.notice = '방패는 막을 방향의 칸을 누릅니다.'; return; }
   if (id === 'healpotion' && i !== S.player) { S.notice = '체력 회복 물약은 내 칸을 눌러 씁니다.'; return; }
   if (id === 'healpotion' && S.hp >= S.maxHp) { S.notice = '체력이 이미 가득합니다.'; return; }
   if (id === 'warp' && stoneLocked()) { S.notice = '돌이 되어 움직일 수 없습니다.'; return; }
@@ -1211,6 +1242,17 @@ function warp(i) {
 function castSupply(id, i) {
   if (id === 'bomb') { S.bombs.push({ pos: i, fuse: 2 }); emit('place', { pos: i }); }
   else if (id === 'jail') buildJail(i);
+  else if (id === 'smoke') {
+    S.smoke = CFG.smoke.turns;
+    for (const e of S.enemies) { e.aim = null; e.charging = false; e.mark = null; }
+    say(`연막이 퍼졌습니다. ${CFG.smoke.turns}턴 동안 적이 나를 보지 못합니다.`);
+    emit('skill', { pos: S.player, sound: 'freeze' });
+  }
+  else if (id === 'aegis') {
+    S.aegis = { hp: CFG.aegis.hp, dir: [Math.sign(row(i) - row(S.player)), Math.sign(col(i) - col(S.player))] };
+    say(`방패를 들었습니다. ${DIR_NAMES[S.aegis.dir.join()] ?? ''}쪽을 막습니다. (체력 ${CFG.aegis.hp})`);
+    emit('skill', { pos: S.player, sound: 'parry' });
+  }
   else if (id === 'healpotion') { heal(CFG.potion.heal); say(`체력을 ${CFG.potion.heal} 회복했습니다.`); emit('skill', { pos: S.player }); }
   else if (id === 'slate') {
     S.slate = { turns: CFG.slate.turns, hp: CFG.slate.hp };
@@ -2075,11 +2117,9 @@ function twinAct(a) {
 function wakeTentacle() {
   if (!has('tentacle') && !innate('tentacle')) return;
   if (S.tentacle || S.tStreak < CFG.tentacle.streak || S.tutorial) return;
-  const spots = all().filter(i => S.tiles[i] > 0 && !occupied(i) && i !== S.player && !S.warn.includes(i) && dist(i, S.player) <= 2);
-  if (!spots.length) return;
-  S.tentacle = { pos: pick(spots) };
-  say('촉수가 깨어났습니다. 이제 혼자 싸웁니다.');
-  emit('spawn', { pos: S.tentacle.pos });
+  S.tentacle = { pos: S.player };
+  say('촉수가 몸에서 뻗어 나왔습니다. 이제 내 곁에서 싸웁니다.');
+  emit('skill', { pos: S.player, sound: 'revive' });
 }
 // 한 칸에서 칠 수 있는 것: 이웃(사선 포함)은 물어뜯고, 직선과 사선의 먼 적은 촉수를 날린다
 function tentacleOptions(at) {
@@ -2096,28 +2136,19 @@ function tentacleOptions(at) {
   }
   return out;
 }
+// 촉수는 내 몸에서 나온다. 내 칸에서 턴마다 서로 다른 적 둘까지 친다
 function tentacleAct() {
   const t = S.tentacle;
   if (!t || !foes().length) return;
-  const T = CFG.tentacle;
-  const spots = [t.pos, ...all().filter(i => i !== t.pos && S.tiles[i] > 0 && !occupied(i) && i !== S.player && !S.warn.includes(i) && dist(i, t.pos) <= T.move)];
-  let best = null;
-  for (const at of spots) {
-    for (const o of tentacleOptions(at)) {
-      const score = (o.e.hp <= o.dmg ? 20 : 0) + Math.min(o.dmg, o.e.hp) * 2 + (isBoss(o.e) ? -1 : 0) - dist(at, t.pos) * 0.1;
-      if (!best || score > best.score) best = { at, o, score };
-    }
+  t.pos = S.player;
+  const picks = tentacleOptions(S.player).map(o => ({ o, score: (o.e.hp <= o.dmg ? 20 : 0) + Math.min(o.dmg, o.e.hp) * 2 + (isBoss(o.e) ? -1 : 0) }))
+    .sort((x, y) => y.score - x.score).slice(0, CFG.tentacle.arms);
+  for (const { o } of picks) {
+    if (!S.enemies.includes(o.e) || !playing()) continue;
+    emit('tentacle', { from: S.player, to: o.e.pos, bite: o.bite });
+    beat++;
+    hurt(o.e, o.dmg, 'tentacle');
   }
-  if (!best) {
-    const goal = foes().reduce((m, e) => dist(t.pos, e.pos) < dist(t.pos, m.pos) ? e : m);
-    const step = spots.reduce((m, i) => dist(i, goal.pos) < dist(m, goal.pos) ? i : m, t.pos);
-    t.pos = step;
-    return;
-  }
-  t.pos = best.at;
-  emit('tentacle', { from: best.at, to: best.o.e.pos, bite: best.o.bite });
-  beat++;
-  hurt(best.o.e, best.o.dmg, 'tentacle');
 }
 
 // ── 먹구름 ──
@@ -2554,6 +2585,10 @@ function kill(e, cause) {
   if (isElite(e)) { S.eliteBonus = (S.eliteBonus || 0) + 1; say('엘리트 처치! 유물 보상이 한 번 더 나옵니다.'); }
   if (e.type === 'shadow') {
     Object.assign(S, { hasKey: true, orbs: [], pillars: [], beam: null });
+  } else if (e.type === 'quint' && S.enemies.some(o => o.type === 'quint')) {
+    const left = S.enemies.filter(o => o.type === 'quint').length;
+    say(`형제가 쓰러졌습니다. 남은 ${left}명이 더 강해집니다. (피해 +${5 - left})`);
+    emit('skill', { pos: e.pos, sound: 'revive' });
   } else if (isBoss(e)) {
     if (e.type === 'spider') S.webs = [];
     if (!S.hasKey) {
@@ -2563,6 +2598,20 @@ function kill(e, cause) {
   } else if (['weapon', 'zombie', 'skeleton', 'supply', 'trap', 'side', 'turret', 'clone', 'barrel', 'doll'].includes(cause) &&
              (attacker ? gearHas(attacker, 'necro') : has('necro'))) S.corpses.push({ pos: e.pos, own: !attacker });
   if (JOBS[S.job].chests && playing() && !S.tutorial) leaveChest(e.pos);
+  if (!spiderLock && (cause === 'weapon' || cause === 'side') && playing() && S.allies.some(a => a.kind === 'spiderling')) spiderPounce(e.pos);
+}
+let spiderLock = false;
+function spiderPounce(from) {
+  spiderLock = true;
+  const prey = S.enemies.filter(o => o.type !== 'umbra' && o.type !== 'fragment').sort((a, b) => dist(a.pos, from) - dist(b.pos, from)).slice(0, CFG.spiders.bonus);
+  const web = S.allies.find(a => a.kind === 'spiderling');
+  for (const o of prey) {
+    if (!S.enemies.includes(o) || !playing()) continue;
+    beat++;
+    emit('strike', { unit: web.id, from: web.pos, to: o.pos });
+    hurt(o, isBig(o) ? CFG.spiders.bossDmg : 99, 'spider');
+  }
+  spiderLock = false;
 }
 
 function defeat(why) {
@@ -2576,12 +2625,27 @@ function defeat(why) {
 let striker = null;
 
 // direct는 패리할 수 없는 피해 (불, 폭발)
+const sideOf = pos => [Math.sign(row(pos) - row(S.player)), Math.sign(col(pos) - col(S.player))].join();
+function aimAegis(i) {
+  S.mode = null;
+  if (!S.aegis || i === S.player) return;
+  S.aegis.dir = [Math.sign(row(i) - row(S.player)), Math.sign(col(i) - col(S.player))];
+  say(`방패를 ${DIR_NAMES[S.aegis.dir.join()] ?? ''}쪽으로 돌렸습니다.`);
+}
+const toggleAim = () => { if (S.aegis && able()) S.mode = S.mode?.type === 'aim' ? null : { type: 'aim' }; };
 function damagePlayer(n, why, direct) {
   if (!playing()) return;
   if (striker && !direct) striker.grudge = true; // 복수의 대상
   if (S.invuln > 0) { say(`${why} (무적)`); emit('parry', { pos: S.player }); return; }
   if (S.guard && !direct) { S.guard = false; say('방패로 패리했습니다.'); emit('parry', { pos: S.player }); return; }
   n = Math.max(1, n + (curse().hurt || 0) - buffed('guard') - (inSanct(S.player) ? CFG.messiah.sanctuary.cut : 0)) * (has('bloodsword') && !innate('bloodsword') ? CFG.bloodHurt : 1); // 암살자의 피 섞인 검은 대가가 없다
+  if (S.aegis && !direct && blockFrom && sideOf(blockFrom.pos) === S.aegis.dir.join()) {
+    S.aegis.hp -= n;
+    emit('parry', { pos: S.player });
+    say(`${why} (방패가 막았습니다${S.aegis.hp > 0 ? `, 방패 ${S.aegis.hp}` : ''})`);
+    if (S.aegis.hp <= 0) { S.aegis = null; say('방패가 부서졌습니다.'); }
+    return;
+  }
   // 돌의 추가 체력이 먼저 깎인다
   const shell = Math.min(S.slate?.hp || 0, n);
   if (shell) {
@@ -2608,11 +2672,11 @@ function damagePlayer(n, why, direct) {
   if (S.hp === 0 && !lastChance(false)) defeat(why);
 }
 
-const allyName = a => a.kind === 'minion' ? SUMMONS[a.form].name : a.kind === 'twin' ? '그림자 쌍둥이' : ALLY_NAMES[a.kind];
+const allyName = a => a.kind === 'spiderling' ? '거미' : a.kind === 'minion' ? SUMMONS[a.form].name : a.kind === 'twin' ? '그림자 쌍둥이' : ALLY_NAMES[a.kind];
 const ALLY_NAMES = { zombie: '좀비', turret: '터렛', clone: '분신', barricade: '바리케이드', skeleton: '해골 병사', larry: '래리', king: '해골왕' };
 // direct는 방패로 막을 수 없는 피해
 function damageAlly(a, n, direct) {
-  if (!S.allies.includes(a)) return;
+  if (!S.allies.includes(a) || a.kind === 'spiderling') return;
   if (!direct && gearHas(a, 'shield') && !a.guard) { a.guard = CFG.cloneGuardGap; emit('parry', { pos: a.pos }); return; }
   a.hp -= n;
   emit('hit', { pos: a.pos, n, ally: true });
@@ -2626,7 +2690,7 @@ function damageAlly(a, n, direct) {
 }
 // 아군의 발밑이 무너졌을 때
 function allyFall(a) {
-  if (a.kind === 'larry' || a.form === 'bat' || gearHas(a, 'wings')) return;
+  if (a.kind === 'larry' || a.kind === 'spiderling' || a.form === 'bat' || gearHas(a, 'wings')) return;
   if (gearHas(a, 'stone') && !S.cloneStone[a.n]) {
     const spots = all().filter(i => S.tiles[i] > 0 && !occupied(i));
     if (spots.length) {
@@ -2799,10 +2863,12 @@ function targetOf(e) {
 
 function enemyHit(pos, n, why, from) {
   const friend = allyAt(pos);
+  n += from?.atkUp || 0;
   if (from) { emit('strike', { unit: from.id, from: from.pos, to: pos }); }
   if (friend) damageAlly(friend, n);
-  else if (pos === S.player) damagePlayer(n, why);
+  else if (pos === S.player) { blockFrom = from || null; damagePlayer(n, why); blockFrom = null; }
 }
+let blockFrom = null;
 
 function moveArcher(e, goal) {
   if (e.rooted > 0) return;
@@ -3028,7 +3094,42 @@ const bite = (e, why) => {
   else approach(e, goal);
 };
 
+// 연막 속에서는 아무 데나 어슬렁거린다
+function wander(e) {
+  if (e.rooted > 0) return;
+  const to = neighbors(e.pos).filter(j => S.tiles[j] > 0 && !occupied(j) && !deadly(e, j) && j !== S.key);
+  if (to.length) moveUnit(e, pick(to));
+}
 const ACT = {
+  bellman(e) {
+    if (dist(e.pos, S.player) <= 2) flee(e);
+    if (!S.enemies.includes(e)) return;
+    const mates = S.enemies.filter(o => o !== e && dist(o.pos, e.pos) <= CFG.bell.range);
+    const song = (e.song = ((e.song ?? rand(3)) + 1 + rand(2)) % 3); // 지난 턴과 다른 연주
+    if (song === 0) {
+      say('종지기가 나팔을 불었습니다. 주변 적이 빨라집니다.');
+      mates.forEach(o => { o.haste = 1; });
+    } else if (song === 1) {
+      say('종지기가 드럼을 쳤습니다. 주변 적이 힘을 얻습니다.');
+      for (const o of mates) {
+        if (o.hp >= o.maxHp) { o.maxHp++; o.hp++; } else o.hp = Math.min(o.maxHp, o.hp + CFG.bell.heal);
+        emit('mend', { pos: o.pos, n: CFG.bell.heal });
+      }
+    } else {
+      say('종지기가 기타를 쳤습니다. 주변 적의 공격력이 오릅니다.');
+      mates.forEach(o => { o.atkUp = CFG.bell.atkUp; o.atkTurns = CFG.bell.atkTurns; });
+    }
+    emit('skill', { pos: e.pos, sound: 'revive' });
+  },
+  quint(e) {
+    const d = 5 - S.enemies.filter(o => o.type === 'quint').length;
+    for (let k = 0; k < 1 + (d >= 2 ? 1 : 0) + (d >= 4 ? 1 : 0); k++) {
+      const goal = targetOf(e);
+      if (dist(e.pos, goal) === 1) { e.face = towards(e.pos, goal); enemyHit(goal, TYPES.quint.atk + d, '다섯 형제에게 맞았습니다.', e); return; }
+      approach(e, goal);
+      if (!S.enemies.includes(e)) return;
+    }
+  },
   rift(e) {
     const goal = targetOf(e);
     if (dist(e.pos, goal) === 1) { e.face = towards(e.pos, goal); enemyHit(goal, TYPES.rift.atk, '균열 거인에게 맞았습니다.', e); return; }
@@ -3289,7 +3390,7 @@ const ACT = {
       e.timer = 0;
       emit('snipe', { from: e.pos, to: center, cells });
       beat++;
-      if (cells.includes(S.player)) damagePlayer(atk, '저격당했습니다.');
+      if (cells.includes(S.player)) { blockFrom = e; damagePlayer(atk, '저격당했습니다.'); blockFrom = null; }
       else if (allyAt(center)) damageAlly(allyAt(center), atk);
       return;
     }
@@ -3468,6 +3569,7 @@ function allyAct(a) {
   if (a.kind === 'clone') { cloneAct(a); return; }
   if (a.kind === 'barricade') return;
   if (a.kind === 'minion') { minionAct(a); return; }
+  if (a.kind === 'spiderling') { spiderAct(a); return; }
   if (a.kind === 'twin') { twinAct(a); return; }
   if (a.kind === 'larry') { larryAct(a); return; }
   if (a.kind === 'king') { kingAct(a); return; }
@@ -3579,7 +3681,13 @@ function endTurn() {
       if (!playing()) return;
       const mark = FX.length, rooted = e.rooted > 0; // 이번 차례에 새로 걸린 덫은 아직 세지 않는다
       striker = e;
-      if (S.enemies.includes(e) && !jailed(e)) ACT[e.type](e);
+      if (S.enemies.includes(e) && !jailed(e)) {
+        if (S.smoke > 0) wander(e);
+        else {
+          ACT[e.type](e);
+          if (e.haste > 0 && S.enemies.includes(e) && !isBoss(e)) { e.haste--; ACT[e.type](e); }
+        }
+      }
       striker = null;
       if (rooted && e.rooted > 0) e.rooted--;
       nextBeat(mark);
@@ -3590,6 +3698,8 @@ function endTurn() {
   }
   S.guard = false;
   S.frozen = false;
+  if (S.smoke > 0) S.smoke--;
+  for (const e of S.enemies) if (e.atkTurns > 0 && --e.atkTurns === 0) e.atkUp = 0;
   if (!playing()) return;
   beat++;
   runBelts();

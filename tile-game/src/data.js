@@ -19,14 +19,16 @@ const CFG = {
   messiah: { miracle: { heal: 5, cd: 4 }, judgment: { dmg: 5, cd: 3 }, sanctuary: { turns: 3, cd: 5, cut: 1 }, nova: { dmg: 3, cd: 3 } },
   alchemist: { herbMax: 5, bagMax: 9, juice: [30, 60], salveSpare: 20, grand: { gear: 50, dark: 30, charges: 20 }, grandCharges: 2,
                shield: { hp: 5, turns: 3 }, power: { atk: 3, turns: 3 }, stun: { turns: 3, range: 6 } },
-  tentacle: { streak: 3, lash: 4, bite: 6, range: 4, move: 2 },
+  tentacle: { streak: 3, lash: 4, bite: 6, range: 4, arms: 2 },
+  smoke: { turns: 2 }, aegis: { hp: 4 }, bell: { range: 3, heal: 5, atkTurns: 3, atkUp: 1 },
+  spiders: { count: 8, turns: 3, steps: 4, hits: 8, bonus: 2, bossDmg: 3 }, quintFloors: [35, 45],
   summoner: { max: 10 }, twin: { hp: 3, hurt: 2 }, potion: { heal: 4 },
   trapRange: 2, trapMax: 2, trapDamage: 3, trapTurns: 5,
   healAmount: 1, healRange: 2, sniperKeep: 4,
   webCount: 3, webMax: 8, webBurnDamage: 4, chargeFallDamage: 6,
   zombieHp: 6, zombieAtk: 1, maxZombies: 2,
   // 눌러 쓰는 장비는 모두 3턴마다 쓴다 (보조 무기는 SIDEARMS의 cooldown)
-  cooldown: { hook: 3, eye: 3, burger: 3, witch: 3, trap: 3, shovel: 3, turret: 3, clone: 3, shield: 3, hourglass: 3 },
+  cooldown: { hook: 3, eye: 3, burger: 3, witch: 3, trap: 3, shovel: 3, turret: 3, clone: 3, shield: 3, hourglass: 3, spiders: 3 },
   // 내구도: 웨이브가 시작될 때 가득 찬다. 장비가 일할 때마다 1씩 닳는다
   durability: { weapon: 10, side: 8, relic: 6, passive: 15 },
   wrench: { turns: 2, amount: 5 }, jail: { turns: 2 }, slate: { turns: 4, hp: 10 },
@@ -123,9 +125,12 @@ const TYPES = {
   doll:     { name:'저주 인형',     hp:4, hpGrow:1, atk:2, desc:'때리면 나도 피해 2를 받습니다. 때릴 때마다 1/3 확률로 다른 적 하나가 피해 4를 받습니다.' },
   mole:     { name:'두더지',       hp:3, hpGrow:1, atk:3, desc:'땅속에 숨었다가 예고한 칸에서 타일을 부수며 튀어나옵니다. 땅속에서는 맞지 않습니다.' },
   soldier:  { name:'그림자 병사',   hp:4, hpGrow:1, atk:6, desc:'2턴마다 분열 개체를 만듭니다. 본체가 쓰러지면 분열 개체도 모두 사라집니다.' },
+  bellman:  { name:'종지기',       hp:3, hpGrow:1, atk:0, desc:'거리를 벌립니다. 매 턴 다른 연주를 합니다. 나팔은 3칸 안의 적을 빠르게, 드럼은 체력 5 회복, 기타는 3턴 동안 공격력 +1.' },
+  quint:    { name:'다섯 형제',     boss:true, hp:30, hpGrow:0, atk:3, desc:'다섯이 함께 나옵니다. 각자 체력 30. 한 명이 쓰러질 때마다 남은 형제의 피해가 1 늘고, 둘이 쓰러지면 두 칸씩 움직입니다. 모두 쓰러뜨려야 열쇠가 나옵니다.' },
   umbra:    { name:'분열 개체',     hp:1, hpGrow:0, atk:1, desc:'그림자 병사에게서 갈라져 나왔습니다. 쓰러뜨려도 처치로 세지 않습니다.' }
 };
 
+const DIR_NAMES = { '-1,0':'위', '1,0':'아래', '0,-1':'왼쪽', '0,1':'오른쪽', '-1,1':'오른쪽 위', '1,1':'오른쪽 아래', '-1,-1':'왼쪽 위', '1,-1':'왼쪽 아래' };
 // 보스가 나오는 순서
 const BOSSES = ['golem', 'spider', 'knight', 'bomber', 'shadow'];
 // 엘리트가 나오는 순서
@@ -225,8 +230,9 @@ const ITEMS = {
   hourglass: { type:'relic', icon:'hourglass', name:'시간의 모래시계', desc:'이어지는 적 차례를 건너뜁니다. 쿨타임 3턴.' },
   shovel:    { type:'relic', icon:'shovel', name:'도굴꾼의 삽', desc:'2칸 안의 빈 바닥을 파서 보급품이나 ZIX$를 얻습니다. 판 칸은 구멍이 됩니다. 쿨타임 3턴.' },
   rewind:    { type:'relic', icon:'rewind', name:'되감기 시계', desc:'쓰면 3턴 전의 상태로 돌아갑니다. 그 사이 얻은 ZIX$와 Dark ZIX$는 가져옵니다. 판당 1번.' },
+  spiders:   { type:'relic', icon:'spiderling', name:'거미', desc:'쓰면 거미 8마리가 나타나 3턴 동안 싸웁니다. 체력이 없고 아주 빠르며 한 턴에 몇 번이든 공격합니다. 내가 적을 쓰러뜨리면 거미가 다른 적 둘을 더 쓰러뜨립니다(보스는 피해 3). 쿨타임 3턴.' },
   shadowtwin: { type:'relic', icon:'shadowtwin', name:'그림자 쌍둥이', desc:'웨이브마다 그림자 쌍둥이가 곁에 나타납니다. 쌍둥이는 내가 지난 턴에 한 행동(걸음과 공격)을 한 턴 늦게 그대로 따라 합니다. 공격 피해는 절반(올림). 체력 3. 쌍둥이가 움직일 때마다 내구도가 닳습니다.' },
-  tentacle:  { type:'relic', icon:'tentacle', name:'촉수', desc:'내구도가 없습니다. 3턴 연속으로 매 턴 적을 처치하면 검은 촉수가 깨어나 그 웨이브 동안 혼자 움직입니다. 사선과 직선으로 촉수를 날려 때리고, 가까이 있는 적은 입을 벌려 물어뜯습니다.' },
+  tentacle:  { type:'relic', icon:'tentacle', name:'촉수', desc:'내구도가 없습니다. 3턴 연속으로 매 턴 적을 처치하면 내 몸에서 검은 촉수가 뻗어 나와 그 웨이브 동안 곁에서 돕습니다. 턴이 끝날 때 직선과 사선 4칸 안의 적 둘까지 촉수로 때리고(피해 4), 바로 옆의 적은 입을 벌려 물어뜯습니다(피해 6).' },
   wings:     { type:'relic', icon:'wings', name:'날개',            desc:'주사위 없이 매 턴 최대 5칸을 날고 구멍을 무시합니다. 장착한 동안 무기 공격 불가.' },
   stone:     { type:'relic', icon:'stone',  name:'부유석',          desc:'웨이브당 1회, 발밑이 무너지면 가까운 바닥으로 올라옵니다.' },
   trap:      { type:'relic', icon:'trap',   name:'덫',              desc:'2칸 안의 빈 바닥에 설치합니다. 밟은 적은 피해 3을 입고 5턴 동안 못 움직입니다. 최대 2개, 쿨타임 3턴.' },
@@ -301,6 +307,8 @@ const SUPPLIES = {
   skeleton:  { icon:'skeleton', name:'해골 병사', price:100, desc:'3x3에 해골 병사 9명이 떨어져 싸웁니다. 체력 1, 피해 1. 자리가 모자라면 가까운 칸에 섭니다.' },
   jail:      { icon:'jail',     name:'감옥',          price:70, desc:'바닥 한 칸에 2턴 동안 감옥을 만듭니다. 갇힌 적은 움직이지도 공격하지도 못합니다. 감옥 칸은 무너지지 않습니다. 보스는 가둘 수 없습니다.' },
   slate:     { icon:'slate',    name:'슬레이트 포션', price:80, desc:'내 칸에 씁니다. 4턴 동안 돌이 되어 추가 체력 10을 얻고, 2턴에 한 번만 움직입니다.' },
+  smoke:      { icon:'smoke', name:'연막탄', price:60, desc:'아무 칸이나 누르세요. 2턴 동안 모든 적이 나를 보지 못해 공격하지 않고 어슬렁거립니다. 준비한 공격도 사라집니다.' },
+  aegis:      { icon:'aegis', name:'방패', price:70, desc:'누른 쪽을 막는 방패를 듭니다(체력 4). 공격이 오는 방향과 방패의 방향이 같을 때만 막습니다. 방향은 턴을 쓰지 않고 바꿀 수 있습니다.' },
   healpotion: { icon:'healpotion', name:'체력 회복 물약', price:40, desc:'내 칸에 씁니다. 체력 4를 회복합니다.' },
   wrench:    { icon:'wrench',   name:'렌치',          price:60, desc:'장비 하나를 고쳐 내구도 5를 회복합니다. 2턴이 걸리고 그동안 그 장비는 쓸 수 없습니다.' }
 };

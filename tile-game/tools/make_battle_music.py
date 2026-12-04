@@ -2,11 +2,12 @@
 """전투곡 세 곡: 엘리트전, 일반 보스곡, 후반부 곡. 모두 8비트 음색, 32마디를 반복한다.
 
 python3 tools/make_battle_music.py          세 곡 모두
-python3 tools/make_battle_music.py elite    한 곡만 (elite, boss, late)
+python3 tools/make_battle_music.py elite    한 곡만 (elite, boss, late, ready)
 
   elite  "7109jun - Elite Hunt"   140BPM, A단조(프리지안 느낌), 쫓기는 8분음표 베이스
   boss   "7109jun - Boss fight"   130BPM, E단조, 묵직한 하프타임 킥과 갤럽
   late   "7109jun - Last Shadows" 132BPM, D단조(b2), 본곡을 어둡게 변주, 4분 킥과 떨리는 아르페지오
+  ready  "7109jun - combat ready" 120BPM, C단조, 장비를 살피는 동안 나오는 곡. 행진하는 스네어와 또렷한 아르페지오
 
 MP3는 본곡처럼 앞뒤에 HEAD초씩 곡의 끝과 처음을 덧붙이고, 게임은 그 안쪽만 반복한다.
 용량 때문에 96kbps로 만든다. 악기의 바탕은 make_music.py의 것을 쓴다. numpy, scipy, ffmpeg가 필요하다.
@@ -329,6 +330,69 @@ def compose_late():
             riser(bar - 3, 4, 0.9)
 
 
+# ───── 4. 장비 곡 "combat ready": C단조, 120BPM ─────
+READY_CHORDS = [('Cm', 36, (51, 55, 60)), ('Ab', 32, (51, 56, 60)), ('Eb', 39, (51, 55, 58)), ('Bb', 34, (50, 53, 58))]
+READY_ALT = [('Cm', 36, (51, 55, 60)), ('Fm', 29, (53, 56, 60)), ('Gm', 31, (55, 58, 62)), ('G', 31, (55, 59, 62))]
+READY_THEME = [
+    [(0, 2, 72), (2, 2, 75), (4, 4, 79), (8, 2, 77), (10, 2, 75), (12, 4, 72)],
+    [(0, 2, 72), (2, 2, 75), (4, 4, 80), (8, 2, 79), (10, 2, 75), (12, 4, 72)],
+    [(0, 2, 70), (2, 2, 74), (4, 4, 79), (8, 2, 77), (10, 2, 74), (12, 4, 70)],
+    [(0, 4, 74), (4, 2, 72), (6, 2, 70), (8, 4, 74), (12, 4, 77)],
+]
+
+
+def compose_ready(bar_range=range(BARS)):
+    for bar in bar_range:
+        sec, k = divmod(bar, 4)              # 0 도입(행진 스네어), 1~2 주제, 3 브레이크, 4~5 주제(화음), 6 절정, 7 마무리
+        prog = READY_ALT if sec in (3, 7) else READY_CHORDS
+        name, root, chord = prog[k]
+        busy = sec in (1, 2, 4, 5, 6)
+        # 베이스: 8분음표 근음, 절정에서는 옥타브 도약
+        for s in range(0, 16, 2):
+            if sec in (0, 3) and s % 4:
+                continue
+            bass(bar, s, 2, root + (12 if sec >= 4 and s in (6, 14) else 0), 0.85 if s % 4 == 0 else 0.55, 950)
+        # 드럼
+        if busy or sec == 7:
+            for s in (0, 8):
+                kick(bar, s, 1.0)
+            if sec >= 4:
+                kick(bar, 6, 0.6)
+                kick(bar, 14, 0.7)
+            for s in (4, 12):
+                snare(bar, s, 0.85)
+            for s in range(0, 16, 2):
+                hat(bar, s, 0.6 if s % 4 == 0 else 0.35, open_=(s == 14 and k % 2 == 1))
+        elif sec == 0:                       # 행진하는 스네어
+            for s in (0, 3, 4, 8, 10, 12, 14):
+                snare(bar, s, 0.45 if s % 4 else 0.6)
+            kick(bar, 0, 0.8)
+            kick(bar, 8, 0.7)
+        elif sec == 3:                       # 브레이크: 톰만
+            for s, midi in ((0, 50), (6, 48), (8, 50), (14, 53)):
+                tom(bar, s, midi, 0.8, -0.3 + 0.1 * s % 0.6)
+        # 주제
+        if busy:
+            for s, length, midi in READY_THEME[k]:
+                lead(bar, s, length, midi, 1.0, 0.25 if sec < 4 else 0.125, cutoff=4200)
+                if sec >= 4:
+                    lead(bar, s, length, midi - 4 if name not in ('Cm', 'G') else midi - 3, 0.6, 0.5, 'harmony', 0.4)
+        # 아르페지오: 또렷한 위로 솟는 모양
+        if sec in (0, 3, 7) or sec >= 2:
+            tones = list(chord) + [chord[0] + 12]
+            for i in range(16):
+                tone = tones[[0, 1, 2, 3, 2, 1, 2, 1][i % 8]] + 12
+                arp(bar, i, tone, 0.6 if i % 4 == 0 else 0.34, 0.5 if i % 2 else -0.5, 1.2)
+        if sec in (0, 3, 7):
+            pad(bar, 1, chord, 0.8)
+        if k == 0 and sec > 0:
+            crash(bar, 0.8)
+        if k == 3 and sec in (2, 5, 6):
+            fill(bar, (65, 63, 60, 58))
+        if sec == 3 and k == 3:
+            riser(bar - 3, 4, 0.9)
+
+
 TRACKS = {
     'elite': dict(file='elite-hunt', title='Elite Hunt', bpm=140, seed=11, compose=compose_elite,
                   levels={'lead': 0.34, 'harmony': 0.22, 'arp': 0.30, 'pad': 0.22, 'bass': 0.46, 'kick': 0.50, 'drum': 0.48, 'fx': 0.30},
@@ -339,6 +403,9 @@ TRACKS = {
     'late': dict(file='last-shadows', title='Last Shadows', bpm=132, seed=13, compose=compose_late,
                  levels={'lead': 0.34, 'harmony': 0.20, 'arp': 0.34, 'pad': 0.34, 'bass': 0.44, 'kick': 0.50, 'drum': 0.44, 'fx': 0.30},
                  echo={'lead': (3, 0.26), 'harmony': (3, 0.22)}, duck=0.3, drive=0.9),
+    'ready': dict(file='combat-ready', title='combat ready', bpm=120, seed=14, compose=compose_ready,
+                  levels={'lead': 0.34, 'harmony': 0.20, 'arp': 0.30, 'pad': 0.26, 'bass': 0.46, 'kick': 0.50, 'drum': 0.44, 'fx': 0.28},
+                  echo={'lead': (3, 0.24), 'harmony': (3, 0.2)}, duck=0.28, drive=0.88),
 }
 
 if __name__ == '__main__':

@@ -193,6 +193,13 @@ Object.assign(ART, {
   lastshot:   ['.....kkk....','...kkrrrkk..','..krrwwwrrk.','.krwwkkkwwrk','.krwk...kwrk','.krwk.r.kwrk','.krwk...kwrk','.krwwkkkwwrk','..krrwwwrrk.','...kkrrrkk..','.....kkk....','............'],
   shadowtwin: ['..kkk..kkk..','.kdddk.kpppk','.kdkdk.kpkpk','.kdddk.kpppk','..kkk..kkk..','.kdddkkpppk.','kdddddkppppk','kdkddkkpkppk','.kdddk.kppk.','.kd.dk.kp.pk','.kk.kk.kk.kk','............']
 });
+Object.assign(ART, {
+  spiderling: ['............','k..........k','.k...kk...k.','..k.kkkk.k..','...kkrkrkk..','.kkkkkkkkkk.','..k.kkkk.k..','.k...kk...k.','k..........k','............','............','............'],
+  smoke:      ['............','...kkk......','..kwwwk.kk..','.kwwwwwkwwk.','kwwwwwwwwwwk','kwwwwwwwwwwk','.kwwwwwwwwk.','..kkwwwwkk..','....kkkk....','............','............','............'],
+  aegis:      ['............','.kkkkkkkkkk.','.kbbbbbbbbk.','.kbwwwwwwbk.','.kbwbbbbwbk.','.kbwbbbbwbk.','.kbwwwwwwbk.','..kbbbbbbk..','...kbbbbk...','....kbbk....','.....kk.....','............'],
+  bellman:    ['.....yy.....','....kyyk....','...kyyyyk...','..kyyyyyyk..','..kyyyyyyk..','.kyyyyyyyyk.','.kyyyyyyyyk.','kkkkkkkkkkkk','....kkkk....','....kyyk....','.....kk.....','............'],
+  quint:      ['...kkkkkkk..','..kddddddkk.','.kddrddrddk.','.kddddddddk.','.kddkkkkddk.','..kddddddk..','.krrrrrrrrk.','kdrrrrrrrrdk','kd.krrrrk.dk','...kdkkdk...','...kdk.kdk..','..kkk...kkk.']
+});
 ART.clone = ART.player.map(line => line.replace(/b/g, 'p').replace(/n/g, 'd'));
 ART.darkcoin = ART.coin.map(line => line.replace(/y/g, 'p').replace(/o/g, 'n').replace(/w/g, 'g'));
 
