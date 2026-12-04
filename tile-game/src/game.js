@@ -187,8 +187,8 @@ function newFloor() {
                      wear: {}, repairs: [], jails: [], slate: null, winged: false, bloody: false, usedNow: [], hitWave: false, chests: [], chestCount: 0, buffs: {}, over: 0, drain: 0, eliteBonus: 0, bonusRound: false });
   Object.assign(S, { phase: 'play', tiles: Array(CELLS).fill(2), fire: Array(CELLS).fill(0), player: 45,
                      enemies: [], allies: [], corpses: [], bombs: [], returns: [], drops: [], traps: [], webs: [],
-                     kills: 0, hasKey: false, key: null, turn: 1, warn: [], witch: 0, frozen: false, stoneUsed: false, balanceUsed: 0, riseUsed: false, debtUsed: false, herbs: [], invuln: 0, power: 0, tentacle: null, tStreak: 0, clouds: [], foot: [], footPrev: [], reload: 0, sanct: null,
-                     cloneStone: [], kingRevive: null, cd: { hook: 0, eye: 0, burger: 0, witch: 0, trap: 0, turret: 0, mend: 0, clone: 0, shield: 0, hourglass: 0, shuriken: 0, pickaxe: 0, pistol: 0, shovel: 0, talisman: 0, grapnel: 0, miracle: 0, judgment: 0, nova: 0, stormcloud: 0 } });
+                     kills: 0, hasKey: false, key: null, turn: 1, warn: [], witch: 0, frozen: false, stoneUsed: false, balanceUsed: 0, riseUsed: false, debtUsed: false, herbs: [], invuln: 0, power: 0, tentacle: null, tStreak: 0, clouds: [], foot: [], footPrev: [], twin: { prev: null, now: { steps: [], atk: null }, gone: false }, reload: 0, sanct: null,
+                     cloneStone: [], kingRevive: null, cd: { hook: 0, eye: 0, burger: 0, witch: 0, trap: 0, turret: 0, mend: 0, clone: 0, shield: 0, hourglass: 0, shuriken: 0, pickaxe: 0, pistol: 0, shovel: 0, talisman: 0, grapnel: 0, miracle: 0, judgment: 0, nova: 0, stormcloud: 0, clonestar: 0, sumsoldier: 0, sumarcher: 0, sumguard: 0, sumbat: 0, sumbomber: 0, sumspirit: 0, sumgolem: 0 } });
   if (isBossFloor()) S.arena = bossType();
   if (shadowFight()) setupShadow();
   else {
@@ -211,10 +211,10 @@ function newFloor() {
 
 // 새 기능이 더해지기 전에 저장된 판에는 없는 값을 채운다
 function fillDefaults(s) {
-  const base = { herbs: [], bag: { grass: 0, flower: 0, herb: 0 }, charges: 0, invuln: 0, power: 0, tentacle: null, tStreak: 0, clouds: [], foot: [], footPrev: [],
+  const base = { twin: { prev: null, now: { steps: [], atk: null }, gone: false }, herbs: [], bag: { grass: 0, flower: 0, herb: 0 }, charges: 0, invuln: 0, power: 0, tentacle: null, tStreak: 0, clouds: [], foot: [], footPrev: [],
                  riseUsed: false, debtUsed: false, reload: 0, sanct: null, balanceUsed: 0, rewinds: 0 };
   for (const k in base) if (s[k] === undefined) s[k] = base[k];
-  for (const k of ['shovel', 'talisman', 'grapnel', 'miracle', 'judgment', 'nova', 'stormcloud']) if (s.cd && s.cd[k] === undefined) s.cd[k] = 0;
+  for (const k of ['shovel', 'talisman', 'grapnel', 'miracle', 'judgment', 'nova', 'stormcloud', 'clonestar', 'sumsoldier', 'sumarcher', 'sumguard', 'sumbat', 'sumbomber', 'sumspirit', 'sumgolem']) if (s.cd && s.cd[k] === undefined) s.cd[k] = 0;
 }
 
 function startTurn() {
@@ -238,6 +238,7 @@ function startTurn() {
   tickCurse();
   S.foot = [S.player];
   wakeTentacle();
+  spawnTwin();
   growHerbs();
   Object.assign(S, { dice: [], chosen: null, steps: 0, rolled: false, bonus: false, bonusUsed: false,
                      picking: false, picks: [], moved: false, attacked: false, chained: false, shots: 0, volley: null, warded: false, slew: false, winged: false, bloody: false, handed: false, usedNow: [], turnKills: S.kills, over: 0,
@@ -960,6 +961,7 @@ function step(i) {
   // 날개는 턴에 한 번, 장대는 뛰어넘을 때마다 닳는다
   if (flying()) { if (!S.winged && usable('wings')) { S.winged = true; wear('wings'); } }
   else if (dist(from, i) > 1) wear('pole');
+  if (S.twin) S.twin.now.steps.push([row(i) - row(from), col(i) - col(from)]);
   S.player = i;
   S.steps--;
   S.moved = true;
@@ -1164,6 +1166,8 @@ function useSupply(i) {
   if (id === 'wrench') { S.notice = '수리할 장비를 고르세요.'; return; }
   if (id === 'jail' && (S.tiles[i] <= 0 || blocked(i) || !lit(i))) { S.notice = '감옥은 보이는 바닥에만 만들 수 있습니다.'; return; }
   if (id === 'slate' && (i !== S.player || S.tiles[i] <= 0)) { S.notice = '슬레이트 포션은 바닥 위의 내 칸에만 쓸 수 있습니다.'; return; }
+  if (id === 'healpotion' && i !== S.player) { S.notice = '체력 회복 물약은 내 칸을 눌러 씁니다.'; return; }
+  if (id === 'healpotion' && S.hp >= S.maxHp) { S.notice = '체력이 이미 가득합니다.'; return; }
   if (id === 'warp' && stoneLocked()) { S.notice = '돌이 되어 움직일 수 없습니다.'; return; }
   if ((id === 'bolt' || id === 'warp') && !lit(i)) { S.notice = '어둠 속은 겨눌 수 없습니다.'; return; }
   if (id === 'bolt' && !foeAt(i) && !barrelAt(i)) { S.notice = '번개는 적이나 화약통이 있는 칸에만 쓸 수 있습니다.'; return; }
@@ -1207,6 +1211,7 @@ function warp(i) {
 function castSupply(id, i) {
   if (id === 'bomb') { S.bombs.push({ pos: i, fuse: 2 }); emit('place', { pos: i }); }
   else if (id === 'jail') buildJail(i);
+  else if (id === 'healpotion') { heal(CFG.potion.heal); say(`체력을 ${CFG.potion.heal} 회복했습니다.`); emit('skill', { pos: S.player }); }
   else if (id === 'slate') {
     S.slate = { turns: CFG.slate.turns, hp: CFG.slate.hp };
     Object.assign(S, { rolled: true, steps: 0, bonus: false, picking: false });
@@ -1315,6 +1320,8 @@ function useSide(i) {
   // 곡괭이질과 화약통은 피해를 늘릴 것이 없어 과부하를 아낀다
   const level = w.dig || w.fetch || w.cloud || barrelAt(i) ? 0 : S.over, { mult, cost } = CFG.overload[level];
   if (level && !overSide(level)) { S.notice = `과부하 ${level}단계에는 ${w.name} 내구도가 ${cost} 필요합니다.`; return; }
+  const sTwice = lastShot() && !w.dig && !w.fetch ? 2 : 1;
+  if (sTwice > 1) { wear('lastshot'); say('마지막 한 발! 공격이 두 번 들어갑니다.'); }
   S.sided = true;
   S.cd[id] = w.cooldown;
   S.mode = null;
@@ -1323,7 +1330,7 @@ function useSide(i) {
   emit('side', { id, from: S.player, to: i });
   beat++;
   if (w.cloud) {
-    S.clouds.push({ pos: i, turns: w.turns, dmg: Math.max(1, w.dmg + (curse().atk || 0) + buffed('power') + jobAtk()) });
+    S.clouds.push({ pos: i, turns: w.turns, dmg: Math.max(1, w.dmg + (curse().atk || 0) + buffed('power') + jobAtk()) * sTwice });
     say(`먹구름을 띄웠습니다. ${w.turns}턴 동안 번개가 내립니다.`);
   } else if (w.fetch) {
     const drop = S.supplies.length < supplySlots() ? dropAt(i) : null, chest = chestAt(i);
@@ -1345,12 +1352,17 @@ function useSide(i) {
   else if (w.dig) damageTile(i);
   else if (w.charm) {
     const e = enemyAt(i);
-    e.charm = { turns: w.fuse, dmg: Math.ceil(Math.max(1, w.dmg + (curse().atk || 0) + buffed('power') + jobAtk()) * mult) * avenge(e) };
+    e.charm = { turns: w.fuse, dmg: Math.ceil(Math.max(1, w.dmg + (curse().atk || 0) + buffed('power') + jobAtk()) * mult) * avenge(e) * sTwice };
     say(`${iga(TYPES[e.type].name)} 부적이 붙었습니다. ${w.fuse}턴 뒤 폭발합니다.`);
   } else {
     const e = enemyAt(i);
-    hurt(e, Math.ceil(Math.max(1, w.dmg + (curse().atk || 0) + buffed('power') + jobAtk()) * mult) * avenge(e), 'side');
+    const sd = Math.ceil(Math.max(1, w.dmg + (curse().atk || 0) + buffed('power') + jobAtk()) * mult) * avenge(e) * sTwice;
+    hurt(e, sd, 'side');
     if (e.type === 'doll') backlash(e);
+    if (w.split && playing()) {
+      const near = foes().filter(o => o !== e && lit(o.pos) && dist(o.pos, i) <= 3).sort((a, b) => dist(a.pos, i) - dist(b.pos, i)).slice(0, w.split);
+      for (const o of near) if (S.enemies.includes(o)) { beat++; emit('side', { id, from: i, to: o.pos }); hurt(o, Math.max(1, Math.ceil(sd / 2)), 'side'); }
+    }
   }
   wear(id, cost);
   reviveCorpses();
@@ -1701,7 +1713,9 @@ const isMessiah = () => !!JOBS[S.job].rise;
 const inSanct = i => !!S.sanct && cheb(i, S.sanct.at) <= 1;
 const isAlchemist = () => !!JOBS[S.job].alchemy;
 const ALCH_SKILLS = ['brewsalve', 'brewjuice', 'brewelixir', 'brewgrand', 'ashield', 'ainvuln', 'apower', 'astun'];
-const jobSkills = () => isAlchemist() ? ALCH_SKILLS : isMessiah() ? ['miracle', 'judgment', 'sanctuary', 'nova'] : isWizard() ? ['barrier', 'whip', 'portal', 'solar'] : isRobot() ? ['call', 'beam', 'missile', 'blast', 'shield'] : [];
+const isSummoner = () => !!JOBS[S.job].summon;
+const SUM_SKILLS = Object.keys(SUMMONS).map(k => 'sum' + k);
+const jobSkills = () => isSummoner() ? SUM_SKILLS : isAlchemist() ? ALCH_SKILLS : isMessiah() ? ['miracle', 'judgment', 'sanctuary', 'nova'] : isWizard() ? ['barrier', 'whip', 'portal', 'solar'] : isRobot() ? ['call', 'beam', 'missile', 'blast', 'shield'] : [];
 const cdLeft = id => S.cd[id] || 0;
 function tickWizard() {
   if (isWizard()) {
@@ -1719,6 +1733,7 @@ const whipFoes = () => foes().filter(e => lit(e.pos) && (row(e.pos) === row(S.pl
 const liftable = () => foes().filter(e => lit(e.pos) && !isBig(e) && e.type !== 'shadow' && !jailed(e));
 function canSkill(id) {
   if (!able() || !jobSkills().includes(id)) return false;
+  if (isSummoner()) return cdLeft(id) === 0 && minionCount() < CFG.summoner.max && !!summonSpot();
   if (isAlchemist()) {
     const b = S.bag;
     if (id === 'brewsalve') return b.grass >= 2;
@@ -1773,6 +1788,7 @@ function toggleSkill(id) {
   if (!canSkill(id)) return;
   S.mode = null;
   if (needsTarget(id)) { S.mode = { type: 'skill', id, first: null }; return; }
+  if (id.startsWith('sum')) { summonMinion(id.slice(3)); return; }
   ({ barrier: castBarrier, call: callSuit, blast: selfDestruct, shield: robotShield, miracle: castMiracle, sanctuary: castSanctuary, nova: castNova, brewsalve: () => brew('salve'), brewjuice: () => brew('juice'), brewelixir: () => brew('elixir'), brewgrand: () => brew('grand'), ashield: () => alchemy('shield'), ainvuln: () => alchemy('invuln'), apower: () => alchemy('power') })[id]();
 }
 function skillTap(i) {
@@ -1975,6 +1991,85 @@ function alchStun(i) {
   commit();
 }
 
+// ── 소환사 ──
+const minionCount = () => S.allies.filter(a => a.kind === 'minion').length;
+const summonSpot = () => {
+  const ok = i => i >= 0 && S.tiles[i] > 0 && !occupied(i) && i !== S.key && !S.warn.includes(i) && !trapAt(i) && !S.fire[i] && !S.special[i];
+  return neighbors(S.player).filter(ok)[0] ?? all().filter(ok).filter(i => dist(i, S.player) <= 2)[0];
+};
+function summonMinion(form) {
+  const f = SUMMONS[form], at = summonSpot();
+  if (!f || at === undefined || minionCount() >= CFG.summoner.max || cdLeft('sum' + form) > 0) return;
+  S.cd['sum' + form] = f.cd;
+  S.allies.push({ id: S.nextId++, kind: 'minion', form, pos: at, hp: f.hp, maxHp: f.hp, t: 0 });
+  say(`${f.name}을(를) 불러냈습니다. (${minionCount()}/${CFG.summoner.max})`);
+  emit('spawn', { pos: at });
+  commit();
+}
+const nearestFoe = a => foes().reduce((m, e) => !m || dist(a.pos, e.pos) < dist(a.pos, m.pos) ? e : m, null);
+function minionAct(a) {
+  const f = SUMMONS[a.form];
+  a.t = (a.t || 0) + 1;
+  if (a.form === 'spirit') {
+    if (a.t % f.every === 0 && S.hp < S.maxHp) { heal(f.heal); say('치유 정령이 체력을 회복시켰습니다.'); }
+    if (dist(a.pos, S.player) > 2) approach(a, S.player);
+    return;
+  }
+  if (a.form === 'golem' && a.t % 2) return;
+  const goal = nearestFoe(a);
+  if (!goal) return;
+  const hit = e => { emit('strike', { unit: a.id, from: a.pos, to: e.pos }); hurt(e, f.atk, 'minion'); };
+  if (a.form === 'archer') {
+    const line = foes().filter(e => (row(e.pos) === row(a.pos) || col(e.pos) === col(a.pos)) && dist(a.pos, e.pos) <= f.range).sort((x, y) => dist(a.pos, x.pos) - dist(a.pos, y.pos))[0];
+    if (line) hit(line); else approach(a, goal.pos);
+    return;
+  }
+  if (a.form === 'bomber') {
+    if (dist(a.pos, goal.pos) > 1) { approach(a, goal.pos); if (dist(a.pos, goal.pos) > 1 || !S.allies.includes(a)) return; }
+    const cells = [a.pos, ...neighbors(a.pos), ...[[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([dr, dc]) => offset(a.pos, dr, dc)).filter(j => j >= 0)];
+    say('폭탄병이 터졌습니다.');
+    emit('explode', { pos: a.pos, cells });
+    beat++;
+    for (const i of cells) { const e = foeAt(i); if (e) hurt(e, f.atk, 'minion'); blowBarrel(i); }
+    damageAlly(a, a.hp, true);
+    return;
+  }
+  for (let k = 0; k < (a.form === 'bat' ? 2 : 1); k++) {
+    const g = nearestFoe(a);
+    if (!g) return;
+    if (dist(a.pos, g.pos) === 1) { hit(g); return; }
+    approach(a, g.pos, a.form === 'bat');
+  }
+}
+
+// ── 그림자 쌍둥이 ──
+function spawnTwin() {
+  if (!has('shadowtwin') || S.tutorial || S.twin.gone || S.allies.some(a => a.kind === 'twin')) return;
+  const spot = neighbors(S.player).concat(all().filter(i => dist(i, S.player) === 2)).find(i => i >= 0 && S.tiles[i] > 0 && !occupied(i) && !S.warn.includes(i) && i !== S.key);
+  if (spot === undefined) return;
+  S.allies.push({ id: S.nextId++, kind: 'twin', pos: spot, hp: CFG.twin.hp, maxHp: CFG.twin.hp });
+  say('그림자 쌍둥이가 나타났습니다. 내 행동을 한 턴 늦게 따라 합니다.');
+  emit('spawn', { pos: spot });
+}
+// 지난 턴의 행동을 따라 한다. 이번 턴의 행동은 다음 턴에 쓰인다
+function twinAct(a) {
+  const log = S.twin.prev;
+  S.twin.prev = S.twin.now;
+  S.twin.now = { steps: [], atk: null };
+  if (!log || (!log.steps.length && !log.atk)) return;
+  wear('shadowtwin');
+  for (const [dr, dc] of log.steps) {
+    const to = offset(a.pos, dr, dc);
+    if (to < 0 || S.tiles[to] <= 0 || occupied(to) || deadly(a, to) || to === S.key) continue;
+    moveUnit(a, to);
+    if (!S.allies.includes(a)) return;
+  }
+  if (log.atk) {
+    const at = offset(a.pos, log.atk.dir[0] * log.atk.dist, log.atk.dir[1] * log.atk.dist), e = at >= 0 ? foeAt(at) : null;
+    if (e) { emit('strike', { unit: a.id, from: a.pos, to: e.pos }); hurt(e, Math.max(1, Math.ceil(log.atk.dmg / CFG.twin.hurt)), 'twin'); }
+  }
+}
+
 // ── 촉수 ──
 // 3턴 연속으로 매 턴 처치하면 깨어나 웨이브가 끝날 때까지 혼자 싸운다
 function wakeTentacle() {
@@ -2116,6 +2211,7 @@ function useHand() {
 
 // ───── 무기 ─────
 const maxReach = () => weapon().max + (S.witch > 0 ? CFG.witchRange : 0);
+const lastShot = () => has('lastshot') && S.hp === 1;
 function power(base) {
   const boosted = base * (S.witch > 0 ? CFG.witchPower : 1);
   return Math.max(1, boosted + (has('berserk') && S.hp * 2 <= S.maxHp ? 1 : 0) + (curse().atk || 0) + buffed('power') + jobAtk());
@@ -2297,7 +2393,10 @@ function attack(target) {
   S.mode = null;
   // 과부하는 마녀의 음료수까지 계산한 피해에 곱하고 올림한다
   const boost = base => Math.ceil(power(base) * mult);
-  const at = target.pos, dir = heading(at), killsBefore = S.kills, dmg = boost(w.dmg), splash = w.splash ? boost(w.splash) : 0;
+  const twice = lastShot() ? 2 : 1;
+  const at = target.pos, dir = heading(at), killsBefore = S.kills, dmg = boost(w.dmg) * twice, splash = w.splash ? boost(w.splash) * twice : 0;
+  if (twice > 1) { wear('lastshot'); say('마지막 한 발! 공격이 두 번 들어갑니다.'); }
+  if (S.twin) S.twin.now.atk = { dir, dist: dist(at, S.player), dmg };
   const tire = !w.broken, family = S.weapon;
   if (has('berserk') && S.hp * 2 <= S.maxHp) wear('berserk');
   say(`${w.name} 공격.`);
@@ -2340,6 +2439,14 @@ function attack(target) {
     if (w.push && S.enemies.includes(target)) shove(target, w.push, 1);
     if (w.pull && S.enemies.includes(target)) shove(target, w.pull, -1);
     if (w.stun && S.enemies.includes(target) && !isBig(target)) target.rooted = Math.max(target.rooted, w.stun);
+    if (w.spin) {
+      const R = w.spinR || 1, ring = foes().filter(e => cheb(e.pos, S.player) <= R), sd = boost(w.spin) * twice;
+      const cells = all().filter(i => i !== S.player && cheb(i, S.player) <= R);
+      beat++;
+      emit('spin', { pos: S.player, cells });
+      beat++;
+      ring.forEach(e => strikeEnemy(e, sd));
+    }
     if (w.crack === 'foes') struck.forEach(damageTile);
   }
   if (w.reload) S.reload = w.reload;
@@ -2501,6 +2608,7 @@ function damagePlayer(n, why, direct) {
   if (S.hp === 0 && !lastChance(false)) defeat(why);
 }
 
+const allyName = a => a.kind === 'minion' ? SUMMONS[a.form].name : a.kind === 'twin' ? '그림자 쌍둥이' : ALLY_NAMES[a.kind];
 const ALLY_NAMES = { zombie: '좀비', turret: '터렛', clone: '분신', barricade: '바리케이드', skeleton: '해골 병사', larry: '래리', king: '해골왕' };
 // direct는 방패로 막을 수 없는 피해
 function damageAlly(a, n, direct) {
@@ -2509,15 +2617,16 @@ function damageAlly(a, n, direct) {
   a.hp -= n;
   emit('hit', { pos: a.pos, n, ally: true });
   if (a.hp > 0) return;
-  emit('die', { pos: a.pos, kind: a.kind });
+  emit('die', { pos: a.pos, kind: a.kind === 'minion' ? 'sm_' + a.form : a.kind });
   S.allies.splice(S.allies.indexOf(a), 1);
   if (a.kind === 'king') kingFalls(a);
   if (a.kind === 'turret' && turretMax() === 1) S.cd.turret = cdOf('turret');
-  say(['turret', 'barricade'].includes(a.kind) ? `${iga(ALLY_NAMES[a.kind])} 부서졌습니다.` : `${iga(ALLY_NAMES[a.kind])} 쓰러졌습니다.`);
+  if (a.kind === 'twin') S.twin.gone = true;
+  say(['turret', 'barricade'].includes(a.kind) ? `${iga(allyName(a))} 부서졌습니다.` : `${iga(allyName(a))} 쓰러졌습니다.`);
 }
 // 아군의 발밑이 무너졌을 때
 function allyFall(a) {
-  if (a.kind === 'larry' || gearHas(a, 'wings')) return;
+  if (a.kind === 'larry' || a.form === 'bat' || gearHas(a, 'wings')) return;
   if (gearHas(a, 'stone') && !S.cloneStone[a.n]) {
     const spots = all().filter(i => S.tiles[i] > 0 && !occupied(i));
     if (spots.length) {
@@ -3358,6 +3467,8 @@ function allyAct(a) {
   if (a.kind === 'turret') { turretAct(a); return; }
   if (a.kind === 'clone') { cloneAct(a); return; }
   if (a.kind === 'barricade') return;
+  if (a.kind === 'minion') { minionAct(a); return; }
+  if (a.kind === 'twin') { twinAct(a); return; }
   if (a.kind === 'larry') { larryAct(a); return; }
   if (a.kind === 'king') { kingAct(a); return; }
   if (!foes().length) return;

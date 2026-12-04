@@ -175,6 +175,24 @@ const ART = {
   strike: ['.........kkk','........kwwk','.......kwwk.','......kwwk..','.....kwwk...','.kk.kwwk....','.kykwwk.....','..kywk......','..koyk......','.kokkyk.....','kok..kk.....','kk..........']
 };
 // 색만 바꿔 만드는 그림
+Object.assign(ART, {
+  sm_soldier: ['....kkkk....','...kppppk...','..kppppppk..','..kskkkksk..','..kssssssk..','...kkkkkk...','..kppppppk..','.kskppppkskk','.kk.kppk.kgk','...kppppk.g.','...kk..kk.g.','............'],
+  sm_archer:  ['....kkkk....','...kzzzzk...','..kzzzzzzk..','..ksskksk...','..kssssssk.o','...kzzzzk.ok','..kzzzzzzkok','..kzzzzzko.k','..kzzzzzk.ok','...kzkkzk.ok','...kk..kk.o.','............'],
+  sm_guard:   ['....kkkk....','...kggggk...','..kggggggk..','..ksskksk...','..kssssssk..','kkkbbbbbbkk.','kwwkbbbbbk..','kwwwkbbbbk..','kwwwkbbbbk..','kkwkkbbkbk..','..kk.kkkkk..','............'],
+  sm_bat:     ['............','k..k....k..k','kk.kk..kk.kk','kpkkkkkkkkpk','kppkrkkrkppk','.kppkkkkppk.','..kkkwwkkk..','....kkkk....','............','............','............','............'],
+  sm_bomber:  ['.......y....','......y.....','....kkko....','...kkrrrkk..','..krrrrrrrk.','..krwrrwrrk.','..krrrrrrrk.','..krrkkrrrk.','...krrrrrk..','....kkkkk...','...kk..kk...','............'],
+  sm_spirit:  ['....kkkk....','...kwwwwk...','..kwwwwwwk..','..kwkwwkwk..','..kwwwwwwk..','..kwwkkwwk..','...kwwwwk...','..kwwwwwwk..','..kwkwwkwk..','...k.kk.k...','............','............'],
+  sm_golem:   ['...kkkkkk...','..kddddddk..','..kdrddrdk..','..kddddddk..','.kkddkkddkk.','kdddddddddk.','kdddgggdddk.','kdddgggdddk.','.kdddddddk..','.kddk.kddk..','.kddk.kddk..','..kk...kk...'],
+  twin:       ['....kkkk....','...kddddk...','..kddddddk..','..kdkddkdk..','..kddddddk..','...kkkkkk...','..kddddddk..','.kdddddddkk.','.kdkddddkdk.','...kdkkdk...','...kk..kk...','............'],
+  summoner:   ['....kkkk..p.','...kpppk.pyp','..kppppk..p.','..kssssk..k.','..ksksk...k.','...kppk...k.','..kppppk..k.','.kpppppk..k.','.kspppsk..k.','.kppppppk.k.','.kppppppk.k.','..kkkkkkk.k.'],
+  scythe:     ['...kkkkk....','..kggggggk..','.kgkkkkkgk..','.kgk....kgk.','.kk......kk.','.........ok.','........ok..','.......ok...','......ok....','.....ok.....','....ok......','....kk......'],
+  spinscythe: ['...kkkkk....','.kkggggggk..','kgkkkkkkgkk.','kgk.rr..kgk.','kk.r..r..kk.','.....rr.ok..','.r..r..ok...','..rr...ok...','......ok....','.....ok.....','....ok......','....kk......'],
+  deadside:   ['..kkkkkkkk..','.kppppppppk.','kpkkkkkkkpk.','kpk.rrrr.kpk','kk.rwwwwr.kk','...rwkkwr.ok','...rwwwwr.k.','....rrrr.ok.','.........ok.','........ok..','.......ok...','.......kk...'],
+  clonestar:  ['.....kk..kk.','....kgk.kgk.','....kgk.kgk.','...kggk.kggk','kk.kggkkggk.','kggkkkggkkk.','.kkggkkggkkk','...kggkkgk..','...kggk.kgk.','....kgk..kk.','....kk......','............'],
+  healpotion: ['....kkkk....','....kwwk....','....kwwk....','...kkkkkk...','..kwrrrrwk..','.kwrrrrrrwk.','.kwrrwrrrwk.','.kwrrrrrrwk.','.kwrrrrrrwk.','..kwrrrrwk..','...kkkkkk...','............'],
+  lastshot:   ['.....kkk....','...kkrrrkk..','..krrwwwrrk.','.krwwkkkwwrk','.krwk...kwrk','.krwk.r.kwrk','.krwk...kwrk','.krwwkkkwwrk','..krrwwwrrk.','...kkrrrkk..','.....kkk....','............'],
+  shadowtwin: ['..kkk..kkk..','.kdddk.kpppk','.kdkdk.kpkpk','.kdddk.kpppk','..kkk..kkk..','.kdddkkpppk.','kdddddkppppk','kdkddkkpkppk','.kdddk.kppk.','.kd.dk.kp.pk','.kk.kk.kk.kk','............']
+});
 ART.clone = ART.player.map(line => line.replace(/b/g, 'p').replace(/n/g, 'd'));
 ART.darkcoin = ART.coin.map(line => line.replace(/y/g, 'p').replace(/o/g, 'n').replace(/w/g, 'g'));
 

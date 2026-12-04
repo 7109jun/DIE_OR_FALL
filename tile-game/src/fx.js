@@ -104,7 +104,7 @@ const Effects = (() => {
     fist: ['punch', 'punch'], knuckle: ['punch', 'punch'],
     spear: ['thrust', 'thrust'], longspear: ['thrust', 'thrust'], dragonspear: ['thrust', 'thrust'],
     hammer: ['smash', 'smash'], earthhammer: ['smash', 'smash'],
-    whip: ['whip', 'lash'], thornwhip: ['whip', 'lash'],
+    scythe: ['whip', 'lash'], spinscythe: ['whip', 'lash'], deadside: ['whip', 'lash'], whip: ['whip', 'lash'], thornwhip: ['whip', 'lash'],
     boomerang: ['boomerang', 'throw'], twinboom: ['boomerang', 'throw'],
     dragonsword: ['swing', 'slash'], sniperbow: ['gun', 'arrow'], prosthetic: ['punch', 'punch'], venomspear: ['thrust', 'thrust'],
     cannon: ['gun', 'shot'], fastcannon: ['gun', 'shot'], multicannon: ['gun', 'shot'], missilepod: ['gun', 'shot'],
@@ -161,6 +161,7 @@ const Effects = (() => {
       spawnNode('debris', box(e.pos), '', [{ opacity: 1, transform: 'none' }, { opacity: 1, transform: 'translateY(8%) rotate(8deg) scale(.85)', offset: .3 }, { opacity: 0, transform: 'translateY(30%) rotate(35deg) scale(.1)' }], { delay: d, duration: reduced ? 200 : 480, fill: 'backwards' });
       particles(e.pos, 'stone', 7, d + 100); shake(4, d); SFX.play('collapse', d / 1000);
     },
+    spin: (e, d) => { e.cells.forEach((i, k) => ring(i, 'steel', d + k * 12, 1.1)); ring(e.pos, 'impact', d, 3); shake(6, d); SFX.play('swing', d / 1000); },
     explode: (e, d) => { e.cells.forEach(i => { flash(i, 'fire', d, 420); particles(i, 'ember', 5, d); }); ring(e.pos, 'impact', d, 4); shake(12, d); SFX.play('explode', d / 1000); },
     bolt: (e, d) => { const b = box(e.pos); spawnNode('lightning', { x: b.x, y: 0, w: b.s, h: b.cy }, '', [{ opacity: 1 }, { opacity: .2, offset: .3 }, { opacity: 1, offset: .5 }, { opacity: 0 }], { delay: d, duration: 360 }); flash(e.pos, 'white', d, 380); shake(6, d); SFX.play('bolt', d / 1000); },
     fire: (e, d) => { e.cells.forEach((i, k) => { flash(i, 'fire', d + k * 30, 420); particles(i, 'ember', 6, d + k * 30, .8); }); SFX.play('fire', d / 1000); },
@@ -185,8 +186,8 @@ const Effects = (() => {
     split: (e, d) => { ring(e.pos, 'green', d, 1.8); particles(e.pos, 'green', 10, d, 1.1); popText(e.pos, e.to >= 0 ? '분열' : '재생', 'heal', d + 100); SFX.play('revive', d / 1000); },
     side: (e, d) => {
       if (e.id === 'pistol') { beam(e.from, e.to, 'shot', d, 340); shake(5, d); SFX.play('gun', d / 1000); return; }
-      fly([e.from, e.to], e.id, d, BEAT, e.id === 'shuriken' ? 720 : 360);
-      SFX.play(e.id === 'shuriken' ? 'boomerang' : 'swing', d / 1000);
+      fly([e.from, e.to], e.id, d, BEAT, ['shuriken', 'clonestar'].includes(e.id) ? 720 : 360);
+      SFX.play(['shuriken', 'clonestar'].includes(e.id) ? 'boomerang' : 'swing', d / 1000);
     },
     turret: (e, d) => { beam(e.from, e.to, 'shot', d, 260); SFX.play('gun', d / 1000); },
     magic: (e, d) => { beam(e.from, e.to, 'magic', d, 340); ring(e.to, 'magic', d + 80, 1.5); particles(e.to, 'magic', 8, d + 80); SFX.play('skill', d / 1000); },
