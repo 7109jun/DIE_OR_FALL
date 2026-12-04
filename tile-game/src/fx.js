@@ -109,6 +109,8 @@ const Effects = (() => {
     dragonsword: ['swing', 'slash'], sniperbow: ['gun', 'arrow'], prosthetic: ['punch', 'punch'], venomspear: ['thrust', 'thrust'],
     cannon: ['gun', 'shot'], fastcannon: ['gun', 'shot'], multicannon: ['gun', 'shot'], missilepod: ['gun', 'shot'],
     mace: ['smash', 'smash'], ironmace: ['smash', 'smash'], wreckmace: ['smash', 'smash'],
+    arifle: ['gun', 'shot'], arifle2: ['gun', 'shot'], mrifle: ['gun', 'shot'], tsword: ['swing', 'slash'], tsword2: ['swing', 'slash'], tsword3: ['swing', 'slash'],
+    seabow: ['bow', 'arrow'], deepbow: ['bow', 'arrow'], krakenbow: ['bow', 'arrow'], sniper: ['gun', 'arrow'], sniper2: ['gun', 'arrow'], sniper3: ['gun', 'arrow'],
     titanium: ['smash', 'smash'], abysswhip: ['whip', 'lash'], disc: ['boomerang', 'fling']
   };
 

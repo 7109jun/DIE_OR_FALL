@@ -391,7 +391,7 @@ body{-webkit-text-size-adjust:100%}
 
 <div class="wrap">
   <header class="top">
-    <h1 id="title">Die or Fall <small>무너지는 던전 v2.9</small></h1>
+    <h1 id="title">Die or Fall <small>무너지는 던전 v3.0</small></h1>
     <div class="sound">
       <button class="btn" id="dex">도감 (I)</button>
       <button class="btn" id="story">인트로</button>
@@ -784,6 +784,26 @@ const WEAPONS = {
     { icon:'thornwhip', name:'가시 채찍', shape:'line', max:3, dmg:3, pull:2, desc:'피해 3. 직선 3칸의 적을 2칸 끌어당깁니다.' },
     { icon:'abysswhip', name:'심연의 채찍', master:true, shape:'line', max:6, dmg:4, pull:4, desc:'피해 4. 직선 끝까지 닿고 적을 4칸 끌어당깁니다.' }
   ]},
+  rifle: { label:'돌격소총', tiers: [
+    { icon:'arifle',  name:'돌격소총',     shape:'line', max:4, dmg:2, shots:2, desc:'피해 2. 직선 4칸의 첫 적을 한 턴에 2번 쏩니다.' },
+    { icon:'arifle2', name:'개조 돌격소총', shape:'line', max:5, dmg:2, shots:3, desc:'피해 2. 직선 5칸의 첫 적을 한 턴에 3번 쏩니다.' },
+    { icon:'mrifle',  name:'기관소총',     master:true, shape:'line', max:5, dmg:2, shots:5, ignoreShield:true, desc:'피해 2. 직선 5칸의 첫 적을 한 턴에 5번 쏘고 방패를 뚫습니다.' }
+  ]},
+  timesword: { label:'시간의 검', tiers: [
+    { icon:'tsword',  name:'시간의 검',     shape:'diamond', max:2, dmg:2, daze:1, freeze:1, desc:'피해 2. 맞은 적은 다음 차례에 기절하고, 대상 둘레 1칸의 적도 움직이지 못합니다. 보스는 기절하지 않습니다.' },
+    { icon:'tsword2', name:'시간을 가르는 검', shape:'diamond', max:2, dmg:3, daze:2, freeze:1, desc:'피해 3. 맞은 적은 2차례 기절하고, 대상 둘레 1칸의 적은 1차례 움직이지 못합니다.' },
+    { icon:'tsword3', name:'영겁의 검',     master:true, shape:'diamond', max:3, dmg:4, daze:2, freeze:2, dazeBig:true, desc:'피해 4. 마름모 3칸. 맞은 적은 2차례 기절하고, 대상 둘레 2칸의 적은 1차례 움직이지 못합니다. 보스도 기절합니다.' }
+  ]},
+  seabow: { label:'바다의 석궁', tiers: [
+    { icon:'seabow',  name:'바다의 석궁', shape:'line', min:2, max:4, dmg:2, sea:{ hp:3, atk:2, n:1 }, desc:'피해 2. 직선 2~4칸의 첫 적. 맞히면 대상 곁에 물의 괴물(체력 3, 피해 2)이 나옵니다. 괴물은 2턴에 한 번만 나옵니다.' },
+    { icon:'deepbow', name:'심해 석궁',   shape:'line', min:2, max:5, dmg:3, sea:{ hp:4, atk:3, n:1 }, desc:'피해 3. 직선 2~5칸. 물의 괴물은 체력 4, 피해 3입니다.' },
+    { icon:'krakenbow', name:'크라켄 석궁', master:true, shape:'line', min:2, max:5, dmg:3, pierce:true, sea:{ hp:5, atk:3, n:2 }, desc:'피해 3. 직선 5칸을 관통합니다. 물의 괴물 2마리(체력 5, 피해 3)가 나옵니다.' }
+  ]},
+  sniper: { label:'저격소총', tiers: [
+    { icon:'sniper',  name:'저격소총',     shape:'star', min:2, max:7, maxDiag:6, dmg:2, far:2, desc:'피해 2. 직선 7칸, 사선 6칸까지 닿습니다. 멀리 있는 적일수록 아프고, 2칸 멀 때마다 피해 +1.' },
+    { icon:'sniper2', name:'대물 저격소총', shape:'star', min:2, max:7, maxDiag:6, dmg:3, far:2, ignoreShield:true, desc:'피해 3. 방패를 뚫습니다. 2칸 멀 때마다 피해 +1.' },
+    { icon:'sniper3', name:'레일 저격소총', master:true, shape:'star', min:2, max:7, maxDiag:6, dmg:3, far:1, pierce:true, ignoreShield:true, desc:'피해 3. 줄에 선 적을 모두 관통합니다. 1칸 멀 때마다 피해 +1.' }
+  ]},
   scythe: { label:'낫', tiers: [
     { icon:'scythe',     name:'낫',       shape:'line', max:3, dmg:2, pull:2, desc:'피해 2. 직선 3칸의 적을 2칸 끌어당깁니다.' },
     { icon:'spinscythe', name:'회전낫',   shape:'line', max:3, dmg:2, pull:3, spin:2, desc:'피해 2. 직선 3칸의 적을 3칸 끌어당긴 다음 몸을 돌려, 내 둘레 8칸의 적 모두에게 피해 2를 더 줍니다.' },
@@ -1142,6 +1162,21 @@ Object.assign(ART, {
   bellman:    ['.....yy.....','....kyyk....','...kyyyyk...','..kyyyyyyk..','..kyyyyyyk..','.kyyyyyyyyk.','.kyyyyyyyyk.','kkkkkkkkkkkk','....kkkk....','....kyyk....','.....kk.....','............'],
   quint:      ['...kkkkkkk..','..kddddddkk.','.kddrddrddk.','.kddddddddk.','.kddkkkkddk.','..kddddddk..','.krrrrrrrrk.','kdrrrrrrrrdk','kd.krrrrk.dk','...kdkkdk...','...kdk.kdk..','..kkk...kkk.']
 });
+Object.assign(ART, {
+  arifle:   ['............','............','........kk..','.kkkkkkkkgk.','kggggggggggk','kkkkkdkkkkkk','...kd.kdk...','...kd..kk...','...kk.......','............','............','............'],
+  arifle2:  ['............','......kk....','.kkkkkkkkkk.','kggggggggggk','kdddgggggggk','kkkkkdkkkkkk','...kd.kddk..','...kd.kddk..','...kk.kddk..','......kkkk..','............','............'],
+  mrifle:   ['..kk........','.kyyk.kkkk..','.kyykkggggk.','kkkkggggggkk','kddddddddddk','kkkkkdkkgkkk','...kdkkdddk.','...kdk.kddk.','...kk..kddk.','.......kkkk.','............','............'],
+  tsword:   ['..........kk','.........kwk','........kwk.','.......kwk..','..k...kwk...','..kk.kwk....','...kkwk.....','....kyk.....','...kkyk.....','..kyk.kk....','..kk........','............'],
+  tsword2:  ['..........kk','.........kbk','........kbk.','.......kwbk.','..k...kwk...','..kk.kwk....','.kykkwk.....','..kyyk......','.kkkyk......','.kyk.kk.....','.kk.........','............'],
+  tsword3:  ['.........kkk','........kbwk','.......kbwk.','..k...kbwk..','.kyk.kbwk...','.kyykbwk....','..kyywk.....','.kkyyyk.....','.kyykyyk....','.kyk.kyk....','..kk..kk....','............'],
+  seabow:   ['.....kk.....','....kbbk....','...kb..bk...','..kb....bk..','.kb.kkkk.bk.','.kbkwwwwkbk.','.kb.kkkk.bk.','..kb....bk..','...kb..bk...','....kbbk....','.....kk.....','............'],
+  deepbow:  ['.....kk.....','....kbbk....','...kb..bk...','..kb.pp.bk..','.kb.kkkkpbk.','.kbkwwwwkbk.','.kb.kkkkpbk.','..kb.pp.bk..','...kb..bk...','....kbbk....','.....kk.....','............'],
+  krakenbow:['.k..kk..k...','.kk.kbbk.kk.','..kkb..bkk..','..kb.pp.bk..','.kb.kkkkpbk.','.kbkwwwwkbk.','.kb.kkkkpbk.','..kb.pp.bk..','..kkb..bkk..','.kk.kbbk.kk.','.k..kk..k...','............'],
+  sniper:   ['............','............','..........kk','.kkkkkkkkkgk','kgggggggggkk','kkkkdkkkkk..','...kdkkdk...','...kd..kk...','...kk.......','............','............','............'],
+  sniper2:  ['............','.......kk...','.kkkkkkkkkkk','kggggggggggk','kddddddddkkk','kkkkdkkkdk..','...kdkkkdk..','...kd..kk...','...kk.......','............','............','............'],
+  sniper3:  ['............','.......kk...','kkkkkkkkkkkk','kbbbbbbbbbbk','kbwwwwwwwwbk','kkkkdkkkbk..','...kdkkkbk..','...kd..kk...','...kk.......','............','............','............'],
+  sea:      ['....kkkk....','...kbbbbk...','..kbbbbbbk..','..kbwkkwbk..','..kbbbbbbk..','.kbbbwwbbbk.','.kbbbbbbbbk.','kbbkbbbbkbbk','kb.kbbbbk.bk','...kbbbbk...','...kbkkbk...','...kk..kk...']
+});
 ART.clone = ART.player.map(line => line.replace(/b/g, 'p').replace(/n/g, 'd'));
 ART.darkcoin = ART.coin.map(line => line.replace(/y/g, 'p').replace(/o/g, 'n').replace(/w/g, 'g'));
 
@@ -1348,7 +1383,7 @@ function newFloor() {
   Object.assign(S, { phase: 'play', tiles: Array(CELLS).fill(2), fire: Array(CELLS).fill(0), player: 45,
                      enemies: [], allies: [], corpses: [], bombs: [], returns: [], drops: [], traps: [], webs: [],
                      kills: 0, hasKey: false, key: null, turn: 1, warn: [], witch: 0, frozen: false, stoneUsed: false, balanceUsed: 0, riseUsed: false, debtUsed: false, herbs: [], invuln: 0, power: 0, tentacle: null, tStreak: 0, clouds: [], foot: [], footPrev: [], twin: { prev: null, now: { steps: [], atk: null }, gone: false }, smoke: 0, aegis: null, reload: 0, sanct: null,
-                     cloneStone: [], kingRevive: null, cd: { hook: 0, eye: 0, burger: 0, witch: 0, trap: 0, turret: 0, mend: 0, clone: 0, shield: 0, hourglass: 0, shuriken: 0, pickaxe: 0, pistol: 0, shovel: 0, talisman: 0, grapnel: 0, miracle: 0, judgment: 0, nova: 0, stormcloud: 0, clonestar: 0, spiders: 0, sumsoldier: 0, sumarcher: 0, sumguard: 0, sumbat: 0, sumbomber: 0, sumspirit: 0, sumgolem: 0 } });
+                     cloneStone: [], kingRevive: null, cd: { hook: 0, eye: 0, burger: 0, witch: 0, trap: 0, turret: 0, mend: 0, clone: 0, shield: 0, hourglass: 0, shuriken: 0, pickaxe: 0, pistol: 0, shovel: 0, talisman: 0, grapnel: 0, miracle: 0, judgment: 0, nova: 0, stormcloud: 0, clonestar: 0, spiders: 0, seabow: 0, sumsoldier: 0, sumarcher: 0, sumguard: 0, sumbat: 0, sumbomber: 0, sumspirit: 0, sumgolem: 0 } });
   if (isBossFloor()) S.arena = bossType();
   if (shadowFight()) setupShadow();
   else {
@@ -1374,7 +1409,7 @@ function fillDefaults(s) {
   const base = { twin: { prev: null, now: { steps: [], atk: null }, gone: false }, smoke: 0, aegis: null, herbs: [], bag: { grass: 0, flower: 0, herb: 0 }, charges: 0, invuln: 0, power: 0, tentacle: null, tStreak: 0, clouds: [], foot: [], footPrev: [],
                  riseUsed: false, debtUsed: false, reload: 0, sanct: null, balanceUsed: 0, rewinds: 0 };
   for (const k in base) if (s[k] === undefined) s[k] = base[k];
-  for (const k of ['shovel', 'talisman', 'grapnel', 'miracle', 'judgment', 'nova', 'stormcloud', 'clonestar', 'spiders', 'sumsoldier', 'sumarcher', 'sumguard', 'sumbat', 'sumbomber', 'sumspirit', 'sumgolem']) if (s.cd && s.cd[k] === undefined) s.cd[k] = 0;
+  for (const k of ['shovel', 'talisman', 'grapnel', 'miracle', 'judgment', 'nova', 'stormcloud', 'clonestar', 'spiders', 'seabow', 'sumsoldier', 'sumarcher', 'sumguard', 'sumbat', 'sumbomber', 'sumspirit', 'sumgolem']) if (s.cd && s.cd[k] === undefined) s.cd[k] = 0;
 }
 
 function startTurn() {
@@ -3193,6 +3228,21 @@ function alchStun(i) {
   commit();
 }
 
+// ── 바다의 석궁 ──
+function summonSea(cfg, near) {
+  const spots = all().filter(i => S.tiles[i] > 0 && !occupied(i) && i !== S.key && !S.warn.includes(i)).sort((a, b) => dist(a, near) - dist(b, near)).slice(0, cfg.n);
+  if (!spots.length) return;
+  S.cd.seabow = 2;
+  for (const pos of spots) S.allies.push({ id: S.nextId++, kind: 'sea', pos, hp: cfg.hp, maxHp: cfg.hp, atk: cfg.atk });
+  say('물의 괴물이 솟아올랐습니다.');
+  emit('spawn', { pos: spots[0] });
+}
+function seaAct(a) {
+  const g = nearestFoe(a);
+  if (!g) return;
+  if (dist(a.pos, g.pos) === 1) { emit('strike', { unit: a.id, from: a.pos, to: g.pos }); hurt(g, a.atk, 'sea'); }
+  else approach(a, g.pos);
+}
 // ── 소환사 ──
 const minionCount = () => S.allies.filter(a => a.kind === 'minion').length;
 const summonSpot = () => {
@@ -3421,6 +3471,13 @@ const armed = () => !weapon().disc || S.discs.length < weapon().disc;
 // 무기가 닿는 칸 (표시와 판정 공통)
 function inReach(i) {
   const w = weapon(), d = dist(i, S.player);
+  if (w.shape === 'star') {
+    if (flying() || iced() || i === S.player) return false;
+    const dr = Math.abs(row(i) - row(S.player)), dc = Math.abs(col(i) - col(S.player));
+    if (dr && dc && dr !== dc) return false;
+    const n = Math.max(dr, dc), lim = (dr && dc ? w.maxDiag || w.max : w.max) + (S.witch > 0 ? CFG.witchRange : 0);
+    return n <= lim && n >= (w.min || 1);
+  }
   if (flying() || iced() || i === S.player || d > maxReach() || d < (w.min || 1)) return false;
   return w.shape === 'diamond' || row(i) === row(S.player) || col(i) === col(S.player);
 }
@@ -3437,13 +3494,17 @@ function ray([dr, dc], length) {
   return cells;
 }
 
+// 직선과 사선을 가리지 않고 몇 칸 떨어졌는가
+const steps = pos => Math.max(Math.abs(row(pos) - row(S.player)), Math.abs(col(pos) - col(S.player)));
+const farBonus = e => weapon().far ? Math.floor(steps(e.pos) / weapon().far) : 0;
 function canTarget(e) {
   if (weapon().reload && S.reload > 0) return false;
   if (e.under || !inReach(e.pos) || !lit(e.pos) || !armed()) return false;
   const w = weapon();
-  if (w.shape !== 'line') return true;
-  if (w.pierce) return !ray(heading(e.pos), dist(e.pos, S.player) - 1).some(pillarAt);
-  return !ray(heading(e.pos), dist(e.pos, S.player) - 1).some(j => foeAt(j) || blocked(j));
+  if (w.shape === 'diamond') return true;
+  const n = steps(e.pos);
+  if (w.pierce) return !ray(heading(e.pos), n - 1).some(pillarAt);
+  return !ray(heading(e.pos), n - 1).some(j => foeAt(j) || blocked(j));
 }
 
 const hasShield = e => e.type === 'heavy' || e.type === 'knight' || e.type === 'bulwark';
@@ -3593,7 +3654,7 @@ function attack(target) {
   say(`${w.name} 공격.`);
   if (level) overloaded(level);
   const tips = (w.both ? [dir, [-dir[0], -dir[1]]] : [dir]).map(d => ray(d, maxReach()).pop()).filter(j => j !== undefined);
-  emit('attack', { icon: w.icon, pierce: !!w.pierce, from: S.player, to: at, line: w.shape === 'line' ? ray(dir, maxReach()) : [], tips });
+  emit('attack', { icon: w.icon, pierce: !!w.pierce, from: S.player, to: at, line: w.shape !== 'diamond' ? ray(dir, maxReach()) : [], tips });
   beat++;
   if (w.pierce) {
     const dirs = w.both ? [dir, [-dir[0], -dir[1]]] : [dir];
@@ -3603,7 +3664,7 @@ function attack(target) {
       const foes = cells.map(foeAt).filter(Boolean);
       for (const e of foes) {
         reach.push(dist(e.pos, S.player));
-        if (strikeEnemy(e, dmg) && w.poison && S.enemies.includes(e)) e.poison = CFG.poison.turns;
+        if (strikeEnemy(e, dmg + farBonus(e) * twice) && w.poison && S.enemies.includes(e)) e.poison = CFG.poison.turns;
       }
       // 철퇴: 먼 적부터 밀어야 앞의 적에게 막히지 않는다
       if (w.push) for (const e of [...foes].reverse()) if (S.enemies.includes(e)) shove(e, w.push, 1);
@@ -3617,7 +3678,7 @@ function attack(target) {
     if (w.boom) emit('explode', { pos: at, cells: [at, ...neighbors(at)] });
     // 멀티 대포: 사거리 안의 가까운 적에게 포탄이 따로 날아간다
     const extra = w.multi ? foes().filter(e => e !== target && lit(e.pos) && dist(e.pos, S.player) <= maxReach()).sort((a, b) => dist(a.pos, S.player) - dist(b.pos, S.player)).slice(0, w.multi) : [];
-    strikeEnemy(target, dmg);
+    strikeEnemy(target, dmg + farBonus(target) * twice);
     around.forEach(e => strikeEnemy(e, splash));
     for (const e of extra) if (S.enemies.includes(e)) { beat++; emit('explode', { pos: e.pos, cells: [e.pos] }); strikeEnemy(e, dmg); }
     if (w.echo && S.enemies.includes(target)) {
@@ -3630,6 +3691,11 @@ function attack(target) {
     if (w.push && S.enemies.includes(target)) shove(target, w.push, 1);
     if (w.pull && S.enemies.includes(target)) shove(target, w.pull, -1);
     if (w.stun && S.enemies.includes(target) && !isBig(target)) target.rooted = Math.max(target.rooted, w.stun);
+    if (w.daze) {
+      if (S.enemies.includes(target) && (!isBig(target) || w.dazeBig)) target.dazed = Math.max(target.dazed || 0, w.daze);
+      for (const o of foes()) if (o !== target && cheb(o.pos, at) <= w.freeze && (!isBig(o) || w.dazeBig)) o.dazed = Math.max(o.dazed || 0, 1);
+      emit('skill', { pos: at, sound: 'freeze' });
+    }
     if (w.spin) {
       const R = w.spinR || 1, ring = foes().filter(e => cheb(e.pos, S.player) <= R), sd = boost(w.spin) * twice;
       const cells = all().filter(i => i !== S.player && cheb(i, S.player) <= R);
@@ -3640,6 +3706,7 @@ function attack(target) {
     }
     if (w.crack === 'foes') struck.forEach(damageTile);
   }
+  if (w.sea && S.cd.seabow === 0 && playing()) summonSea(w.sea, at);
   if (w.reload) S.reload = w.reload;
   if (w.crack === 'target') damageTile(at);
   if (w.crack === 'cross') [at, ...neighbors(at)].filter(i => i !== S.player).forEach(damageTile);
@@ -3658,7 +3725,7 @@ function attackBarrel(i) {
   const w = weapon(), dir = heading(i), killsBefore = S.kills;
   spendShot();
   S.mode = null;
-  emit('attack', { icon: w.icon, pierce: false, from: S.player, to: i, line: w.shape === 'line' ? ray(dir, maxReach()) : [], tips: [i] });
+  emit('attack', { icon: w.icon, pierce: false, from: S.player, to: i, line: w.shape !== 'diamond' ? ray(dir, maxReach()) : [], tips: [i] });
   beat++;
   blowBarrel(i);
   if (!w.broken) wear(gearKey(S.weapon));
@@ -3832,7 +3899,7 @@ function damagePlayer(n, why, direct) {
   if (S.hp === 0 && !lastChance(false)) defeat(why);
 }
 
-const allyName = a => a.kind === 'spiderling' ? '거미' : a.kind === 'minion' ? SUMMONS[a.form].name : a.kind === 'twin' ? '그림자 쌍둥이' : ALLY_NAMES[a.kind];
+const allyName = a => a.kind === 'sea' ? '물의 괴물' : a.kind === 'spiderling' ? '거미' : a.kind === 'minion' ? SUMMONS[a.form].name : a.kind === 'twin' ? '그림자 쌍둥이' : ALLY_NAMES[a.kind];
 const ALLY_NAMES = { zombie: '좀비', turret: '터렛', clone: '분신', barricade: '바리케이드', skeleton: '해골 병사', larry: '래리', king: '해골왕' };
 // direct는 방패로 막을 수 없는 피해
 function damageAlly(a, n, direct) {
@@ -4729,6 +4796,7 @@ function allyAct(a) {
   if (a.kind === 'clone') { cloneAct(a); return; }
   if (a.kind === 'barricade') return;
   if (a.kind === 'minion') { minionAct(a); return; }
+  if (a.kind === 'sea') { seaAct(a); return; }
   if (a.kind === 'spiderling') { spiderAct(a); return; }
   if (a.kind === 'twin') { twinAct(a); return; }
   if (a.kind === 'larry') { larryAct(a); return; }
@@ -4842,7 +4910,8 @@ function endTurn() {
       const mark = FX.length, rooted = e.rooted > 0; // 이번 차례에 새로 걸린 덫은 아직 세지 않는다
       striker = e;
       if (S.enemies.includes(e) && !jailed(e)) {
-        if (S.smoke > 0) wander(e);
+        if (e.dazed > 0) e.dazed--;
+        else if (S.smoke > 0) wander(e);
         else {
           ACT[e.type](e);
           if (e.haste > 0 && S.enemies.includes(e) && !isBoss(e)) { e.haste--; ACT[e.type](e); }
@@ -5155,6 +5224,8 @@ const Effects = (() => {
     dragonsword: ['swing', 'slash'], sniperbow: ['gun', 'arrow'], prosthetic: ['punch', 'punch'], venomspear: ['thrust', 'thrust'],
     cannon: ['gun', 'shot'], fastcannon: ['gun', 'shot'], multicannon: ['gun', 'shot'], missilepod: ['gun', 'shot'],
     mace: ['smash', 'smash'], ironmace: ['smash', 'smash'], wreckmace: ['smash', 'smash'],
+    arifle: ['gun', 'shot'], arifle2: ['gun', 'shot'], mrifle: ['gun', 'shot'], tsword: ['swing', 'slash'], tsword2: ['swing', 'slash'], tsword3: ['swing', 'slash'],
+    seabow: ['bow', 'arrow'], deepbow: ['bow', 'arrow'], krakenbow: ['bow', 'arrow'], sniper: ['gun', 'arrow'], sniper2: ['gun', 'arrow'], sniper3: ['gun', 'arrow'],
     titanium: ['smash', 'smash'], abysswhip: ['whip', 'lash'], disc: ['boomerang', 'fling']
   };
 
@@ -6322,7 +6393,7 @@ function renderLoadout() {
     group('유물', items('relic'), equipLimit('relic')) + group('패시브', items('passive'), equipLimit('passive'));
 }
 
-const ALLY_ART = { spiderling: 'spiderling', twin: 'twin', zombie: 'zombie', turret: 'turret', clone: 'clone', barricade: 'barricade', skeleton: 'skeleton', larry: 'larry', king: 'king' };
+const ALLY_ART = { sea: 'sea', spiderling: 'spiderling', twin: 'twin', zombie: 'zombie', turret: 'turret', clone: 'clone', barricade: 'barricade', skeleton: 'skeleton', larry: 'larry', king: 'king' };
 
 function renderBoard() {
   const targeting = S.mode?.type;

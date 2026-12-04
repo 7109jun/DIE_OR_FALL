@@ -200,6 +200,21 @@ Object.assign(ART, {
   bellman:    ['.....yy.....','....kyyk....','...kyyyyk...','..kyyyyyyk..','..kyyyyyyk..','.kyyyyyyyyk.','.kyyyyyyyyk.','kkkkkkkkkkkk','....kkkk....','....kyyk....','.....kk.....','............'],
   quint:      ['...kkkkkkk..','..kddddddkk.','.kddrddrddk.','.kddddddddk.','.kddkkkkddk.','..kddddddk..','.krrrrrrrrk.','kdrrrrrrrrdk','kd.krrrrk.dk','...kdkkdk...','...kdk.kdk..','..kkk...kkk.']
 });
+Object.assign(ART, {
+  arifle:   ['............','............','........kk..','.kkkkkkkkgk.','kggggggggggk','kkkkkdkkkkkk','...kd.kdk...','...kd..kk...','...kk.......','............','............','............'],
+  arifle2:  ['............','......kk....','.kkkkkkkkkk.','kggggggggggk','kdddgggggggk','kkkkkdkkkkkk','...kd.kddk..','...kd.kddk..','...kk.kddk..','......kkkk..','............','............'],
+  mrifle:   ['..kk........','.kyyk.kkkk..','.kyykkggggk.','kkkkggggggkk','kddddddddddk','kkkkkdkkgkkk','...kdkkdddk.','...kdk.kddk.','...kk..kddk.','.......kkkk.','............','............'],
+  tsword:   ['..........kk','.........kwk','........kwk.','.......kwk..','..k...kwk...','..kk.kwk....','...kkwk.....','....kyk.....','...kkyk.....','..kyk.kk....','..kk........','............'],
+  tsword2:  ['..........kk','.........kbk','........kbk.','.......kwbk.','..k...kwk...','..kk.kwk....','.kykkwk.....','..kyyk......','.kkkyk......','.kyk.kk.....','.kk.........','............'],
+  tsword3:  ['.........kkk','........kbwk','.......kbwk.','..k...kbwk..','.kyk.kbwk...','.kyykbwk....','..kyywk.....','.kkyyyk.....','.kyykyyk....','.kyk.kyk....','..kk..kk....','............'],
+  seabow:   ['.....kk.....','....kbbk....','...kb..bk...','..kb....bk..','.kb.kkkk.bk.','.kbkwwwwkbk.','.kb.kkkk.bk.','..kb....bk..','...kb..bk...','....kbbk....','.....kk.....','............'],
+  deepbow:  ['.....kk.....','....kbbk....','...kb..bk...','..kb.pp.bk..','.kb.kkkkpbk.','.kbkwwwwkbk.','.kb.kkkkpbk.','..kb.pp.bk..','...kb..bk...','....kbbk....','.....kk.....','............'],
+  krakenbow:['.k..kk..k...','.kk.kbbk.kk.','..kkb..bkk..','..kb.pp.bk..','.kb.kkkkpbk.','.kbkwwwwkbk.','.kb.kkkkpbk.','..kb.pp.bk..','..kkb..bkk..','.kk.kbbk.kk.','.k..kk..k...','............'],
+  sniper:   ['............','............','..........kk','.kkkkkkkkkgk','kgggggggggkk','kkkkdkkkkk..','...kdkkdk...','...kd..kk...','...kk.......','............','............','............'],
+  sniper2:  ['............','.......kk...','.kkkkkkkkkkk','kggggggggggk','kddddddddkkk','kkkkdkkkdk..','...kdkkkdk..','...kd..kk...','...kk.......','............','............','............'],
+  sniper3:  ['............','.......kk...','kkkkkkkkkkkk','kbbbbbbbbbbk','kbwwwwwwwwbk','kkkkdkkkbk..','...kdkkkbk..','...kd..kk...','...kk.......','............','............','............'],
+  sea:      ['....kkkk....','...kbbbbk...','..kbbbbbbk..','..kbwkkwbk..','..kbbbbbbk..','.kbbbwwbbbk.','.kbbbbbbbbk.','kbbkbbbbkbbk','kb.kbbbbk.bk','...kbbbbk...','...kbkkbk...','...kk..kk...']
+});
 ART.clone = ART.player.map(line => line.replace(/b/g, 'p').replace(/n/g, 'd'));
 ART.darkcoin = ART.coin.map(line => line.replace(/y/g, 'p').replace(/o/g, 'n').replace(/w/g, 'g'));
 

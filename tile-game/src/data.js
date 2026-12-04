@@ -200,6 +200,26 @@ const WEAPONS = {
     { icon:'thornwhip', name:'가시 채찍', shape:'line', max:3, dmg:3, pull:2, desc:'피해 3. 직선 3칸의 적을 2칸 끌어당깁니다.' },
     { icon:'abysswhip', name:'심연의 채찍', master:true, shape:'line', max:6, dmg:4, pull:4, desc:'피해 4. 직선 끝까지 닿고 적을 4칸 끌어당깁니다.' }
   ]},
+  rifle: { label:'돌격소총', tiers: [
+    { icon:'arifle',  name:'돌격소총',     shape:'line', max:4, dmg:2, shots:2, desc:'피해 2. 직선 4칸의 첫 적을 한 턴에 2번 쏩니다.' },
+    { icon:'arifle2', name:'개조 돌격소총', shape:'line', max:5, dmg:2, shots:3, desc:'피해 2. 직선 5칸의 첫 적을 한 턴에 3번 쏩니다.' },
+    { icon:'mrifle',  name:'기관소총',     master:true, shape:'line', max:5, dmg:2, shots:5, ignoreShield:true, desc:'피해 2. 직선 5칸의 첫 적을 한 턴에 5번 쏘고 방패를 뚫습니다.' }
+  ]},
+  timesword: { label:'시간의 검', tiers: [
+    { icon:'tsword',  name:'시간의 검',     shape:'diamond', max:2, dmg:2, daze:1, freeze:1, desc:'피해 2. 맞은 적은 다음 차례에 기절하고, 대상 둘레 1칸의 적도 움직이지 못합니다. 보스는 기절하지 않습니다.' },
+    { icon:'tsword2', name:'시간을 가르는 검', shape:'diamond', max:2, dmg:3, daze:2, freeze:1, desc:'피해 3. 맞은 적은 2차례 기절하고, 대상 둘레 1칸의 적은 1차례 움직이지 못합니다.' },
+    { icon:'tsword3', name:'영겁의 검',     master:true, shape:'diamond', max:3, dmg:4, daze:2, freeze:2, dazeBig:true, desc:'피해 4. 마름모 3칸. 맞은 적은 2차례 기절하고, 대상 둘레 2칸의 적은 1차례 움직이지 못합니다. 보스도 기절합니다.' }
+  ]},
+  seabow: { label:'바다의 석궁', tiers: [
+    { icon:'seabow',  name:'바다의 석궁', shape:'line', min:2, max:4, dmg:2, sea:{ hp:3, atk:2, n:1 }, desc:'피해 2. 직선 2~4칸의 첫 적. 맞히면 대상 곁에 물의 괴물(체력 3, 피해 2)이 나옵니다. 괴물은 2턴에 한 번만 나옵니다.' },
+    { icon:'deepbow', name:'심해 석궁',   shape:'line', min:2, max:5, dmg:3, sea:{ hp:4, atk:3, n:1 }, desc:'피해 3. 직선 2~5칸. 물의 괴물은 체력 4, 피해 3입니다.' },
+    { icon:'krakenbow', name:'크라켄 석궁', master:true, shape:'line', min:2, max:5, dmg:3, pierce:true, sea:{ hp:5, atk:3, n:2 }, desc:'피해 3. 직선 5칸을 관통합니다. 물의 괴물 2마리(체력 5, 피해 3)가 나옵니다.' }
+  ]},
+  sniper: { label:'저격소총', tiers: [
+    { icon:'sniper',  name:'저격소총',     shape:'star', min:2, max:7, maxDiag:6, dmg:2, far:2, desc:'피해 2. 직선 7칸, 사선 6칸까지 닿습니다. 멀리 있는 적일수록 아프고, 2칸 멀 때마다 피해 +1.' },
+    { icon:'sniper2', name:'대물 저격소총', shape:'star', min:2, max:7, maxDiag:6, dmg:3, far:2, ignoreShield:true, desc:'피해 3. 방패를 뚫습니다. 2칸 멀 때마다 피해 +1.' },
+    { icon:'sniper3', name:'레일 저격소총', master:true, shape:'star', min:2, max:7, maxDiag:6, dmg:3, far:1, pierce:true, ignoreShield:true, desc:'피해 3. 줄에 선 적을 모두 관통합니다. 1칸 멀 때마다 피해 +1.' }
+  ]},
   scythe: { label:'낫', tiers: [
     { icon:'scythe',     name:'낫',       shape:'line', max:3, dmg:2, pull:2, desc:'피해 2. 직선 3칸의 적을 2칸 끌어당깁니다.' },
     { icon:'spinscythe', name:'회전낫',   shape:'line', max:3, dmg:2, pull:3, spin:2, desc:'피해 2. 직선 3칸의 적을 3칸 끌어당긴 다음 몸을 돌려, 내 둘레 8칸의 적 모두에게 피해 2를 더 줍니다.' },

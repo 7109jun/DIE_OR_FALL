@@ -188,7 +188,7 @@ function newFloor() {
   Object.assign(S, { phase: 'play', tiles: Array(CELLS).fill(2), fire: Array(CELLS).fill(0), player: 45,
                      enemies: [], allies: [], corpses: [], bombs: [], returns: [], drops: [], traps: [], webs: [],
                      kills: 0, hasKey: false, key: null, turn: 1, warn: [], witch: 0, frozen: false, stoneUsed: false, balanceUsed: 0, riseUsed: false, debtUsed: false, herbs: [], invuln: 0, power: 0, tentacle: null, tStreak: 0, clouds: [], foot: [], footPrev: [], twin: { prev: null, now: { steps: [], atk: null }, gone: false }, smoke: 0, aegis: null, reload: 0, sanct: null,
-                     cloneStone: [], kingRevive: null, cd: { hook: 0, eye: 0, burger: 0, witch: 0, trap: 0, turret: 0, mend: 0, clone: 0, shield: 0, hourglass: 0, shuriken: 0, pickaxe: 0, pistol: 0, shovel: 0, talisman: 0, grapnel: 0, miracle: 0, judgment: 0, nova: 0, stormcloud: 0, clonestar: 0, spiders: 0, sumsoldier: 0, sumarcher: 0, sumguard: 0, sumbat: 0, sumbomber: 0, sumspirit: 0, sumgolem: 0 } });
+                     cloneStone: [], kingRevive: null, cd: { hook: 0, eye: 0, burger: 0, witch: 0, trap: 0, turret: 0, mend: 0, clone: 0, shield: 0, hourglass: 0, shuriken: 0, pickaxe: 0, pistol: 0, shovel: 0, talisman: 0, grapnel: 0, miracle: 0, judgment: 0, nova: 0, stormcloud: 0, clonestar: 0, spiders: 0, seabow: 0, sumsoldier: 0, sumarcher: 0, sumguard: 0, sumbat: 0, sumbomber: 0, sumspirit: 0, sumgolem: 0 } });
   if (isBossFloor()) S.arena = bossType();
   if (shadowFight()) setupShadow();
   else {
@@ -214,7 +214,7 @@ function fillDefaults(s) {
   const base = { twin: { prev: null, now: { steps: [], atk: null }, gone: false }, smoke: 0, aegis: null, herbs: [], bag: { grass: 0, flower: 0, herb: 0 }, charges: 0, invuln: 0, power: 0, tentacle: null, tStreak: 0, clouds: [], foot: [], footPrev: [],
                  riseUsed: false, debtUsed: false, reload: 0, sanct: null, balanceUsed: 0, rewinds: 0 };
   for (const k in base) if (s[k] === undefined) s[k] = base[k];
-  for (const k of ['shovel', 'talisman', 'grapnel', 'miracle', 'judgment', 'nova', 'stormcloud', 'clonestar', 'spiders', 'sumsoldier', 'sumarcher', 'sumguard', 'sumbat', 'sumbomber', 'sumspirit', 'sumgolem']) if (s.cd && s.cd[k] === undefined) s.cd[k] = 0;
+  for (const k of ['shovel', 'talisman', 'grapnel', 'miracle', 'judgment', 'nova', 'stormcloud', 'clonestar', 'spiders', 'seabow', 'sumsoldier', 'sumarcher', 'sumguard', 'sumbat', 'sumbomber', 'sumspirit', 'sumgolem']) if (s.cd && s.cd[k] === undefined) s.cd[k] = 0;
 }
 
 function startTurn() {
@@ -2033,6 +2033,21 @@ function alchStun(i) {
   commit();
 }
 
+// ── 바다의 석궁 ──
+function summonSea(cfg, near) {
+  const spots = all().filter(i => S.tiles[i] > 0 && !occupied(i) && i !== S.key && !S.warn.includes(i)).sort((a, b) => dist(a, near) - dist(b, near)).slice(0, cfg.n);
+  if (!spots.length) return;
+  S.cd.seabow = 2;
+  for (const pos of spots) S.allies.push({ id: S.nextId++, kind: 'sea', pos, hp: cfg.hp, maxHp: cfg.hp, atk: cfg.atk });
+  say('물의 괴물이 솟아올랐습니다.');
+  emit('spawn', { pos: spots[0] });
+}
+function seaAct(a) {
+  const g = nearestFoe(a);
+  if (!g) return;
+  if (dist(a.pos, g.pos) === 1) { emit('strike', { unit: a.id, from: a.pos, to: g.pos }); hurt(g, a.atk, 'sea'); }
+  else approach(a, g.pos);
+}
 // ── 소환사 ──
 const minionCount = () => S.allies.filter(a => a.kind === 'minion').length;
 const summonSpot = () => {
@@ -2261,6 +2276,13 @@ const armed = () => !weapon().disc || S.discs.length < weapon().disc;
 // 무기가 닿는 칸 (표시와 판정 공통)
 function inReach(i) {
   const w = weapon(), d = dist(i, S.player);
+  if (w.shape === 'star') {
+    if (flying() || iced() || i === S.player) return false;
+    const dr = Math.abs(row(i) - row(S.player)), dc = Math.abs(col(i) - col(S.player));
+    if (dr && dc && dr !== dc) return false;
+    const n = Math.max(dr, dc), lim = (dr && dc ? w.maxDiag || w.max : w.max) + (S.witch > 0 ? CFG.witchRange : 0);
+    return n <= lim && n >= (w.min || 1);
+  }
   if (flying() || iced() || i === S.player || d > maxReach() || d < (w.min || 1)) return false;
   return w.shape === 'diamond' || row(i) === row(S.player) || col(i) === col(S.player);
 }
@@ -2277,13 +2299,17 @@ function ray([dr, dc], length) {
   return cells;
 }
 
+// 직선과 사선을 가리지 않고 몇 칸 떨어졌는가
+const steps = pos => Math.max(Math.abs(row(pos) - row(S.player)), Math.abs(col(pos) - col(S.player)));
+const farBonus = e => weapon().far ? Math.floor(steps(e.pos) / weapon().far) : 0;
 function canTarget(e) {
   if (weapon().reload && S.reload > 0) return false;
   if (e.under || !inReach(e.pos) || !lit(e.pos) || !armed()) return false;
   const w = weapon();
-  if (w.shape !== 'line') return true;
-  if (w.pierce) return !ray(heading(e.pos), dist(e.pos, S.player) - 1).some(pillarAt);
-  return !ray(heading(e.pos), dist(e.pos, S.player) - 1).some(j => foeAt(j) || blocked(j));
+  if (w.shape === 'diamond') return true;
+  const n = steps(e.pos);
+  if (w.pierce) return !ray(heading(e.pos), n - 1).some(pillarAt);
+  return !ray(heading(e.pos), n - 1).some(j => foeAt(j) || blocked(j));
 }
 
 const hasShield = e => e.type === 'heavy' || e.type === 'knight' || e.type === 'bulwark';
@@ -2433,7 +2459,7 @@ function attack(target) {
   say(`${w.name} 공격.`);
   if (level) overloaded(level);
   const tips = (w.both ? [dir, [-dir[0], -dir[1]]] : [dir]).map(d => ray(d, maxReach()).pop()).filter(j => j !== undefined);
-  emit('attack', { icon: w.icon, pierce: !!w.pierce, from: S.player, to: at, line: w.shape === 'line' ? ray(dir, maxReach()) : [], tips });
+  emit('attack', { icon: w.icon, pierce: !!w.pierce, from: S.player, to: at, line: w.shape !== 'diamond' ? ray(dir, maxReach()) : [], tips });
   beat++;
   if (w.pierce) {
     const dirs = w.both ? [dir, [-dir[0], -dir[1]]] : [dir];
@@ -2443,7 +2469,7 @@ function attack(target) {
       const foes = cells.map(foeAt).filter(Boolean);
       for (const e of foes) {
         reach.push(dist(e.pos, S.player));
-        if (strikeEnemy(e, dmg) && w.poison && S.enemies.includes(e)) e.poison = CFG.poison.turns;
+        if (strikeEnemy(e, dmg + farBonus(e) * twice) && w.poison && S.enemies.includes(e)) e.poison = CFG.poison.turns;
       }
       // 철퇴: 먼 적부터 밀어야 앞의 적에게 막히지 않는다
       if (w.push) for (const e of [...foes].reverse()) if (S.enemies.includes(e)) shove(e, w.push, 1);
@@ -2457,7 +2483,7 @@ function attack(target) {
     if (w.boom) emit('explode', { pos: at, cells: [at, ...neighbors(at)] });
     // 멀티 대포: 사거리 안의 가까운 적에게 포탄이 따로 날아간다
     const extra = w.multi ? foes().filter(e => e !== target && lit(e.pos) && dist(e.pos, S.player) <= maxReach()).sort((a, b) => dist(a.pos, S.player) - dist(b.pos, S.player)).slice(0, w.multi) : [];
-    strikeEnemy(target, dmg);
+    strikeEnemy(target, dmg + farBonus(target) * twice);
     around.forEach(e => strikeEnemy(e, splash));
     for (const e of extra) if (S.enemies.includes(e)) { beat++; emit('explode', { pos: e.pos, cells: [e.pos] }); strikeEnemy(e, dmg); }
     if (w.echo && S.enemies.includes(target)) {
@@ -2470,6 +2496,11 @@ function attack(target) {
     if (w.push && S.enemies.includes(target)) shove(target, w.push, 1);
     if (w.pull && S.enemies.includes(target)) shove(target, w.pull, -1);
     if (w.stun && S.enemies.includes(target) && !isBig(target)) target.rooted = Math.max(target.rooted, w.stun);
+    if (w.daze) {
+      if (S.enemies.includes(target) && (!isBig(target) || w.dazeBig)) target.dazed = Math.max(target.dazed || 0, w.daze);
+      for (const o of foes()) if (o !== target && cheb(o.pos, at) <= w.freeze && (!isBig(o) || w.dazeBig)) o.dazed = Math.max(o.dazed || 0, 1);
+      emit('skill', { pos: at, sound: 'freeze' });
+    }
     if (w.spin) {
       const R = w.spinR || 1, ring = foes().filter(e => cheb(e.pos, S.player) <= R), sd = boost(w.spin) * twice;
       const cells = all().filter(i => i !== S.player && cheb(i, S.player) <= R);
@@ -2480,6 +2511,7 @@ function attack(target) {
     }
     if (w.crack === 'foes') struck.forEach(damageTile);
   }
+  if (w.sea && S.cd.seabow === 0 && playing()) summonSea(w.sea, at);
   if (w.reload) S.reload = w.reload;
   if (w.crack === 'target') damageTile(at);
   if (w.crack === 'cross') [at, ...neighbors(at)].filter(i => i !== S.player).forEach(damageTile);
@@ -2498,7 +2530,7 @@ function attackBarrel(i) {
   const w = weapon(), dir = heading(i), killsBefore = S.kills;
   spendShot();
   S.mode = null;
-  emit('attack', { icon: w.icon, pierce: false, from: S.player, to: i, line: w.shape === 'line' ? ray(dir, maxReach()) : [], tips: [i] });
+  emit('attack', { icon: w.icon, pierce: false, from: S.player, to: i, line: w.shape !== 'diamond' ? ray(dir, maxReach()) : [], tips: [i] });
   beat++;
   blowBarrel(i);
   if (!w.broken) wear(gearKey(S.weapon));
@@ -2672,7 +2704,7 @@ function damagePlayer(n, why, direct) {
   if (S.hp === 0 && !lastChance(false)) defeat(why);
 }
 
-const allyName = a => a.kind === 'spiderling' ? '거미' : a.kind === 'minion' ? SUMMONS[a.form].name : a.kind === 'twin' ? '그림자 쌍둥이' : ALLY_NAMES[a.kind];
+const allyName = a => a.kind === 'sea' ? '물의 괴물' : a.kind === 'spiderling' ? '거미' : a.kind === 'minion' ? SUMMONS[a.form].name : a.kind === 'twin' ? '그림자 쌍둥이' : ALLY_NAMES[a.kind];
 const ALLY_NAMES = { zombie: '좀비', turret: '터렛', clone: '분신', barricade: '바리케이드', skeleton: '해골 병사', larry: '래리', king: '해골왕' };
 // direct는 방패로 막을 수 없는 피해
 function damageAlly(a, n, direct) {
@@ -3569,6 +3601,7 @@ function allyAct(a) {
   if (a.kind === 'clone') { cloneAct(a); return; }
   if (a.kind === 'barricade') return;
   if (a.kind === 'minion') { minionAct(a); return; }
+  if (a.kind === 'sea') { seaAct(a); return; }
   if (a.kind === 'spiderling') { spiderAct(a); return; }
   if (a.kind === 'twin') { twinAct(a); return; }
   if (a.kind === 'larry') { larryAct(a); return; }
@@ -3682,7 +3715,8 @@ function endTurn() {
       const mark = FX.length, rooted = e.rooted > 0; // 이번 차례에 새로 걸린 덫은 아직 세지 않는다
       striker = e;
       if (S.enemies.includes(e) && !jailed(e)) {
-        if (S.smoke > 0) wander(e);
+        if (e.dazed > 0) e.dazed--;
+        else if (S.smoke > 0) wander(e);
         else {
           ACT[e.type](e);
           if (e.haste > 0 && S.enemies.includes(e) && !isBoss(e)) { e.haste--; ACT[e.type](e); }
