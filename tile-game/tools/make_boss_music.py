@@ -464,6 +464,6 @@ if __name__ == '__main__':
     wavfile.write(wav, SR, pcm)
     extended = np.concatenate([pcm, pcm[INTRO:INTRO + int(TAIL * SR)]])
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 's16le', '-ar', str(SR), '-ac', '2', '-i', 'pipe:0',
-                    '-b:a', '160k', '-id3v2_version', '3', '-metadata', f'title={TITLE}', '-metadata', f'artist={ARTIST}',
+                    '-b:a', '96k', '-id3v2_version', '3', '-metadata', f'title={TITLE}', '-metadata', f'artist={ARTIST}',
                     str(mp3)], input=extended.tobytes(), check=True)
     print(f'{wav.name} {len(result) / SR:.2f}초 (도입 {INTRO / SR:.4f} + 반복 {LOOP / SR:.4f}), {mp3.name} {mp3.stat().st_size // 1024}KB')

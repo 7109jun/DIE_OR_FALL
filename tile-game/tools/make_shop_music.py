@@ -192,6 +192,6 @@ if __name__ == '__main__':
     pad = int(m.HEAD * SR)
     looped = np.concatenate([pcm[-pad:], pcm, pcm[:pad]])
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 's16le', '-ar', str(SR), '-ac', '2', '-i', 'pipe:0',
-                    '-b:a', '160k', '-id3v2_version', '3', '-metadata', f'title={TITLE}', '-metadata', f'artist={ARTIST}',
+                    '-b:a', '96k', '-id3v2_version', '3', '-metadata', f'title={TITLE}', '-metadata', f'artist={ARTIST}',
                     str(mp3)], input=looped.tobytes(), check=True)
     print(f'{wav.name} {len(result) / SR:.2f}초, {mp3.name} {mp3.stat().st_size // 1024}KB')

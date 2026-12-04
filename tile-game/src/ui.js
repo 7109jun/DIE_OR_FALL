@@ -139,6 +139,11 @@ function statusChips() {
   for (const [id, turns] of Object.entries(S.buffs)) list.push([`${BUFFS[id].name} ${turns}턴`, BUFFS[id].desc]);
   if (S.drain > 0) list.push([`시간 도둑질: 걸음 -${S.drain}`, '시간도둑에게 맞아 이번 굴림의 걸음이 줄었습니다.']);
   if (S.enemies.some(isElite)) list.push([`엘리트: ${S.enemies.filter(isElite).map(e => TYPES[e.type].name).join(', ')}`, '쓰러뜨려야 웨이브가 끝납니다. 처치하면 유물 보상이 한 번 더 나옵니다.']);
+  if (isAlchemist()) list.push([`풀 ${S.bag.grass} 꽃 ${S.bag.flower} 약초 ${S.bag.herb}`, '땅의 풀, 꽃, 약초를 밟아 뽑습니다. 제조에 씁니다.'], [`사용권 ${S.charges}`, '방어막, 무적, 힘, 기절 능력을 쓸 때마다 1장씩 씁니다.']);
+  if (S.invuln > 0) list.push(['무적', '이번 턴 적의 차례까지 피해를 받지 않습니다.']);
+  if (S.power > 0) list.push([`힘 ${S.power}턴`, '공격력이 올랐습니다.']);
+  if (has('tentacle') && !S.tentacle) list.push([`촉수 ${Math.min(S.tStreak, CFG.tentacle.streak)}/${CFG.tentacle.streak}`, '3턴 연속으로 매 턴 적을 처치하면 촉수가 깨어납니다.']);
+  if (S.tentacle) list.push(['촉수 활동 중', '혼자 움직여 적을 때리고 물어뜯습니다. 웨이브가 끝나면 잠듭니다.']);
   if (isMessiah()) list.push(S.riseUsed ? ['부활 사용함', '이번 웨이브의 부활을 썼습니다.'] : ['부활 준비됨', '쓰러지거나 떨어져도 체력 절반으로 한 번 살아납니다.']);
   if (S.sanct) list.push([`성역 ${S.sanct.turns}턴`, '3x3은 무너지지 않고 안에서 받는 피해가 줄어듭니다.']);
   if (S.debt > 0) list.push([`빚 ${S.debt} ZIX$`, '다음 웨이브 시작에 갚고, 남으면 이자가 붙습니다.']);
@@ -272,7 +277,7 @@ function renderBoard() {
     const warned = S.warn.includes(i) && !lightFoot(i) && !holdFast(i) && !inSanct(i);
     const special = t > 0 ? S.special[i] : null;
     b.className = 'cell' + (t === 0 ? ' hole' : t === 1 ? ' cracked' : '') + (special ? ` sp-${special.type}` : '') +
-      (S.beam?.includes(i) ? ' beamline' : '') + (warned ? ' warn' : '') + (inSanct(i) ? ' sanct' : '') + (targeting === 'supply' ? ' aimable' : '');
+      (S.beam?.includes(i) ? ' beamline' : '') + (warned ? ' warn' : '') + (inSanct(i) ? ' sanct' : '') + (inCloud(i) ? ' cloud' : '') + (inFoot(i) ? ' foot' : '') + (targeting === 'supply' ? ' aimable' : '');
     const e = enemyAt(i), a = allyAt(i), bomb = S.bombs.find(x => x.pos === i), thrown = S.enemies.flatMap(o => o.bombs || []).find(x => x.pos === i);
     let h = '';
     if (special?.type === 'belt') h += `<i class="mark belt" style="transform:rotate(${TURN[special.dir.join()]}deg)">${sprite('belt')}</i>`;
@@ -291,6 +296,8 @@ function renderBoard() {
     if (steps.has(i)) h += '<i class="step"></i>';
     if (hooks.has(i)) h += '<i class="hookspot"></i>';
     if (trail.has(i) && i !== S.player) h += '<i class="trail"></i>';
+    const herb = herbAt(i);
+    if (herb) h += `<i class="drop herb">${sprite(herb.kind)}</i>`;
     if (dropAt(i)) h += `<i class="drop">${sprite(SUPPLIES[dropAt(i).id].icon)}</i>`;
     if (chestAt(i)) h += `<i class="drop chest">${sprite('chest')}</i>`;
     if (ice.has(i)) h += `<i class="icicle">${sprite('icicle')}</i>`;
@@ -302,6 +309,7 @@ function renderBoard() {
       if (a.kind === 'clone') h += `<i class="tag">${a.n + 1}</i>`;
       if (a.kind === 'turret' && S.turretUp) h += '<i class="tag up">UP</i>';
     }
+    if (S.tentacle?.pos === i) h += sprite('tentacle', 'sprite piece tent');
     if (special?.type === 'barrel') h += sprite('barrel', 'sprite piece') + (barrels.has(i) ? '<i class="target"></i>' : '') + (S.fuseAt === i ? '<i class="fusing"></i>' : '');
     if (pillarAt(i)) h += sprite('pillar', 'sprite piece');
     for (const o of enemyAt(i) ? [] : S.orbs.filter(o => o.pos === i)) h += `<i class="orb" data-at="${i}" style="--dx:${o.dir[1]};--dy:${o.dir[0]}"></i>`;
@@ -387,6 +395,14 @@ function renderControls() {
     ['hand', morphed(), S.handed ? '핸드 (사용함)' : '핸드: 적을 끌어오기 (L)', canHand()],
     ['dig', ...worth('shovel', '삽질', 'I', digSpots().length > 0, S.cd.shovel).slice(1)],
     ['rewind', ...worth('rewind', '되감기', '/', canRewind(), 0).slice(1)],
+    ['abrew1', isAlchemist(), `연고 제조: 풀 2 (${S.bag.grass}) → 보급품`, canSkill('brewsalve')],
+    ['abrew2', isAlchemist(), `꽃즙 제조: 꽃 2 (${S.bag.flower}) → ZIX$`, canSkill('brewjuice')],
+    ['abrew3', isAlchemist(), `영약 제조: 약초 2 (${S.bag.herb}) → 사용권`, canSkill('brewelixir')],
+    ['abrew4', isAlchemist(), '대제조: 풀+꽃+약초 → 장비 또는 Dark ZIX$', canSkill('brewgrand')],
+    ['aab1', isAlchemist(), `방어막 (권 ${S.charges})`, canSkill('ashield')],
+    ['aab2', isAlchemist(), S.invuln > 0 ? '무적 중' : `무적 1턴 (권 ${S.charges})`, canSkill('ainvuln')],
+    ['aab3', isAlchemist(), S.power > 0 ? `힘 (${S.power}턴 남음)` : `힘 +3 (권 ${S.charges})`, canSkill('apower')],
+    ['aab4', isAlchemist(), `기절 (권 ${S.charges})`, canSkill('astun')],
     ['mmiracle', isMessiah(), cdLeft('miracle') ? `기적 (${cdLeft('miracle')}턴 뒤)` : '기적: 회복 (6)', canSkill('miracle')],
     ['mjudgment', isMessiah(), cdLeft('judgment') ? `심판 (${cdLeft('judgment')}턴 뒤)` : '심판의 빛 (7)', canSkill('judgment')],
     ['msanct', isMessiah(), S.sanct ? `성역 (${S.sanct.turns}턴 남음)` : cdLeft('sanctuary') ? `성역 (${cdLeft('sanctuary')}턴 뒤)` : '성역 (8)', canSkill('sanctuary')],
@@ -746,11 +762,12 @@ for (let i = 0; i < CELLS; i++) {
   $('board').appendChild(b);
 }
 
-const SKILL_BUTTONS = { mbarrier: 'barrier', mwhip: 'whip', mportal: 'portal', msolar: 'solar', rcall: 'call', rbeam: 'beam', rmissile: 'missile', rblast: 'blast', rshield: 'shield', mmiracle: 'miracle', mjudgment: 'judgment', msanct: 'sanctuary', mnova: 'nova' };
+const SKILL_BUTTONS = { mbarrier: 'barrier', mwhip: 'whip', mportal: 'portal', msolar: 'solar', rcall: 'call', rbeam: 'beam', rmissile: 'missile', rblast: 'blast', rshield: 'shield', mmiracle: 'miracle', mjudgment: 'judgment', msanct: 'sanctuary', mnova: 'nova', abrew1: 'brewsalve', abrew2: 'brewjuice', abrew3: 'brewelixir', abrew4: 'brewgrand', aab1: 'ashield', aab2: 'ainvuln', aab3: 'apower', aab4: 'astun' };
 const skillHint = () => ({
   whip: '같은 줄 4칸 안의 적을 누르세요. 때리고 내 앞으로 끌어옵니다.',
   portal: S.mode.first === null ? '포탈을 열 첫 칸을 누르세요.' : '이어질 두 번째 칸을 누르세요.',
   solar: S.mode.first === null ? '들어 올릴 적을 누르세요.' : '내려놓을 칸을 누르세요. 구멍에 놓으면 떨어집니다.',
+  astun: '기절시킬 적을 누르세요. 3턴 동안 움직이지 못합니다.',
   judgment: '빛을 내릴 방향의 칸을 누르세요. 그 줄의 모든 적을 꿰뚫습니다.',
   beam: '쏠 방향의 칸을 누르세요. 그 줄의 모든 적을 꿰뚫습니다.',
   missile: '폭격할 칸을 누르세요. 그 칸과 상하좌우에 떨어집니다.'
@@ -808,7 +825,7 @@ const MOVES = { ArrowUp:[-1,0], ArrowDown:[1,0], ArrowLeft:[0,-1], ArrowRight:[0
 const HOTKEYS = {
   KeyX: toggleTrap, KeyI: toggleDig, Slash: useRewind, KeyR: rollBonus, KeyZ: undo, KeyH: toggleHook, KeyG: useEye, KeyV: drinkWitch, KeyT: useHourglass, KeyF: useShield, KeyC: eatBurger,
   KeyO: cycleOver, KeyJ: toggleSide, KeyQ: toggleTurret, KeyP: mendTurret, KeyU: upgradeTurret, KeyN: summonClones, KeyY: soulHeal, KeyL: useHand,
-  Digit6: () => toggleSkill(jobSkills()[0]), Digit7: () => toggleSkill(jobSkills()[1]), Digit8: () => toggleSkill(jobSkills()[2]), Digit9: () => toggleSkill(jobSkills()[3]), Digit0: () => toggleSkill(jobSkills()[4]),
+  Digit6: () => toggleSkill(jobSkills()[0]), Digit7: () => toggleSkill(jobSkills()[1]), Digit8: () => toggleSkill(jobSkills()[2]), Digit9: () => toggleSkill(jobSkills()[3]), Digit0: () => toggleSkill(jobSkills()[4]), Minus: () => toggleSkill(jobSkills()[5]), Equal: () => toggleSkill(jobSkills()[6]), Backslash: () => toggleSkill(jobSkills()[7]),
   Digit1: () => selectSupply(0), Digit2: () => selectSupply(1), Digit3: () => selectSupply(2), Digit4: () => selectSupply(3), Digit5: () => selectSupply(4)
 };
 // 효과음과 음악 설정
@@ -868,6 +885,7 @@ function boot(data) {
   renderAuto();
   if (hot || saved) {
     S = hot || saved;
+    fillDefaults(S);
     resumeFrom = saved;
     // 저장이 깨져 있으면 버리고 새로 시작한다
     try { render(); renderOverlay(); } catch (_) { resumeFrom = null; newRun(); render(); renderOverlay(); }

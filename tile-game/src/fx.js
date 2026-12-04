@@ -176,6 +176,7 @@ const Effects = (() => {
     spawn: (e, d) => { ring(e.pos, 'magic', d, 1.3); },
     mend: (e, d) => { ring(e.pos, 'green', d, 1.3); popText(e.pos, `+${e.n}`, 'heal', d); SFX.play('heal', d / 1000); },
     snipe: (e, d) => { beam(e.from, e.to, 'shot', d, 360); e.cells.forEach(i => flash(i, 'red', d + 80, 360)); particles(e.to, 'spark', 8, d + 80); shake(6, d + 80); SFX.play('gun', d / 1000); },
+    tentacle: (e, d) => { beam(e.from, e.to, 'tentacle', d, 380); flash(e.to, e.bite ? 'red' : 'white', d + 120, 360); particles(e.to, e.bite ? 'red' : 'spark', e.bite ? 10 : 6, d + 120); shake(e.bite ? 8 : 4, d + 120); SFX.play(e.bite ? 'hurt' : 'whip', d / 1000); },
     web: (e, d) => { e.cells.forEach((i, k) => ring(i, 'steel', d + k * 40, 1.2)); SFX.play('whip', d / 1000); },
     webbed: (e, d) => { popText(e.pos, '거미줄', 'info', d); ring(e.pos, 'steel', d, 1.5); SFX.play('block', d / 1000); },
     trap: (e, d) => { popText(e.pos, '덫', 'info', d); ring(e.pos, 'impact', d, 1.6); particles(e.pos, 'spark', 8, d); SFX.play('block', d / 1000); },

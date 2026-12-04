@@ -17,6 +17,9 @@ const CFG = {
   shovel: { range: 2, zix: [15, 30], supply: 0.4 }, balance: { perWave: 2 },
   rewind: { turns: 3, uses: 1 }, debtor: { cost: 100, hp: 5, interest: 0.2 },
   messiah: { miracle: { heal: 5, cd: 4 }, judgment: { dmg: 5, cd: 3 }, sanctuary: { turns: 3, cd: 5, cut: 1 }, nova: { dmg: 3, cd: 3 } },
+  alchemist: { herbMax: 5, bagMax: 9, juice: [30, 60], salveSpare: 20, grand: { gear: 50, dark: 30, charges: 20 }, grandCharges: 2,
+               shield: { hp: 5, turns: 3 }, power: { atk: 3, turns: 3 }, stun: { turns: 3, range: 6 } },
+  tentacle: { streak: 3, lash: 4, bite: 6, range: 4, move: 2 },
   trapRange: 2, trapMax: 2, trapDamage: 3, trapTurns: 5,
   healAmount: 1, healRange: 2, sniperKeep: 4,
   webCount: 3, webMax: 8, webBurnDamage: 4, chargeFallDamage: 6,
@@ -216,6 +219,7 @@ const ITEMS = {
   hourglass: { type:'relic', icon:'hourglass', name:'시간의 모래시계', desc:'이어지는 적 차례를 건너뜁니다. 쿨타임 3턴.' },
   shovel:    { type:'relic', icon:'shovel', name:'도굴꾼의 삽', desc:'2칸 안의 빈 바닥을 파서 보급품이나 ZIX$를 얻습니다. 판 칸은 구멍이 됩니다. 쿨타임 3턴.' },
   rewind:    { type:'relic', icon:'rewind', name:'되감기 시계', desc:'쓰면 3턴 전의 상태로 돌아갑니다. 그 사이 얻은 ZIX$와 Dark ZIX$는 가져옵니다. 판당 1번.' },
+  tentacle:  { type:'relic', icon:'tentacle', name:'촉수', desc:'내구도가 없습니다. 3턴 연속으로 매 턴 적을 처치하면 검은 촉수가 깨어나 그 웨이브 동안 혼자 움직입니다. 사선과 직선으로 촉수를 날려 때리고, 가까이 있는 적은 입을 벌려 물어뜯습니다.' },
   wings:     { type:'relic', icon:'wings', name:'날개',            desc:'주사위 없이 매 턴 최대 5칸을 날고 구멍을 무시합니다. 장착한 동안 무기 공격 불가.' },
   stone:     { type:'relic', icon:'stone',  name:'부유석',          desc:'웨이브당 1회, 발밑이 무너지면 가까운 바닥으로 올라옵니다.' },
   trap:      { type:'relic', icon:'trap',   name:'덫',              desc:'2칸 안의 빈 바닥에 설치합니다. 밟은 적은 피해 3을 입고 5턴 동안 못 움직입니다. 최대 2개, 쿨타임 3턴.' },
@@ -231,6 +235,7 @@ const ITEMS = {
   pole:      { type:'passive', icon:'pole',   name:'장대',          desc:'일직선의 구멍을 최대 2칸까지 뛰어넘습니다. 한 번 넘는 데 걸음 1을 씁니다.' },
   balance:   { type:'passive', icon:'balance', name:'균형 감각', desc:'웨이브마다 2번, 붕괴 예고 칸 위에서 턴을 끝내도 내 발밑은 무너지지 않습니다.' },
   debtor:    { type:'passive', icon:'debt', name:'빚쟁이', desc:'체력이 0이 되거나 떨어질 때 웨이브당 한 번 ZIX$ 100을 내고 살아납니다(체력 5). 모자라면 빚으로 남고, 다음 웨이브에 갚으며 이자가 붙습니다. 빚이 있으면 쓸 수 없습니다.' },
+  footprint: { type:'passive', icon:'footprint', name:'발자국', desc:'내가 지나간 칸은 그 턴과 다음 턴 동안 단단해져 무너지지 않습니다.' },
   feet:      { type:'passive', icon:'boot',   name:'가벼운 발',     desc:'턴을 끝낸 발밑 칸은 턴 끝 붕괴를 받지 않습니다.' },
   lodestone: { type:'passive', icon:'lodestone', name:'자석',      desc:'2턴마다 2칸 이내의 적은 1칸 밀고, 3~4칸의 적은 1칸 당깁니다. 구멍에 빠지면 낙사. 보스 제외.' },
   radio:     { type:'passive', icon:'radio',  name:'무전기',        desc:'턴마다 보급품 2개가 바닥에 떨어집니다. 바닥에는 6개까지 남습니다.' },
@@ -253,6 +258,7 @@ const JOBS = {
   shifter:    { icon:'shifter', name:'셰이프시프터', hp:-4, steps:0, innate:[], morph:true, desc:'체력이 매우 약합니다. 4턴마다 빨간 괴물로 변해 3턴 동안 피해 +5, 체력 +30을 얻고 핸드를 씁니다. 핸드는 모든 적을 내 앞으로 끌어옵니다(턴에 한 번).' },
   necro:      { icon:'necro', name:'네크로맨서', hp:-4, steps:-2, crumble:2, innate:['necromancer'], summoner:true, desc:'체력 6, 주사위 걸음 -2, 바닥이 2배 빨리 무너집니다. 6턴마다 해골 병사를 받고, 적이 쓰러질 때마다 영혼을 얻습니다. 영혼으로 회복, 부활권, 래리, 해골왕을 씁니다.' },
   wizard:     { icon:'wizard', name:'마법사', hp:-2, steps:0, innate:[], mana:true, desc:'체력 8. 마력이 턴마다 1씩 차고(처음 3, 최대 10) 주문에 씁니다. 방어막(2), 마력 채찍(2), 차원포탈(3), 솔라리스의 눈(5).' },
+  alchemist:  { icon:'alchemist', name:'연금술사', hp:-2, steps:0, innate:[], alchemy:true, desc:'체력 8. 땅에 자라는 풀, 꽃, 약초를 모아 제조합니다. 보급품, ZIX$, 능력 사용권, 장비를 얻습니다. 능력은 방어막, 무적, 힘, 기절.' },
   messiah:    { icon:'messiah', name:'메시아', hp:0, steps:0, innate:[], rise:true, desc:'웨이브마다 한 번, 쓰러지거나 떨어져도 체력 절반으로 부활합니다. 기적(회복), 심판(줄 관통), 성역(보호 구역), 성광(주변 밀어내기)을 씁니다.' },
   robot:      { icon:'robot', name:'웨어러블로봇', hp:0, steps:0, innate:[], suit:true, desc:'슈트를 입기 전에는 모험가와 같습니다. 슈트를 부르면 5턴 뒤 도착해, 피해 +3과 슈트 체력 14를 얻고 걸음 -1. 빔, 미사일 폭격, 자폭, 방패를 씁니다.' },
   scientist:  { icon:'scientist', name:'과학자', hp:-5, steps:0, innate:['clone', 'turret'], clones:8, turrets:6, desc:'분신과 터렛을 타고납니다(칸과 내구도 없음). 분신은 8명, 터렛은 6개까지 둡니다. 본체는 매우 약합니다.' }
@@ -284,6 +290,7 @@ const SIDEARMS = {
   pickaxe:  { icon:'pickaxe',  name:'곡괭이', price:100, cooldown:3,  range:3, dig:true, desc:'3칸 안의 타일을 한 단계 부숩니다. 쿨타임 3턴.' },
   talisman: { icon:'talisman', name:'부적',   price:150, cooldown:3,  dmg:4, range:4, charm:true, fuse:3, ignoreShield:true, desc:'직선 4칸의 첫 적에게 붙입니다. 3턴 뒤 그 적을 중심으로 3x3이 폭발해 피해 4. 나는 맞지 않습니다. 쿨타임 3턴.' },
   grapnel:  { icon:'grapnel', name:'갈고리', price:120, cooldown:3, range:4, fetch:true, ignoreShield:true, desc:'바닥의 보급품과 상자를 거리에 상관없이 끌어옵니다. 직선 4칸의 적은 2칸 끌어당깁니다. 쿨타임 3턴.' },
+  stormcloud: { icon:'cloud', name:'먹구름', price:150, cooldown:3, range:6, cloud:true, dmg:3, turns:3, ignoreShield:true, desc:'칸 하나를 골라 먹구름을 띄웁니다. 그 칸과 상하좌우에 3턴 동안 머무는 적에게 매 턴 번개가 내려 피해 3. 쿨타임 3턴.' },
   pistol:   { icon:'pistol',   name:'권총',   price:200, cooldown:3,  dmg:5, range:N, ignoreShield:true, desc:'직선 끝까지의 첫 적에게 피해 5. 방패 무시. 쿨타임 3턴.' }
 };
 

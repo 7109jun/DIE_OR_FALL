@@ -177,6 +177,6 @@ if __name__ == '__main__':
     m.OUT.mkdir(exist_ok=True)
     wav, mp3 = m.OUT / 'ending-music.wav', m.OUT / 'ending-music.mp3'
     wavfile.write(wav, SR, (result * 32767).astype(np.int16))
-    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(wav), '-b:a', '192k', '-id3v2_version', '3',
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(wav), '-b:a', '112k', '-id3v2_version', '3',
                     '-metadata', f'title={TITLE}', '-metadata', f'artist={ARTIST}', str(mp3)], check=True)
     print(f'{wav.name} {len(result) / SR:.2f}초, {mp3.name} {mp3.stat().st_size // 1024}KB')
