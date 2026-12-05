@@ -131,6 +131,16 @@ const Tutorial = (() => {
       { title: '빔', text: '슈트를 입으면 빔, 미사일, 자폭, 방패를 씁니다. 빔을 누르고 방향의 칸을 누르세요.',
         setup() { base(); S.suit = { hp: CFG.robot.suitHp }; place('chaser', 24); }, done: () => cdLeft('beam') > 0, target: () => S.mode ? [cell(24)] : [el('rbeam')] }
     ],
+    creditor: [
+      { title: '처치 보상', text: '채권자는 적을 처치하면 ZIX$를 1~2배로 받습니다. 대신 적에게 맞으면 돈을 뺏기고, 그 적을 처치하면 절반을 돌려받습니다. 적을 쓰러뜨리세요.',
+        setup() { base(); S.zix = 100; place('chaser', 17); }, done: () => !S.enemies.length && S.zix > 100, target: () => S.enemies.map(e => cell(e.pos)) },
+      { title: '보호막', text: '30 ZIX$를 내고 최대 체력 25%(최소 1)의 보호막을 칩니다. 맞기 전에 막으면 돈도 뺏기지 않습니다. 단추를 눌러 보세요.',
+        setup() { base(); S.zix = 100; }, done: () => !!S.barrier, target: () => [el('cshield')] },
+      { title: '주식 사기', text: '주식 A는 정해진 흐름을 따르고 내가 적을 처치하면 오르고 맞으면 내립니다. B는 매 턴 무작위입니다. 싸게 사서 비싸게 파세요. A를 한 주 사 보세요.',
+        setup() { base(); S.zix = 100; }, done: () => stock().held.A > 0, target: () => [el('sbuya')] },
+      { title: '주식 팔기', text: '가진 주식은 값이 오르면 팔아 이익을 냅니다. 한 주씩 사고팔고 턴을 쓰지 않습니다. A를 파세요.',
+        setup() { base(); S.zix = 100; stock().held.A = 1; }, done: () => stock().held.A === 0, target: () => [el('ssella')] }
+    ],
     spiderman: [
       { title: '거미줄 이동', text: '갈고리처럼 날아가고 사선도 됩니다. 턴에 6번까지 쓰고, 거미가 있는 칸을 누르면 자리를 바꿔 순간이동합니다.',
         setup() { base(); S.allies = [3, 5, 1].map((pos, n) => ({ id: S.nextId++, kind: 'spiderling', pal: true, pos, hp: 1, maxHp: 1, turns: 5 })); },
@@ -153,7 +163,7 @@ const Tutorial = (() => {
     ]
   };
   const JOB_TIP = { giant: '걸음이 적은 몸으로 싸우기', gambler: '상자와 도박사의 눈', assassin: '빠른 공격과 빨리 무너지는 바닥', shifter: '변신과 핸드', necro: '영혼과 해골 병사',
-    wizard: '마력과 주문', alchemist: '채집, 제조, 사용권', messiah: '기적과 심판의 빛', robot: '슈트 호출과 빔', spiderman: '거미줄 이동과 거미줄 치기', summoner: '하수인 소환', scientist: '분신과 터렛' };
+    wizard: '마력과 주문', alchemist: '채집, 제조, 사용권', messiah: '기적과 심판의 빛', robot: '슈트 호출과 빔', spiderman: '거미줄 이동과 거미줄 치기', summoner: '하수인 소환', scientist: '분신과 터렛', creditor: '주식과 보호막, 뺏긴 돈' };
   const jobSteps = id => [...JOB_STEPS[id], { title: '마무리', text: `${JOBS[id].name} 튜토리얼을 마쳤습니다. 이 직업으로 바로 시작하거나, 연습 모드에서 더 해 보세요.`, setup() { base(); } }];
   const STEPS = () => kind === 'job' ? jobSteps(job) : BASIC;
   const last = () => index === STEPS().length - 1;

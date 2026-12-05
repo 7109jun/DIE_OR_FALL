@@ -22,6 +22,7 @@ const CFG = {
   tentacle: { streak: 3, lash: 4, bite: 6, range: 4, arms: 2 },
   smoke: { turns: 2 }, aegis: { hp: 4 }, bell: { range: 3, heal: 5, atkTurns: 3, atkUp: 1 },
   spiders: { count: 8, turns: 3, steps: 4, hits: 8, bonus: 2, bossDmg: 3 }, quintFloors: [35, 45],
+  creditor: { mult: [1, 2], steal: 10, stealPct: 0.05, shield: { cost: 30, pct: 0.25, cap: 1, turns: 4 }, stock: { start: 20, min: 5, max: 80, hold: 10, wave: [0, 3, 6, 8, 6, 3, 0, -3, -6, -8, -6, -3], kill: 2, hit: -3, decay: 1, rand: [8, 40] } },
   spiderman: { minHp: 2, start: 4, grow: 2, max: 8, life: 5, moves: 6, net: { range: 5, turns: 6, bossTurns: 2, cd: 2 } },
   summoner: { max: 10 }, twin: { hp: 3, hurt: 2 }, potion: { heal: 4 },
   trapRange: 2, trapMax: 2, trapDamage: 3, trapTurns: 5,
@@ -296,6 +297,7 @@ const JOBS = {
   alchemist:  { icon:'alchemist', name:'연금술사', hp:-2, steps:0, innate:[], alchemy:true, desc:'체력 8. 땅에 자라는 풀, 꽃, 약초를 모아 제조합니다. 보급품, ZIX$, 능력 사용권, 장비를 얻습니다. 능력은 방어막, 무적, 힘, 기절.' },
   messiah:    { icon:'messiah', name:'메시아', hp:0, steps:0, innate:[], rise:true, desc:'웨이브마다 한 번, 쓰러지거나 떨어져도 체력 절반으로 부활합니다. 기적(회복), 심판(줄 관통), 성역(보호 구역), 성광(주변 밀어내기)을 씁니다.' },
   robot:      { icon:'robot', name:'웨어러블로봇', hp:0, steps:0, innate:[], suit:true, desc:'슈트를 입기 전에는 모험가와 같습니다. 슈트를 부르면 5턴 뒤 도착해, 피해 +3과 슈트 체력 14를 얻고 걸음 -1. 빔, 미사일 폭격, 자폭, 방패를 씁니다.' },
+  creditor:   { icon:'creditor', name:'채권자', hp:0, steps:0, innate:['debtor'], stocks:true, desc:'빚쟁이를 타고납니다. 적을 처치하면 ZIX$를 1~2배로 받지만, 적에게 맞으면 돈을 뺏기고 그 적을 처치하면 절반을 돌려받습니다. 주식 A(정해진 흐름과 내 행동으로 변함)와 B(무작위)를 사고팔며, 30 ZIX$로 최대 체력 25%의 보호막을 칩니다.' },
   spiderman:  { icon:'spiderman', name:'거미인간', hp:-4, steps:0, innate:[], web:true, desc:'체력 6에서 시작합니다. 거미가 한 마리 있을 때마다 최대 체력이 늘어납니다(없으면 2, 8마리면 10). 거미는 매 턴 2마리씩 나타나 5턴 동안 싸웁니다. 거미줄 치기로 적을 6턴 동안 기절시키고, 거미줄 이동은 턴에 6번까지 사선으로도 날아가며 거미가 있는 칸으로는 순간이동합니다. 거미줄에 걸린 적은 거미에게 2배 피해를 입습니다.' },
   summoner:   { icon:'summoner', name:'소환사', hp:-1, steps:0, innate:[], summon:true, desc:'체력 9. 하수인 7종(병정, 궁수, 방패병, 박쥐, 폭탄병, 치유 정령, 거인)을 불러냅니다. 하수인은 각자 쿨타임이 있고, 동시에 10명까지 둡니다. 소환은 턴을 쓰지 않습니다.' },
   scientist:  { icon:'scientist', name:'과학자', hp:-5, steps:0, innate:['clone', 'turret'], clones:8, turrets:6, desc:'분신과 터렛을 타고납니다(칸과 내구도 없음). 분신은 8명, 터렛은 6개까지 둡니다. 본체는 매우 약합니다.' }

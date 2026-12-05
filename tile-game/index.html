@@ -396,7 +396,7 @@ body{-webkit-text-size-adjust:100%}
 
 <div class="wrap">
   <header class="top">
-    <h1 id="title">Die or Fall <small>무너지는 던전 v3.2</small></h1>
+    <h1 id="title">Die or Fall <small>무너지는 던전 v3.3</small></h1>
     <div class="sound">
       <button class="btn" id="dex">도감 (I)</button>
       <button class="btn" id="story">인트로</button>
@@ -473,6 +473,11 @@ body{-webkit-text-size-adjust:100%}
           <button class="btn" id="rmissile" hidden></button>
           <button class="btn" id="rblast" hidden></button>
           <button class="btn" id="rshield" hidden></button>
+          <button class="btn" id="cshield" hidden></button>
+          <button class="btn" id="sbuya" hidden></button>
+          <button class="btn" id="ssella" hidden></button>
+          <button class="btn" id="sbuyb" hidden></button>
+          <button class="btn" id="ssellb" hidden></button>
           <button class="btn" id="wnet" hidden></button>
           <button class="btn" id="wshot" hidden></button>
           <button class="btn" id="sumsoldier" hidden></button>
@@ -629,6 +634,7 @@ const CFG = {
   tentacle: { streak: 3, lash: 4, bite: 6, range: 4, arms: 2 },
   smoke: { turns: 2 }, aegis: { hp: 4 }, bell: { range: 3, heal: 5, atkTurns: 3, atkUp: 1 },
   spiders: { count: 8, turns: 3, steps: 4, hits: 8, bonus: 2, bossDmg: 3 }, quintFloors: [35, 45],
+  creditor: { mult: [1, 2], steal: 10, stealPct: 0.05, shield: { cost: 30, pct: 0.25, cap: 1, turns: 4 }, stock: { start: 20, min: 5, max: 80, hold: 10, wave: [0, 3, 6, 8, 6, 3, 0, -3, -6, -8, -6, -3], kill: 2, hit: -3, decay: 1, rand: [8, 40] } },
   spiderman: { minHp: 2, start: 4, grow: 2, max: 8, life: 5, moves: 6, net: { range: 5, turns: 6, bossTurns: 2, cd: 2 } },
   summoner: { max: 10 }, twin: { hp: 3, hurt: 2 }, potion: { heal: 4 },
   trapRange: 2, trapMax: 2, trapDamage: 3, trapTurns: 5,
@@ -903,6 +909,7 @@ const JOBS = {
   alchemist:  { icon:'alchemist', name:'연금술사', hp:-2, steps:0, innate:[], alchemy:true, desc:'체력 8. 땅에 자라는 풀, 꽃, 약초를 모아 제조합니다. 보급품, ZIX$, 능력 사용권, 장비를 얻습니다. 능력은 방어막, 무적, 힘, 기절.' },
   messiah:    { icon:'messiah', name:'메시아', hp:0, steps:0, innate:[], rise:true, desc:'웨이브마다 한 번, 쓰러지거나 떨어져도 체력 절반으로 부활합니다. 기적(회복), 심판(줄 관통), 성역(보호 구역), 성광(주변 밀어내기)을 씁니다.' },
   robot:      { icon:'robot', name:'웨어러블로봇', hp:0, steps:0, innate:[], suit:true, desc:'슈트를 입기 전에는 모험가와 같습니다. 슈트를 부르면 5턴 뒤 도착해, 피해 +3과 슈트 체력 14를 얻고 걸음 -1. 빔, 미사일 폭격, 자폭, 방패를 씁니다.' },
+  creditor:   { icon:'creditor', name:'채권자', hp:0, steps:0, innate:['debtor'], stocks:true, desc:'빚쟁이를 타고납니다. 적을 처치하면 ZIX$를 1~2배로 받지만, 적에게 맞으면 돈을 뺏기고 그 적을 처치하면 절반을 돌려받습니다. 주식 A(정해진 흐름과 내 행동으로 변함)와 B(무작위)를 사고팔며, 30 ZIX$로 최대 체력 25%의 보호막을 칩니다.' },
   spiderman:  { icon:'spiderman', name:'거미인간', hp:-4, steps:0, innate:[], web:true, desc:'체력 6에서 시작합니다. 거미가 한 마리 있을 때마다 최대 체력이 늘어납니다(없으면 2, 8마리면 10). 거미는 매 턴 2마리씩 나타나 5턴 동안 싸웁니다. 거미줄 치기로 적을 6턴 동안 기절시키고, 거미줄 이동은 턴에 6번까지 사선으로도 날아가며 거미가 있는 칸으로는 순간이동합니다. 거미줄에 걸린 적은 거미에게 2배 피해를 입습니다.' },
   summoner:   { icon:'summoner', name:'소환사', hp:-1, steps:0, innate:[], summon:true, desc:'체력 9. 하수인 7종(병정, 궁수, 방패병, 박쥐, 폭탄병, 치유 정령, 거인)을 불러냅니다. 하수인은 각자 쿨타임이 있고, 동시에 10명까지 둡니다. 소환은 턴을 쓰지 않습니다.' },
   scientist:  { icon:'scientist', name:'과학자', hp:-5, steps:0, innate:['clone', 'turret'], clones:8, turrets:6, desc:'분신과 터렛을 타고납니다(칸과 내구도 없음). 분신은 8명, 터렛은 6개까지 둡니다. 본체는 매우 약합니다.' }
@@ -1171,6 +1178,7 @@ Object.assign(ART, {
   sm_spirit:  ['....kkkk....','...kwwwwk...','..kwwwwwwk..','..kwkwwkwk..','..kwwwwwwk..','..kwwkkwwk..','...kwwwwk...','..kwwwwwwk..','..kwkwwkwk..','...k.kk.k...','............','............'],
   sm_golem:   ['...kkkkkk...','..kddddddk..','..kdrddrdk..','..kddddddk..','.kkddkkddkk.','kdddddddddk.','kdddgggdddk.','kdddgggdddk.','.kdddddddk..','.kddk.kddk..','.kddk.kddk..','..kk...kk...'],
   twin:       ['....kkkk....','...kddddk...','..kddddddk..','..kdkddkdk..','..kddddddk..','...kkkkkk...','..kddddddk..','.kdddddddkk.','.kdkddddkdk.','...kdkkdk...','...kk..kk...','............'],
+  creditor:   ['....kkkk....','...kKKKKk...','..kkkkkkkk..','...kskssk...','...ksssskyk.','...kkmmkk.y.','..kKKwwKKky.','.kKKKwrKKKk.','.kKKKwwKKKk.','.ksKKKKKKsk.','..kKKkkKKk..','..kkk..kkk..'],
   spiderman:  ['.k...kk...k.','..k.krrk.k..','...kkkkkk...','...kddddk...','..kdssssdk..','..kskssksk..','...kssssk...','..kKKKKKKk..','.kKKKddKKKk.','.kKKKrrKKKk.','..kKKkkKKk..','..kkk..kkk..'],
   summoner:   ['....kkkk..p.','...kpppk.pyp','..kppppk..p.','..kssssk..k.','..ksksk...k.','...kppk...k.','..kppppk..k.','.kpppppk..k.','.kspppsk..k.','.kppppppk.k.','.kppppppk.k.','..kkkkkkk.k.'],
   scythe:     ['...kkkkk....','..kggggggk..','.kgkkkkkgk..','.kgk....kgk.','.kk......kk.','.........ok.','........ok..','.......ok...','......ok....','.....ok.....','....ok......','....kk......'],
@@ -1432,7 +1440,7 @@ function newFloor() {
 
 // 새 기능이 더해지기 전에 저장된 판에는 없는 값을 채운다
 function fillDefaults(s) {
-  const base = { webMoves: 0, twin: { prev: null, now: { steps: [], atk: null }, gone: false }, smoke: 0, aegis: null, herbs: [], bag: { grass: 0, flower: 0, herb: 0 }, charges: 0, invuln: 0, power: 0, tentacle: null, tStreak: 0, clouds: [], foot: [], footPrev: [],
+  const base = { stock: null, webMoves: 0, twin: { prev: null, now: { steps: [], atk: null }, gone: false }, smoke: 0, aegis: null, herbs: [], bag: { grass: 0, flower: 0, herb: 0 }, charges: 0, invuln: 0, power: 0, tentacle: null, tStreak: 0, clouds: [], foot: [], footPrev: [],
                  riseUsed: false, debtUsed: false, reload: 0, sanct: null, balanceUsed: 0, rewinds: 0 };
   for (const k in base) if (s[k] === undefined) s[k] = base[k];
   for (const k of ['shovel', 'talisman', 'grapnel', 'miracle', 'judgment', 'nova', 'stormcloud', 'clonestar', 'spiders', 'seabow', 'sumsoldier', 'sumarcher', 'sumguard', 'sumbat', 'sumbomber', 'sumspirit', 'sumgolem', 'webnet']) if (s.cd && s.cd[k] === undefined) s.cd[k] = 0;
@@ -1461,6 +1469,7 @@ function startTurn() {
   wakeTentacle();
   spawnTwin();
   tickSpiderman();
+  tickStock();
   growHerbs();
   Object.assign(S, { dice: [], chosen: null, steps: 0, rolled: false, bonus: false, bonusUsed: false,
                      picking: false, picks: [], moved: false, attacked: false, chained: false, shots: 0, volley: null, warded: false, slew: false, winged: false, bloody: false, handed: false, usedNow: [], turnKills: S.kills, over: 0,
@@ -3033,6 +3042,60 @@ function castNet(i) {
 }
 
 
+// ───── 채권자 ─────
+const shieldCap = () => Math.ceil(S.maxHp * CFG.creditor.shield.cap);
+const shieldLeft = () => shieldCap() - (S.barrier?.hp || 0);
+function castCshield() {
+  const c = CFG.creditor.shield;
+  S.zix -= c.cost;
+  const add = Math.min(shieldLeft(), Math.max(1, Math.ceil(S.maxHp * c.pct)));
+  S.barrier = { hp: (S.barrier?.hp || 0) + add, turns: Math.max(S.barrier?.turns || 0, c.turns) };
+  say(`${c.cost} ZIX$로 보호막 ${add}를 쳤습니다. (보호막 ${S.barrier.hp}/${shieldCap()})`);
+  emit('skill', { pos: S.player });
+  commit();
+}
+// 맞으면 돈을 뺏기고, 때린 적을 처치하면 절반을 돌려받는다
+function stealZix(n) {
+  if (!isCreditor() || S.zix <= 0) return;
+  const take = Math.min(S.zix, n * Math.max(CFG.creditor.steal, Math.ceil(S.zix * CFG.creditor.stealPct)));
+  S.zix -= take;
+  stockMove(CFG.creditor.stock.hit);
+  if (striker) striker.loot = (striker.loot || 0) + take;
+  say(`${take} ZIX$를 뺏겼습니다.${striker ? ' 그 적을 처치하면 절반을 돌려받습니다.' : ''}`);
+}
+// 주식 A는 정해진 흐름에 내 행동(처치는 오름, 피격은 내림)이 더해져 움직이고, B는 매 턴 무작위로 정해진다
+const newStock = () => ({ A: CFG.creditor.stock.start, B: CFG.creditor.stock.start, dA: 0, dB: 0, t: 0, bias: 0, held: { A: 0, B: 0 } });
+const NO_STOCK = newStock();
+const stock = () => S.stock || (isCreditor() ? (S.stock = newStock()) : NO_STOCK);
+const stockClamp = n => Math.max(CFG.creditor.stock.min, Math.min(CFG.creditor.stock.max, n));
+const stockWave = t => CFG.creditor.stock.wave[((t % CFG.creditor.stock.wave.length) + CFG.creditor.stock.wave.length) % CFG.creditor.stock.wave.length];
+const stockA = st => stockClamp(CFG.creditor.stock.start + stockWave(st.t) + st.bias);
+function stockMove(by) {
+  if (!isCreditor()) return;
+  const st = stock();
+  st.bias += by;
+  st.A = stockA(st);
+}
+function tickStock() {
+  if (!isCreditor() || S.tutorial) return;
+  const st = stock(), c = CFG.creditor.stock, a = st.A, b = st.B;
+  st.t++;
+  st.bias = st.bias > 0 ? Math.max(0, st.bias - c.decay) : Math.min(0, st.bias + c.decay);
+  st.A = stockA(st);
+  st.B = stockClamp(between(c.rand) + Math.round((c.start - st.A) / 2)); // 경쟁: A가 오르면 B의 범위는 내려간다
+  st.dA = st.A - a;
+  st.dB = st.B - b;
+}
+const canTrade = (k, how) => isCreditor() && playing() && (how === 'buy' ? S.zix >= stock()[k] && stock().held[k] < CFG.creditor.stock.hold : stock().held[k] > 0);
+function tradeStock(k, how) {
+  if (!canTrade(k, how)) return;
+  const st = stock();
+  if (how === 'buy') { S.zix -= st[k]; st.held[k]++; say(`주식 ${k} 한 주를 ${st[k]} ZIX$에 샀습니다.`); }
+  else { S.zix += st[k]; st.held[k]--; say(`주식 ${k} 한 주를 ${st[k]} ZIX$에 팔았습니다.`); }
+  emit('select');
+  commit();
+}
+
 // ───── 마법사와 웨어러블로봇: 주문과 슈트 ─────
 const isWizard = () => !!JOBS[S.job].mana;
 const isRobot = () => !!JOBS[S.job].suit;
@@ -3043,8 +3106,9 @@ const isAlchemist = () => !!JOBS[S.job].alchemy;
 const ALCH_SKILLS = ['brewsalve', 'brewjuice', 'brewelixir', 'brewgrand', 'ashield', 'ainvuln', 'apower', 'astun'];
 const isSummoner = () => !!JOBS[S.job].summon;
 const isSpiderman = () => !!JOBS[S.job].web;
+const isCreditor = () => !!JOBS[S.job].stocks;
 const SUM_SKILLS = Object.keys(SUMMONS).map(k => 'sum' + k);
-const jobSkills = () => isSpiderman() ? ['webnet', 'webshot'] : isSummoner() ? SUM_SKILLS : isAlchemist() ? ALCH_SKILLS : isMessiah() ? ['miracle', 'judgment', 'sanctuary', 'nova'] : isWizard() ? ['barrier', 'whip', 'portal', 'solar'] : isRobot() ? ['call', 'beam', 'missile', 'blast', 'shield'] : [];
+const jobSkills = () => isCreditor() ? ['cshield'] : isSpiderman() ? ['webnet', 'webshot'] : isSummoner() ? SUM_SKILLS : isAlchemist() ? ALCH_SKILLS : isMessiah() ? ['miracle', 'judgment', 'sanctuary', 'nova'] : isWizard() ? ['barrier', 'whip', 'portal', 'solar'] : isRobot() ? ['call', 'beam', 'missile', 'blast', 'shield'] : [];
 const cdLeft = id => S.cd[id] || 0;
 function tickWizard() {
   if (isWizard()) {
@@ -3062,6 +3126,7 @@ const whipFoes = () => foes().filter(e => lit(e.pos) && (row(e.pos) === row(S.pl
 const liftable = () => foes().filter(e => lit(e.pos) && !isBig(e) && e.type !== 'shadow' && !jailed(e));
 function canSkill(id) {
   if (!able() || !jobSkills().includes(id)) return false;
+  if (isCreditor()) return able() && S.zix >= CFG.creditor.shield.cost && shieldLeft() > 0;
   if (isSpiderman()) return id === 'webnet' ? cdLeft('webnet') === 0 && netFoes().length > 0 : webTargets().length > 0;
   if (isSummoner()) return cdLeft(id) === 0 && minionCount() < CFG.summoner.max && !!summonSpot();
   if (isAlchemist()) {
@@ -3121,7 +3186,7 @@ function toggleSkill(id) {
   S.mode = null;
   if (needsTarget(id)) { S.mode = { type: 'skill', id, first: null }; return; }
   if (id.startsWith('sum')) { summonMinion(id.slice(3)); return; }
-  ({ barrier: castBarrier, call: callSuit, blast: selfDestruct, shield: robotShield, miracle: castMiracle, sanctuary: castSanctuary, nova: castNova, brewsalve: () => brew('salve'), brewjuice: () => brew('juice'), brewelixir: () => brew('elixir'), brewgrand: () => brew('grand'), ashield: () => alchemy('shield'), ainvuln: () => alchemy('invuln'), apower: () => alchemy('power') })[id]();
+  ({ barrier: castBarrier, call: callSuit, blast: selfDestruct, shield: robotShield, miracle: castMiracle, sanctuary: castSanctuary, nova: castNova, cshield: castCshield, brewsalve: () => brew('salve'), brewjuice: () => brew('juice'), brewelixir: () => brew('elixir'), brewgrand: () => brew('grand'), ashield: () => alchemy('shield'), ainvuln: () => alchemy('invuln'), apower: () => alchemy('power') })[id]();
 }
 function skillTap(i) {
   const m = S.mode;
@@ -3895,7 +3960,10 @@ function kill(e, cause) {
     emit('die', { pos: o.pos, kind: o.type });
   }
   const base = isBoss(e) ? CFG.zix.boss : isElite(e) ? CFG.zix.elite : CFG.zix.kill;
-  const earned = Math.round(base * (teamHas('magnet') ? CFG.zix.magnet : 1) * (curse().zix || 1));
+  const earned = Math.round(base * (teamHas('magnet') ? CFG.zix.magnet : 1) * (curse().zix || 1)) * (isCreditor() ? between(CFG.creditor.mult) : 1);
+  const back = isCreditor() ? Math.floor((e.loot || 0) / 2) : 0;
+  stockMove(CFG.creditor.stock.kill);
+  if (back) S.zix += back;
   if (has('magnet')) wear('magnet');
   creditKills(cause);
   gainSouls(isBoss(e) ? CFG.necro.soulBoss : isElite(e) ? 3 : 1);
@@ -3903,7 +3971,7 @@ function kill(e, cause) {
   // Dark ZIX$는 주 무기로 직접 쓰러뜨렸을 때만 얻는다
   const dark = cause === 'weapon' && S.floor >= CFG.dark.from ? CFG.dark[isBoss(e) ? 'boss' : isElite(e) ? 'elite' : 'kill'] : 0;
   S.dark += dark;
-  say(`${TYPES[e.type].name} 처치 (${S.kills}/${CFG.goal}) +${earned} ZIX$${dark ? ` +${dark} Dark ZIX$` : ''}`);
+  say(`${TYPES[e.type].name} 처치 (${S.kills}/${CFG.goal}) +${earned} ZIX$${back ? ` (뺏긴 돈 ${back} 회수)` : ''}${dark ? ` +${dark} Dark ZIX$` : ''}`);
   emit('die', { pos: e.pos, kind: e.type, fall: cause === 'fall', zix: earned, dark });
   if (e.type === 'bomber') S.boom = [];
   if (isElite(e)) { S.eliteBonus = (S.eliteBonus || 0) + 1; say('엘리트 처치! 유물 보상이 한 번 더 나옵니다.'); }
@@ -3991,6 +4059,7 @@ function damagePlayer(n, why, direct) {
   }
   S.hitWave = true;
   S.hp = Math.max(0, S.hp - n);
+  stealZix(n);
   emit('hurt', { pos: S.player, n });
   say(`${why} (-${n})`);
   if (S.hp === 0 && !lastChance(false)) defeat(why);
@@ -5615,6 +5684,16 @@ const Tutorial = (() => {
       { title: '빔', text: '슈트를 입으면 빔, 미사일, 자폭, 방패를 씁니다. 빔을 누르고 방향의 칸을 누르세요.',
         setup() { base(); S.suit = { hp: CFG.robot.suitHp }; place('chaser', 24); }, done: () => cdLeft('beam') > 0, target: () => S.mode ? [cell(24)] : [el('rbeam')] }
     ],
+    creditor: [
+      { title: '처치 보상', text: '채권자는 적을 처치하면 ZIX$를 1~2배로 받습니다. 대신 적에게 맞으면 돈을 뺏기고, 그 적을 처치하면 절반을 돌려받습니다. 적을 쓰러뜨리세요.',
+        setup() { base(); S.zix = 100; place('chaser', 17); }, done: () => !S.enemies.length && S.zix > 100, target: () => S.enemies.map(e => cell(e.pos)) },
+      { title: '보호막', text: '30 ZIX$를 내고 최대 체력 25%(최소 1)의 보호막을 칩니다. 맞기 전에 막으면 돈도 뺏기지 않습니다. 단추를 눌러 보세요.',
+        setup() { base(); S.zix = 100; }, done: () => !!S.barrier, target: () => [el('cshield')] },
+      { title: '주식 사기', text: '주식 A는 정해진 흐름을 따르고 내가 적을 처치하면 오르고 맞으면 내립니다. B는 매 턴 무작위입니다. 싸게 사서 비싸게 파세요. A를 한 주 사 보세요.',
+        setup() { base(); S.zix = 100; }, done: () => stock().held.A > 0, target: () => [el('sbuya')] },
+      { title: '주식 팔기', text: '가진 주식은 값이 오르면 팔아 이익을 냅니다. 한 주씩 사고팔고 턴을 쓰지 않습니다. A를 파세요.',
+        setup() { base(); S.zix = 100; stock().held.A = 1; }, done: () => stock().held.A === 0, target: () => [el('ssella')] }
+    ],
     spiderman: [
       { title: '거미줄 이동', text: '갈고리처럼 날아가고 사선도 됩니다. 턴에 6번까지 쓰고, 거미가 있는 칸을 누르면 자리를 바꿔 순간이동합니다.',
         setup() { base(); S.allies = [3, 5, 1].map((pos, n) => ({ id: S.nextId++, kind: 'spiderling', pal: true, pos, hp: 1, maxHp: 1, turns: 5 })); },
@@ -5637,7 +5716,7 @@ const Tutorial = (() => {
     ]
   };
   const JOB_TIP = { giant: '걸음이 적은 몸으로 싸우기', gambler: '상자와 도박사의 눈', assassin: '빠른 공격과 빨리 무너지는 바닥', shifter: '변신과 핸드', necro: '영혼과 해골 병사',
-    wizard: '마력과 주문', alchemist: '채집, 제조, 사용권', messiah: '기적과 심판의 빛', robot: '슈트 호출과 빔', spiderman: '거미줄 이동과 거미줄 치기', summoner: '하수인 소환', scientist: '분신과 터렛' };
+    wizard: '마력과 주문', alchemist: '채집, 제조, 사용권', messiah: '기적과 심판의 빛', robot: '슈트 호출과 빔', spiderman: '거미줄 이동과 거미줄 치기', summoner: '하수인 소환', scientist: '분신과 터렛', creditor: '주식과 보호막, 뺏긴 돈' };
   const jobSteps = id => [...JOB_STEPS[id], { title: '마무리', text: `${JOBS[id].name} 튜토리얼을 마쳤습니다. 이 직업으로 바로 시작하거나, 연습 모드에서 더 해 보세요.`, setup() { base(); } }];
   const STEPS = () => kind === 'job' ? jobSteps(job) : BASIC;
   const last = () => index === STEPS().length - 1;
@@ -6581,6 +6660,7 @@ function statusChips() {
   if (isAlchemist()) list.push([`풀 ${S.bag.grass} 꽃 ${S.bag.flower} 약초 ${S.bag.herb}`, '땅의 풀, 꽃, 약초를 밟아 뽑습니다. 제조에 씁니다.'], [`사용권 ${S.charges}`, '방어막, 무적, 힘, 기절 능력을 쓸 때마다 1장씩 씁니다.']);
   if (S.smoke > 0) list.push([`연막 ${S.smoke}턴`, '적이 나를 보지 못합니다.']);
   if (S.aegis) list.push([`방패 ${S.aegis.hp}`, '공격이 오는 방향과 방패의 방향이 같을 때만 막습니다.']);
+  if (isCreditor()) { const st = stock(), f = n => (n > 0 ? '+' : '') + n; list.push([`주식 A ${st.A} (${f(st.dA)}) ${st.held.A}주`, `A는 정해진 흐름을 따라 움직이고, 내가 적을 처치하면 오르고 맞으면 내립니다. 다음 턴 기본 흐름은 ${stockClamp(CFG.creditor.stock.start + stockWave(st.t + 1) + st.bias)}입니다.`], [`주식 B ${st.B} (${f(st.dB)}) ${st.held.B}주`, 'B는 매 턴 무작위로 정해집니다. A가 오르면 B의 범위는 내려갑니다. 한 주씩 사고팔고 턴을 쓰지 않습니다.']); }
   if (isSpiderman()) list.push([`거미 ${palSpiders().length}마리`, '거미가 많을수록 최대 체력이 늘어납니다. 없으면 2까지 약해집니다. 거미는 5턴 뒤 사라집니다.']);
   if (isSummoner()) list.push([`하수인 ${minionCount()}/${CFG.summoner.max}`, '불러낸 하수인의 수입니다. 최대 10명까지 둡니다.']);
   if (S.allies.some(a => a.kind === 'twin')) list.push(['그림자 쌍둥이', '내가 지난 턴에 한 행동을 한 턴 늦게 따라 합니다.']);
@@ -6842,6 +6922,11 @@ function renderControls() {
     ['hand', morphed(), S.handed ? '핸드 (사용함)' : '핸드: 적을 끌어오기 (L)', canHand()],
     ['dig', ...worth('shovel', '삽질', 'I', digSpots().length > 0, S.cd.shovel).slice(1)],
     ['rewind', ...worth('rewind', '되감기', '/', canRewind(), 0).slice(1)],
+    ['cshield', isCreditor(), `보호막 ${CFG.creditor.shield.cost} ZIX$ (6)`, canSkill('cshield')],
+    ['sbuya', isCreditor(), `A 사기 ${stock().A}`, canTrade('A', 'buy')],
+    ['ssella', isCreditor(), `A 팔기 ${stock().A} (${stock().held.A}주)`, canTrade('A', 'sell')],
+    ['sbuyb', isCreditor(), `B 사기 ${stock().B}`, canTrade('B', 'buy')],
+    ['ssellb', isCreditor(), `B 팔기 ${stock().B} (${stock().held.B}주)`, canTrade('B', 'sell')],
     ['wnet', isSpiderman(), cdLeft('webnet') ? `거미줄 치기 (${cdLeft('webnet')}턴 뒤)` : '거미줄 치기 (6)', canSkill('webnet')],
     ['wshot', isSpiderman(), `거미줄 이동 ${Math.max(0, CFG.spiderman.moves - (S.webMoves || 0))}/${CFG.spiderman.moves} (7)`, canSkill('webshot')],
     ['sumsoldier', isSummoner(), cdLeft('sumsoldier') ? `${SUMMONS.soldier.name} (${cdLeft('sumsoldier')}턴 뒤)` : `${SUMMONS.soldier.name} 소환 (6)`, canSkill('sumsoldier')],
@@ -7223,7 +7308,7 @@ for (let i = 0; i < CELLS; i++) {
   $('board').appendChild(b);
 }
 
-const SKILL_BUTTONS = { wnet: 'webnet', wshot: 'webshot', sumsoldier: 'sumsoldier', sumarcher: 'sumarcher', sumguard: 'sumguard', sumbat: 'sumbat', sumbomber: 'sumbomber', sumspirit: 'sumspirit', sumgolem: 'sumgolem', mbarrier: 'barrier', mwhip: 'whip', mportal: 'portal', msolar: 'solar', rcall: 'call', rbeam: 'beam', rmissile: 'missile', rblast: 'blast', rshield: 'shield', mmiracle: 'miracle', mjudgment: 'judgment', msanct: 'sanctuary', mnova: 'nova', abrew1: 'brewsalve', abrew2: 'brewjuice', abrew3: 'brewelixir', abrew4: 'brewgrand', aab1: 'ashield', aab2: 'ainvuln', aab3: 'apower', aab4: 'astun' };
+const SKILL_BUTTONS = { cshield: 'cshield', wnet: 'webnet', wshot: 'webshot', sumsoldier: 'sumsoldier', sumarcher: 'sumarcher', sumguard: 'sumguard', sumbat: 'sumbat', sumbomber: 'sumbomber', sumspirit: 'sumspirit', sumgolem: 'sumgolem', mbarrier: 'barrier', mwhip: 'whip', mportal: 'portal', msolar: 'solar', rcall: 'call', rbeam: 'beam', rmissile: 'missile', rblast: 'blast', rshield: 'shield', mmiracle: 'miracle', mjudgment: 'judgment', msanct: 'sanctuary', mnova: 'nova', abrew1: 'brewsalve', abrew2: 'brewjuice', abrew3: 'brewelixir', abrew4: 'brewgrand', aab1: 'ashield', aab2: 'ainvuln', aab3: 'apower', aab4: 'astun' };
 const skillHint = () => ({
   whip: '같은 줄 4칸 안의 적을 누르세요. 때리고 내 앞으로 끌어옵니다.',
   portal: S.mode.first === null ? '포탈을 열 첫 칸을 누르세요.' : '이어질 두 번째 칸을 누르세요.',
@@ -7236,7 +7321,7 @@ const skillHint = () => ({
   missile: '폭격할 칸을 누르세요. 그 칸과 상하좌우에 떨어집니다.'
 }[S.mode.id] + ' Esc로 취소합니다.');
 const BUTTONS = {
-  ...Object.fromEntries(Object.entries(SKILL_BUTTONS).map(([id, skill]) => [id, () => toggleSkill(skill)])), spiders: useSpiders, aim: toggleAim, overload: cycleOver, side: toggleSide, turret: toggleTurret, mend: mendTurret, upgrade: upgradeTurret, clone: summonClones, trap: toggleTrap, dig: toggleDig, rewind: useRewind, swap: openGear, roll, bonus: rollBonus, undo, end: endTurn, hook: toggleHook, hand: useHand, soulheal: soulHeal, soulrevive: soulRevive, larry: summonLarry, king: summonKing, eye: useEye, witch: drinkWitch, hourglass: useHourglass, shield: useShield, burger: eatBurger };
+  ...Object.fromEntries(Object.entries(SKILL_BUTTONS).map(([id, skill]) => [id, () => toggleSkill(skill)])), sbuya: () => tradeStock('A', 'buy'), ssella: () => tradeStock('A', 'sell'), sbuyb: () => tradeStock('B', 'buy'), ssellb: () => tradeStock('B', 'sell'), spiders: useSpiders, aim: toggleAim, overload: cycleOver, side: toggleSide, turret: toggleTurret, mend: mendTurret, upgrade: upgradeTurret, clone: summonClones, trap: toggleTrap, dig: toggleDig, rewind: useRewind, swap: openGear, roll, bonus: rollBonus, undo, end: endTurn, hook: toggleHook, hand: useHand, soulheal: soulHeal, soulrevive: soulRevive, larry: summonLarry, king: summonKing, eye: useEye, witch: drinkWitch, hourglass: useHourglass, shield: useShield, burger: eatBurger };
 for (const [id, fn] of Object.entries(BUTTONS)) {
   $(id).addEventListener('click', ev => { if (ev.detail > 0) $(id).blur(); act(fn); });
 }

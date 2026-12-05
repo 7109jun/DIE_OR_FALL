@@ -12,7 +12,8 @@ const PLAN = {
   robot: [['#rcall'], ['#rbeam', 24]],
   spiderman: [['#wshot', 3], ['#wnet', 17]],
   summoner: [['#sumsoldier'], ['#end']],
-  scientist: [['#clone'], ['#turret', 'spot']]
+  scientist: [['#clone'], ['#turret', 'spot']],
+  creditor: [[17], ['#cshield'], ['#sbuya'], ['#ssella']]
 };
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 940, height: 900 } });

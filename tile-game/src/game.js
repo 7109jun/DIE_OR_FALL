@@ -211,7 +211,7 @@ function newFloor() {
 
 // 새 기능이 더해지기 전에 저장된 판에는 없는 값을 채운다
 function fillDefaults(s) {
-  const base = { webMoves: 0, twin: { prev: null, now: { steps: [], atk: null }, gone: false }, smoke: 0, aegis: null, herbs: [], bag: { grass: 0, flower: 0, herb: 0 }, charges: 0, invuln: 0, power: 0, tentacle: null, tStreak: 0, clouds: [], foot: [], footPrev: [],
+  const base = { stock: null, webMoves: 0, twin: { prev: null, now: { steps: [], atk: null }, gone: false }, smoke: 0, aegis: null, herbs: [], bag: { grass: 0, flower: 0, herb: 0 }, charges: 0, invuln: 0, power: 0, tentacle: null, tStreak: 0, clouds: [], foot: [], footPrev: [],
                  riseUsed: false, debtUsed: false, reload: 0, sanct: null, balanceUsed: 0, rewinds: 0 };
   for (const k in base) if (s[k] === undefined) s[k] = base[k];
   for (const k of ['shovel', 'talisman', 'grapnel', 'miracle', 'judgment', 'nova', 'stormcloud', 'clonestar', 'spiders', 'seabow', 'sumsoldier', 'sumarcher', 'sumguard', 'sumbat', 'sumbomber', 'sumspirit', 'sumgolem', 'webnet']) if (s.cd && s.cd[k] === undefined) s.cd[k] = 0;
@@ -240,6 +240,7 @@ function startTurn() {
   wakeTentacle();
   spawnTwin();
   tickSpiderman();
+  tickStock();
   growHerbs();
   Object.assign(S, { dice: [], chosen: null, steps: 0, rolled: false, bonus: false, bonusUsed: false,
                      picking: false, picks: [], moved: false, attacked: false, chained: false, shots: 0, volley: null, warded: false, slew: false, winged: false, bloody: false, handed: false, usedNow: [], turnKills: S.kills, over: 0,
@@ -1812,6 +1813,60 @@ function castNet(i) {
 }
 
 
+// ───── 채권자 ─────
+const shieldCap = () => Math.ceil(S.maxHp * CFG.creditor.shield.cap);
+const shieldLeft = () => shieldCap() - (S.barrier?.hp || 0);
+function castCshield() {
+  const c = CFG.creditor.shield;
+  S.zix -= c.cost;
+  const add = Math.min(shieldLeft(), Math.max(1, Math.ceil(S.maxHp * c.pct)));
+  S.barrier = { hp: (S.barrier?.hp || 0) + add, turns: Math.max(S.barrier?.turns || 0, c.turns) };
+  say(`${c.cost} ZIX$로 보호막 ${add}를 쳤습니다. (보호막 ${S.barrier.hp}/${shieldCap()})`);
+  emit('skill', { pos: S.player });
+  commit();
+}
+// 맞으면 돈을 뺏기고, 때린 적을 처치하면 절반을 돌려받는다
+function stealZix(n) {
+  if (!isCreditor() || S.zix <= 0) return;
+  const take = Math.min(S.zix, n * Math.max(CFG.creditor.steal, Math.ceil(S.zix * CFG.creditor.stealPct)));
+  S.zix -= take;
+  stockMove(CFG.creditor.stock.hit);
+  if (striker) striker.loot = (striker.loot || 0) + take;
+  say(`${take} ZIX$를 뺏겼습니다.${striker ? ' 그 적을 처치하면 절반을 돌려받습니다.' : ''}`);
+}
+// 주식 A는 정해진 흐름에 내 행동(처치는 오름, 피격은 내림)이 더해져 움직이고, B는 매 턴 무작위로 정해진다
+const newStock = () => ({ A: CFG.creditor.stock.start, B: CFG.creditor.stock.start, dA: 0, dB: 0, t: 0, bias: 0, held: { A: 0, B: 0 } });
+const NO_STOCK = newStock();
+const stock = () => S.stock || (isCreditor() ? (S.stock = newStock()) : NO_STOCK);
+const stockClamp = n => Math.max(CFG.creditor.stock.min, Math.min(CFG.creditor.stock.max, n));
+const stockWave = t => CFG.creditor.stock.wave[((t % CFG.creditor.stock.wave.length) + CFG.creditor.stock.wave.length) % CFG.creditor.stock.wave.length];
+const stockA = st => stockClamp(CFG.creditor.stock.start + stockWave(st.t) + st.bias);
+function stockMove(by) {
+  if (!isCreditor()) return;
+  const st = stock();
+  st.bias += by;
+  st.A = stockA(st);
+}
+function tickStock() {
+  if (!isCreditor() || S.tutorial) return;
+  const st = stock(), c = CFG.creditor.stock, a = st.A, b = st.B;
+  st.t++;
+  st.bias = st.bias > 0 ? Math.max(0, st.bias - c.decay) : Math.min(0, st.bias + c.decay);
+  st.A = stockA(st);
+  st.B = stockClamp(between(c.rand) + Math.round((c.start - st.A) / 2)); // 경쟁: A가 오르면 B의 범위는 내려간다
+  st.dA = st.A - a;
+  st.dB = st.B - b;
+}
+const canTrade = (k, how) => isCreditor() && playing() && (how === 'buy' ? S.zix >= stock()[k] && stock().held[k] < CFG.creditor.stock.hold : stock().held[k] > 0);
+function tradeStock(k, how) {
+  if (!canTrade(k, how)) return;
+  const st = stock();
+  if (how === 'buy') { S.zix -= st[k]; st.held[k]++; say(`주식 ${k} 한 주를 ${st[k]} ZIX$에 샀습니다.`); }
+  else { S.zix += st[k]; st.held[k]--; say(`주식 ${k} 한 주를 ${st[k]} ZIX$에 팔았습니다.`); }
+  emit('select');
+  commit();
+}
+
 // ───── 마법사와 웨어러블로봇: 주문과 슈트 ─────
 const isWizard = () => !!JOBS[S.job].mana;
 const isRobot = () => !!JOBS[S.job].suit;
@@ -1822,8 +1877,9 @@ const isAlchemist = () => !!JOBS[S.job].alchemy;
 const ALCH_SKILLS = ['brewsalve', 'brewjuice', 'brewelixir', 'brewgrand', 'ashield', 'ainvuln', 'apower', 'astun'];
 const isSummoner = () => !!JOBS[S.job].summon;
 const isSpiderman = () => !!JOBS[S.job].web;
+const isCreditor = () => !!JOBS[S.job].stocks;
 const SUM_SKILLS = Object.keys(SUMMONS).map(k => 'sum' + k);
-const jobSkills = () => isSpiderman() ? ['webnet', 'webshot'] : isSummoner() ? SUM_SKILLS : isAlchemist() ? ALCH_SKILLS : isMessiah() ? ['miracle', 'judgment', 'sanctuary', 'nova'] : isWizard() ? ['barrier', 'whip', 'portal', 'solar'] : isRobot() ? ['call', 'beam', 'missile', 'blast', 'shield'] : [];
+const jobSkills = () => isCreditor() ? ['cshield'] : isSpiderman() ? ['webnet', 'webshot'] : isSummoner() ? SUM_SKILLS : isAlchemist() ? ALCH_SKILLS : isMessiah() ? ['miracle', 'judgment', 'sanctuary', 'nova'] : isWizard() ? ['barrier', 'whip', 'portal', 'solar'] : isRobot() ? ['call', 'beam', 'missile', 'blast', 'shield'] : [];
 const cdLeft = id => S.cd[id] || 0;
 function tickWizard() {
   if (isWizard()) {
@@ -1841,6 +1897,7 @@ const whipFoes = () => foes().filter(e => lit(e.pos) && (row(e.pos) === row(S.pl
 const liftable = () => foes().filter(e => lit(e.pos) && !isBig(e) && e.type !== 'shadow' && !jailed(e));
 function canSkill(id) {
   if (!able() || !jobSkills().includes(id)) return false;
+  if (isCreditor()) return able() && S.zix >= CFG.creditor.shield.cost && shieldLeft() > 0;
   if (isSpiderman()) return id === 'webnet' ? cdLeft('webnet') === 0 && netFoes().length > 0 : webTargets().length > 0;
   if (isSummoner()) return cdLeft(id) === 0 && minionCount() < CFG.summoner.max && !!summonSpot();
   if (isAlchemist()) {
@@ -1900,7 +1957,7 @@ function toggleSkill(id) {
   S.mode = null;
   if (needsTarget(id)) { S.mode = { type: 'skill', id, first: null }; return; }
   if (id.startsWith('sum')) { summonMinion(id.slice(3)); return; }
-  ({ barrier: castBarrier, call: callSuit, blast: selfDestruct, shield: robotShield, miracle: castMiracle, sanctuary: castSanctuary, nova: castNova, brewsalve: () => brew('salve'), brewjuice: () => brew('juice'), brewelixir: () => brew('elixir'), brewgrand: () => brew('grand'), ashield: () => alchemy('shield'), ainvuln: () => alchemy('invuln'), apower: () => alchemy('power') })[id]();
+  ({ barrier: castBarrier, call: callSuit, blast: selfDestruct, shield: robotShield, miracle: castMiracle, sanctuary: castSanctuary, nova: castNova, cshield: castCshield, brewsalve: () => brew('salve'), brewjuice: () => brew('juice'), brewelixir: () => brew('elixir'), brewgrand: () => brew('grand'), ashield: () => alchemy('shield'), ainvuln: () => alchemy('invuln'), apower: () => alchemy('power') })[id]();
 }
 function skillTap(i) {
   const m = S.mode;
@@ -2674,7 +2731,10 @@ function kill(e, cause) {
     emit('die', { pos: o.pos, kind: o.type });
   }
   const base = isBoss(e) ? CFG.zix.boss : isElite(e) ? CFG.zix.elite : CFG.zix.kill;
-  const earned = Math.round(base * (teamHas('magnet') ? CFG.zix.magnet : 1) * (curse().zix || 1));
+  const earned = Math.round(base * (teamHas('magnet') ? CFG.zix.magnet : 1) * (curse().zix || 1)) * (isCreditor() ? between(CFG.creditor.mult) : 1);
+  const back = isCreditor() ? Math.floor((e.loot || 0) / 2) : 0;
+  stockMove(CFG.creditor.stock.kill);
+  if (back) S.zix += back;
   if (has('magnet')) wear('magnet');
   creditKills(cause);
   gainSouls(isBoss(e) ? CFG.necro.soulBoss : isElite(e) ? 3 : 1);
@@ -2682,7 +2742,7 @@ function kill(e, cause) {
   // Dark ZIX$는 주 무기로 직접 쓰러뜨렸을 때만 얻는다
   const dark = cause === 'weapon' && S.floor >= CFG.dark.from ? CFG.dark[isBoss(e) ? 'boss' : isElite(e) ? 'elite' : 'kill'] : 0;
   S.dark += dark;
-  say(`${TYPES[e.type].name} 처치 (${S.kills}/${CFG.goal}) +${earned} ZIX$${dark ? ` +${dark} Dark ZIX$` : ''}`);
+  say(`${TYPES[e.type].name} 처치 (${S.kills}/${CFG.goal}) +${earned} ZIX$${back ? ` (뺏긴 돈 ${back} 회수)` : ''}${dark ? ` +${dark} Dark ZIX$` : ''}`);
   emit('die', { pos: e.pos, kind: e.type, fall: cause === 'fall', zix: earned, dark });
   if (e.type === 'bomber') S.boom = [];
   if (isElite(e)) { S.eliteBonus = (S.eliteBonus || 0) + 1; say('엘리트 처치! 유물 보상이 한 번 더 나옵니다.'); }
@@ -2770,6 +2830,7 @@ function damagePlayer(n, why, direct) {
   }
   S.hitWave = true;
   S.hp = Math.max(0, S.hp - n);
+  stealZix(n);
   emit('hurt', { pos: S.player, n });
   say(`${why} (-${n})`);
   if (S.hp === 0 && !lastChance(false)) defeat(why);

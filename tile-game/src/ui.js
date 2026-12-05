@@ -141,6 +141,7 @@ function statusChips() {
   if (isAlchemist()) list.push([`풀 ${S.bag.grass} 꽃 ${S.bag.flower} 약초 ${S.bag.herb}`, '땅의 풀, 꽃, 약초를 밟아 뽑습니다. 제조에 씁니다.'], [`사용권 ${S.charges}`, '방어막, 무적, 힘, 기절 능력을 쓸 때마다 1장씩 씁니다.']);
   if (S.smoke > 0) list.push([`연막 ${S.smoke}턴`, '적이 나를 보지 못합니다.']);
   if (S.aegis) list.push([`방패 ${S.aegis.hp}`, '공격이 오는 방향과 방패의 방향이 같을 때만 막습니다.']);
+  if (isCreditor()) { const st = stock(), f = n => (n > 0 ? '+' : '') + n; list.push([`주식 A ${st.A} (${f(st.dA)}) ${st.held.A}주`, `A는 정해진 흐름을 따라 움직이고, 내가 적을 처치하면 오르고 맞으면 내립니다. 다음 턴 기본 흐름은 ${stockClamp(CFG.creditor.stock.start + stockWave(st.t + 1) + st.bias)}입니다.`], [`주식 B ${st.B} (${f(st.dB)}) ${st.held.B}주`, 'B는 매 턴 무작위로 정해집니다. A가 오르면 B의 범위는 내려갑니다. 한 주씩 사고팔고 턴을 쓰지 않습니다.']); }
   if (isSpiderman()) list.push([`거미 ${palSpiders().length}마리`, '거미가 많을수록 최대 체력이 늘어납니다. 없으면 2까지 약해집니다. 거미는 5턴 뒤 사라집니다.']);
   if (isSummoner()) list.push([`하수인 ${minionCount()}/${CFG.summoner.max}`, '불러낸 하수인의 수입니다. 최대 10명까지 둡니다.']);
   if (S.allies.some(a => a.kind === 'twin')) list.push(['그림자 쌍둥이', '내가 지난 턴에 한 행동을 한 턴 늦게 따라 합니다.']);
@@ -402,6 +403,11 @@ function renderControls() {
     ['hand', morphed(), S.handed ? '핸드 (사용함)' : '핸드: 적을 끌어오기 (L)', canHand()],
     ['dig', ...worth('shovel', '삽질', 'I', digSpots().length > 0, S.cd.shovel).slice(1)],
     ['rewind', ...worth('rewind', '되감기', '/', canRewind(), 0).slice(1)],
+    ['cshield', isCreditor(), `보호막 ${CFG.creditor.shield.cost} ZIX$ (6)`, canSkill('cshield')],
+    ['sbuya', isCreditor(), `A 사기 ${stock().A}`, canTrade('A', 'buy')],
+    ['ssella', isCreditor(), `A 팔기 ${stock().A} (${stock().held.A}주)`, canTrade('A', 'sell')],
+    ['sbuyb', isCreditor(), `B 사기 ${stock().B}`, canTrade('B', 'buy')],
+    ['ssellb', isCreditor(), `B 팔기 ${stock().B} (${stock().held.B}주)`, canTrade('B', 'sell')],
     ['wnet', isSpiderman(), cdLeft('webnet') ? `거미줄 치기 (${cdLeft('webnet')}턴 뒤)` : '거미줄 치기 (6)', canSkill('webnet')],
     ['wshot', isSpiderman(), `거미줄 이동 ${Math.max(0, CFG.spiderman.moves - (S.webMoves || 0))}/${CFG.spiderman.moves} (7)`, canSkill('webshot')],
     ['sumsoldier', isSummoner(), cdLeft('sumsoldier') ? `${SUMMONS.soldier.name} (${cdLeft('sumsoldier')}턴 뒤)` : `${SUMMONS.soldier.name} 소환 (6)`, canSkill('sumsoldier')],
@@ -783,7 +789,7 @@ for (let i = 0; i < CELLS; i++) {
   $('board').appendChild(b);
 }
 
-const SKILL_BUTTONS = { wnet: 'webnet', wshot: 'webshot', sumsoldier: 'sumsoldier', sumarcher: 'sumarcher', sumguard: 'sumguard', sumbat: 'sumbat', sumbomber: 'sumbomber', sumspirit: 'sumspirit', sumgolem: 'sumgolem', mbarrier: 'barrier', mwhip: 'whip', mportal: 'portal', msolar: 'solar', rcall: 'call', rbeam: 'beam', rmissile: 'missile', rblast: 'blast', rshield: 'shield', mmiracle: 'miracle', mjudgment: 'judgment', msanct: 'sanctuary', mnova: 'nova', abrew1: 'brewsalve', abrew2: 'brewjuice', abrew3: 'brewelixir', abrew4: 'brewgrand', aab1: 'ashield', aab2: 'ainvuln', aab3: 'apower', aab4: 'astun' };
+const SKILL_BUTTONS = { cshield: 'cshield', wnet: 'webnet', wshot: 'webshot', sumsoldier: 'sumsoldier', sumarcher: 'sumarcher', sumguard: 'sumguard', sumbat: 'sumbat', sumbomber: 'sumbomber', sumspirit: 'sumspirit', sumgolem: 'sumgolem', mbarrier: 'barrier', mwhip: 'whip', mportal: 'portal', msolar: 'solar', rcall: 'call', rbeam: 'beam', rmissile: 'missile', rblast: 'blast', rshield: 'shield', mmiracle: 'miracle', mjudgment: 'judgment', msanct: 'sanctuary', mnova: 'nova', abrew1: 'brewsalve', abrew2: 'brewjuice', abrew3: 'brewelixir', abrew4: 'brewgrand', aab1: 'ashield', aab2: 'ainvuln', aab3: 'apower', aab4: 'astun' };
 const skillHint = () => ({
   whip: '같은 줄 4칸 안의 적을 누르세요. 때리고 내 앞으로 끌어옵니다.',
   portal: S.mode.first === null ? '포탈을 열 첫 칸을 누르세요.' : '이어질 두 번째 칸을 누르세요.',
@@ -796,7 +802,7 @@ const skillHint = () => ({
   missile: '폭격할 칸을 누르세요. 그 칸과 상하좌우에 떨어집니다.'
 }[S.mode.id] + ' Esc로 취소합니다.');
 const BUTTONS = {
-  ...Object.fromEntries(Object.entries(SKILL_BUTTONS).map(([id, skill]) => [id, () => toggleSkill(skill)])), spiders: useSpiders, aim: toggleAim, overload: cycleOver, side: toggleSide, turret: toggleTurret, mend: mendTurret, upgrade: upgradeTurret, clone: summonClones, trap: toggleTrap, dig: toggleDig, rewind: useRewind, swap: openGear, roll, bonus: rollBonus, undo, end: endTurn, hook: toggleHook, hand: useHand, soulheal: soulHeal, soulrevive: soulRevive, larry: summonLarry, king: summonKing, eye: useEye, witch: drinkWitch, hourglass: useHourglass, shield: useShield, burger: eatBurger };
+  ...Object.fromEntries(Object.entries(SKILL_BUTTONS).map(([id, skill]) => [id, () => toggleSkill(skill)])), sbuya: () => tradeStock('A', 'buy'), ssella: () => tradeStock('A', 'sell'), sbuyb: () => tradeStock('B', 'buy'), ssellb: () => tradeStock('B', 'sell'), spiders: useSpiders, aim: toggleAim, overload: cycleOver, side: toggleSide, turret: toggleTurret, mend: mendTurret, upgrade: upgradeTurret, clone: summonClones, trap: toggleTrap, dig: toggleDig, rewind: useRewind, swap: openGear, roll, bonus: rollBonus, undo, end: endTurn, hook: toggleHook, hand: useHand, soulheal: soulHeal, soulrevive: soulRevive, larry: summonLarry, king: summonKing, eye: useEye, witch: drinkWitch, hourglass: useHourglass, shield: useShield, burger: eatBurger };
 for (const [id, fn] of Object.entries(BUTTONS)) {
   $(id).addEventListener('click', ev => { if (ev.detail > 0) $(id).blur(); act(fn); });
 }

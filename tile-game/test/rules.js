@@ -546,6 +546,12 @@ test('거미인간: 거미줄 이동은 사선도 가능, 적 앞에서 멈춤, 
 test('거미인간: 구멍은 넘어 날아감', () => { jobArena('spiderman'); S.allies = []; S.tiles.fill(2); S.player = 0; S.tiles[2] = 0; assert(webTargets().includes(3)); webShot(3); assert.equal(S.player, 3); });
 test('거미인간: 거미 칸으로 순간이동하면 자리를 바꿈', () => { jobArena('spiderman'); S.allies = []; S.tiles.fill(2); S.player = 0; const sp = { id: 99, kind: 'spiderling', pal: true, pos: 40, hp: 1, maxHp: 1, turns: 5 }; S.allies.push(sp); assert(webTargets().includes(40)); webShot(40); assert.equal(S.player, 40); assert.equal(sp.pos, 0); assert.equal(S.webMoves, 1); });
 
+test('채권자: 빚쟁이를 타고나고 처치하면 ZIX를 1~2배로 받음', () => { jobArena('creditor'); assert(has('debtor')); const seen = new Set(); for (let k = 0; k < 60; k++) { S.enemies = []; S.zix = 0; const e = put('chaser', 17); kill(e, 'weapon'); seen.add(S.zix / CFG.zix.kill); } assert([...seen].every(x => x === 1 || x === 2)); assert(seen.has(1) && seen.has(2)); });
+test('채권자: 맞으면 돈을 뺏기고 그 적을 처치하면 절반을 돌려받음', () => { jobArena('creditor'); S.enemies = []; S.zix = 200; const e = put('chaser', 17); S.hp = 10; S.shell = null; S.barrier = null; striker = e; damagePlayer(2, '테스트'); striker = null; const lost = 200 - S.zix; assert(lost >= 20); assert.equal(e.loot, lost); const before = S.zix; kill(e, 'weapon'); assert(S.zix - before >= Math.floor(lost / 2)); });
+test('채권자: 보호막은 30 ZIX를 내고 최대 체력 25%, 상한 100%', () => { jobArena('creditor'); S.zix = 500; S.barrier = null; S.maxHp = 10; assert(canSkill('cshield')); castCshield(); assert.equal(S.zix, 470); assert.equal(S.barrier.hp, 3); for (let k = 0; k < 10; k++) if (canSkill('cshield')) castCshield(); assert.equal(S.barrier.hp, 10); assert(!canSkill('cshield')); S.zix = 0; S.barrier = null; assert(!canSkill('cshield')); });
+test('채권자: 보호막이 막으면 돈을 안 뺏김', () => { jobArena('creditor'); S.zix = 300; S.barrier = { hp: 5, turns: 3 }; damagePlayer(2, '테스트'); assert.equal(S.zix, 300); });
+test('채권자: 주식 A는 정해진 흐름과 행동으로, B는 무작위로 정해지고 사고팔 수 있음', () => { jobArena('creditor'); S.tutorial = false; const st = stock(); const c = CFG.creditor.stock; for (let k = 0; k < 100; k++) { tickStock(); assert(st.A >= c.min && st.A <= c.max && st.B >= c.min && st.B <= c.max); } st.bias = 0; st.t = 0; st.A = stockA(st); const a0 = st.A; S.enemies = []; kill(put('chaser', 17), 'weapon'); assert.equal(st.A, a0 + c.kill); S.hp = 10; S.barrier = null; S.zix = 500; damagePlayer(1, '테스트'); assert.equal(st.A, a0 + c.kill + c.hit); const seen = new Set(); for (let k = 0; k < 60; k++) { tickStock(); seen.add(st.B); } assert(seen.size > 5); st.A = 20; S.zix = 100; tradeStock('A', 'buy'); assert.equal(S.zix, 80); assert.equal(st.held.A, 1); tradeStock('A', 'sell'); assert.equal(S.zix, 100); assert(!canTrade('A', 'sell')); S.zix = 0; assert(!canTrade('B', 'buy')); S.zix = 9999; st.B = 5; for (let k = 0; k < 15; k++) tradeStock('B', 'buy'); assert.equal(st.held.B, c.hold); });
+
 console.log('rules passed', count);
 
 // 자동 플레이
@@ -652,7 +658,7 @@ function check(w) {
   if (['relic', 'passive'].some(t => worn(t).length > equipLimit(t) || held(t).length > holdLimit(t))) bad.add(w + ': limit');
 }
 for (let run = 0; run < st.runs; run++) {
-  newGame(['adventurer', 'giant', 'gambler', 'assassin', 'shifter', 'scientist', 'necro', 'wizard', 'robot', 'messiah', 'alchemist', 'summoner', 'spiderman'][run % 13]);
+  newGame(['adventurer', 'giant', 'gambler', 'assassin', 'shifter', 'scientist', 'necro', 'wizard', 'robot', 'messiah', 'alchemist', 'summoner', 'spiderman', 'creditor'][run % 14]);
   st.jobs.add(S.job);
   const god = run % 2 === 0;
   if (run % 5 < 2) { for (const id of run % 5 ? ['clone', 'turret', 'lodestone'] : ['clone', 'turret']) { S.items.push(id); setEquip(id, true); } }

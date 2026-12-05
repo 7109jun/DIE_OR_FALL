@@ -184,6 +184,7 @@ Object.assign(ART, {
   sm_spirit:  ['....kkkk....','...kwwwwk...','..kwwwwwwk..','..kwkwwkwk..','..kwwwwwwk..','..kwwkkwwk..','...kwwwwk...','..kwwwwwwk..','..kwkwwkwk..','...k.kk.k...','............','............'],
   sm_golem:   ['...kkkkkk...','..kddddddk..','..kdrddrdk..','..kddddddk..','.kkddkkddkk.','kdddddddddk.','kdddgggdddk.','kdddgggdddk.','.kdddddddk..','.kddk.kddk..','.kddk.kddk..','..kk...kk...'],
   twin:       ['....kkkk....','...kddddk...','..kddddddk..','..kdkddkdk..','..kddddddk..','...kkkkkk...','..kddddddk..','.kdddddddkk.','.kdkddddkdk.','...kdkkdk...','...kk..kk...','............'],
+  creditor:   ['....kkkk....','...kKKKKk...','..kkkkkkkk..','...kskssk...','...ksssskyk.','...kkmmkk.y.','..kKKwwKKky.','.kKKKwrKKKk.','.kKKKwwKKKk.','.ksKKKKKKsk.','..kKKkkKKk..','..kkk..kkk..'],
   spiderman:  ['.k...kk...k.','..k.krrk.k..','...kkkkkk...','...kddddk...','..kdssssdk..','..kskssksk..','...kssssk...','..kKKKKKKk..','.kKKKddKKKk.','.kKKKrrKKKk.','..kKKkkKKk..','..kkk..kkk..'],
   summoner:   ['....kkkk..p.','...kpppk.pyp','..kppppk..p.','..kssssk..k.','..ksksk...k.','...kppk...k.','..kppppk..k.','.kpppppk..k.','.kspppsk..k.','.kppppppk.k.','.kppppppk.k.','..kkkkkkk.k.'],
   scythe:     ['...kkkkk....','..kggggggk..','.kgkkkkkgk..','.kgk....kgk.','.kk......kk.','.........ok.','........ok..','.......ok...','......ok....','.....ok.....','....ok......','....kk......'],
