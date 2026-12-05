@@ -581,11 +581,12 @@ const weaponSection = () => {
 };
 
 function overlayContent() {
+  if (Tutorial.menuOpen()) return Tutorial.menuHtml();
   if (choosing()) {
     const cards = Object.entries(JOBS).map(([id, j]) => card(`data-job="${id}"`, j.icon, `체력 ${CFG.maxHp + j.hp}`, j.name, j.desc)).join('');
     const daily = Daily.current();
     return `<h2>직업 선택</h2><p>이번 판이 끝날 때까지 바꿀 수 없습니다.</p><p class="dailyline"><b>오늘의 도전</b> ${daily.text}, 보상 ${rewardName(daily.reward)} (${Daily.minutesLeft()}분 뒤 바뀜)</p><div class="cards jobs">${cards}</div>` +
-      '<p class="choose"><button class="btn" data-codex>도감 (I)</button></p>';
+      '<p class="choose"><button class="btn" data-tutopen>튜토리얼과 연습 모드</button><button class="btn" data-codex>도감 (I)</button></p>';
   }
   if (asking()) {
     const where = S.phase === 'play' ? `${S.floor}웨이브 ${S.turn}턴` : S.phase === 'ending' ? `${S.floor}웨이브 돌파, 엔딩` : `${S.floor}웨이브 돌파 후 정비`;
@@ -670,7 +671,7 @@ function renderOverlay() {
   const html = overlayContent();
   $('over').hidden = !html;
   if (html === overlayHtml) return;
-  const view = choosing() ? 'job' : asking() ? 'resume' : S.phase === 'play' && supplyMode() === 'wrench' ? 'wrench' : gearOpen && S.phase === 'play' ? 'gear' : darkOpen && S.phase === 'camp' ? 'dark' : S.phase;
+  const view = Tutorial.menuOpen() ? 'tut' : choosing() ? 'job' : asking() ? 'resume' : S.phase === 'play' && supplyMode() === 'wrench' ? 'wrench' : gearOpen && S.phase === 'play' ? 'gear' : darkOpen && S.phase === 'camp' ? 'dark' : S.phase;
   const samePhase = $('dialog').dataset.phase === view;
   const scroll = $('over').scrollTop;
   overlayHtml = html;
@@ -695,7 +696,7 @@ const AUTO = { quick: 1500, slow: 3000 };
 let autoOn = true, autoTimer = null, autoHeld = null;
 try { autoOn = localStorage.getItem('auto-end') !== 'off'; } catch (_) {}
 
-const mustChoose = () => Intro.active() || Codex.active() || Tutorial.active() || choosing() || asking() || gearOpen || !canEnd() || S.mode || S.bonus || beltRisk() || legalSteps().length > 0 || (!S.attacked && S.enemies.some(worthHitting));
+const mustChoose = () => Tutorial.menuOpen() || Intro.active() || Codex.active() || Tutorial.active() || choosing() || asking() || gearOpen || !canEnd() || S.mode || S.bonus || beltRisk() || legalSteps().length > 0 || (!S.attacked && S.enemies.some(worthHitting));
 const hasOption = () => barrelTargets().length > 0 || canSupply() || canShield() || canEat() || canGlass() || canEye() || hookTargets().length > 0 || trapSpots().length > 0 || digSpots().length > 0 ||
   sideTargets().length > 0 || turretSpots().length > 0 || canMend() || canClone() || canUpgradeTurret();
 
@@ -771,7 +772,7 @@ for (let i = 0; i < CELLS; i++) {
   b.className = 'cell';
   b.addEventListener('click', ev => {
     if (ev.detail > 0) b.blur();
-    if (acting()) run(() => tapCell(i)); // 화면이 덮이기 전의 연출 중에는 무시
+    if (acting() && !Tutorial.menuOpen()) run(() => tapCell(i)); // 화면이 덮이기 전의 연출 중에는 무시
   });
   const look = () => {
     if (supplyMode()) preview(i);
@@ -820,7 +821,7 @@ function playEnding() {
 
 const DIALOG = {
   reward: takeReward, discard, equip: toggleEquip, weapon: equipWeapon, buy: buyWeapon, supplybuy: buySupply,
-  skip: skipReward, cancel: cancelDiscard, next: nextWave, again: newRun, close: closeGear, job: id => { newGame(id); emit('select'); },
+  tutopen: () => Tutorial.open(), tut: v => Tutorial.pick(v), tutclose: () => Tutorial.close(), skip: skipReward, cancel: cancelDiscard, next: nextWave, again: newRun, close: closeGear, job: id => { newGame(id); emit('select'); },
   repairgear: repairGear, unrepair: () => { S.mode = null; emit('select'); },
   endless: choose(goEndless), finish: choose(finishRun),
   resume: () => { resumeFrom = null; emit('select'); if (S.phase === 'ending') setTimeout(playEnding); }, restart: () => { resumeFrom = null; newRun(); },
@@ -881,6 +882,7 @@ document.addEventListener('keydown', ev => {
   if (ev.code === 'KeyI' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { if (!ev.repeat) Codex.open(); return; }
   if (ev.code === 'KeyE' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { if (!ev.repeat) toggleAuto(); return; }
   if (ev.target.tagName === 'INPUT') return;
+  if (Tutorial.menuOpen()) { if (ev.code === 'Escape') Tutorial.close(); return; }
   if (choosing() || asking() || S.phase !== 'play' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   const code = ev.code; // 한글 입력 상태에서도 동작하도록 code를 쓴다
   if (supplyMode() === 'wrench') { if (code === 'Escape') act(() => { S.mode = null; }); return; }

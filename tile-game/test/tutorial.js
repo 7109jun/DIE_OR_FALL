@@ -43,13 +43,13 @@ const { chromium } = require('playwright'); const path = require('path'), assert
   // 하던 게임 보관과 복원
   await p.evaluate(() => act(() => { S.floor = 7; S.zix = 123; S.hp = 4; }));
   const before = await p.evaluate(() => JSON.stringify(S));
-  await p.click('#learn'); await p.click('#roll'); await p.click('#coachNext'); await p.click('#coachRetry');
+  await p.click('#learn'); await p.click('[data-tut="basic"]'); await p.click('#roll'); await p.click('#coachNext'); await p.click('#coachRetry');
   assert((await title()).startsWith('튜토리얼 2/9'));
-  await p.click('#learn'); assert((await title()).startsWith('튜토리얼 1/9'));
+  await p.click('#learn'); await p.click('[data-tut="basic"]'); assert((await title()).startsWith('튜토리얼 1/9'));
   await p.click('#coachSkip');
   assert.equal(await p.evaluate(() => JSON.stringify(S)), before, '건너뛰면 하던 게임 복원');
   // 정비 화면에서 새로고침 저장 값은 하던 게임이어야 함
-  await p.click('#learn');
+  await p.click('#learn'); await p.click('[data-tut="basic"]');
   assert.equal(await p.evaluate(() => Tutorial.saved().floor), 7);
   // 8단계에서 장비 창을 연 채 건너뛰기
   await p.click('#coachSkip');
@@ -57,7 +57,7 @@ const { chromium } = require('playwright'); const path = require('path'), assert
 
   // 휴대폰 폭
   await p.setViewportSize({ width: 390, height: 844 });
-  await p.click('#learn'); await shot('tutphone');
+  await p.click('#learn'); await p.click('[data-tut="basic"]'); await shot('tutphone');
   const overflow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   assert.equal(overflow, 0);
   assert.deepEqual(errors, []);

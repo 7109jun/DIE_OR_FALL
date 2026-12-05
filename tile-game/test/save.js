@@ -57,10 +57,10 @@ const serve = () => new Promise(done => {
   check('다음 웨이브', await p.evaluate(() => S.floor === 13));
 
   // 튜토리얼 중에 닫아도 하던 판이 남는다
-  await p.click('#learn');
+  await p.click('#learn'); await p.click('[data-tut="basic"]');
   await p.reload({ waitUntil: 'domcontentloaded' });
   check('튜토리얼 중에도 저장 유지', await asked() && (await run()).floor === 13);
-  await p.click('#learn', { force: true }).catch(() => {});
+  await p.click('#learn', { force: true }).catch(() => {}); await p.click('[data-tut="basic"]').catch(() => {});
 
   await p.reload({ waitUntil: 'domcontentloaded' });
   await p.click('[data-restart]');
