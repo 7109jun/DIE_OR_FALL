@@ -141,6 +141,7 @@ function statusChips() {
   if (isAlchemist()) list.push([`풀 ${S.bag.grass} 꽃 ${S.bag.flower} 약초 ${S.bag.herb}`, '땅의 풀, 꽃, 약초를 밟아 뽑습니다. 제조에 씁니다.'], [`사용권 ${S.charges}`, '방어막, 무적, 힘, 기절 능력을 쓸 때마다 1장씩 씁니다.']);
   if (S.smoke > 0) list.push([`연막 ${S.smoke}턴`, '적이 나를 보지 못합니다.']);
   if (S.aegis) list.push([`방패 ${S.aegis.hp}`, '공격이 오는 방향과 방패의 방향이 같을 때만 막습니다.']);
+  if (isSpiderman()) list.push([`거미 ${palSpiders().length}마리`, '거미가 많을수록 최대 체력이 늘어납니다. 없으면 2까지 약해집니다. 거미는 5턴 뒤 사라집니다.']);
   if (isSummoner()) list.push([`하수인 ${minionCount()}/${CFG.summoner.max}`, '불러낸 하수인의 수입니다. 최대 10명까지 둡니다.']);
   if (S.allies.some(a => a.kind === 'twin')) list.push(['그림자 쌍둥이', '내가 지난 턴에 한 행동을 한 턴 늦게 따라 합니다.']);
   if (lastShot()) list.push(['마지막 한 발', '체력이 1입니다. 주 무기와 보조 무기가 두 번씩 들어갑니다.']);
@@ -311,7 +312,7 @@ function renderBoard() {
     if (i === S.player) h += (S.guard ? '<i class="guard"></i>' : '') + sprite(morphed() ? 'beast' : isRobot() ? (S.suit ? 'robot' : 'player') : JOBS[S.job].icon, `sprite piece${S.slate ? ' stoned' : S.witch > 0 ? ' boosted' : ''}`, 'data-unit="player"');
     if (a && (!a.cells || a.pos === i)) {
       if (gearHas(a, 'wings')) h += sprite('wings', 'sprite wingsback', `data-unit="${a.id}"`);
-      h += sprite(a.kind === 'minion' ? 'sm_' + a.form : ALLY_ART[a.kind], a.cells ? 'sprite piece big' : 'sprite piece', `data-unit="${a.id}"`) + `<i class="num ally">${a.hp}</i>`;
+      h += sprite(a.kind === 'minion' ? 'sm_' + a.form : ALLY_ART[a.kind], a.cells ? 'sprite piece big' : 'sprite piece', `data-unit="${a.id}"`) + `<i class="num ally">${a.pal ? a.turns : a.hp}</i>`;
       if (a.kind === 'clone') h += `<i class="tag">${a.n + 1}</i>`;
       if (a.kind === 'turret' && S.turretUp) h += '<i class="tag up">UP</i>';
     }
@@ -325,6 +326,7 @@ function renderBoard() {
       h += `<i class="num">${e.hp}</i>`;
       if (hasShield(e)) h += `<i class="face ${SIDE[e.face.join()]}"></i>`;
       if (e.rooted) h += `<i class="rooted">${e.rooted}</i>`;
+      if (e.net > 0) h += `<i class="rooted">망${e.net}</i>`;
       if (e.poison) h += `<i class="poisoned">독${e.poison}</i>`;
       if (e.charm) h += `<i class="charmed">부적${e.charm.turns}</i>`;
       if (has('revenge') && e.grudge) h += '<i class="grudge">x2</i>';
@@ -400,6 +402,8 @@ function renderControls() {
     ['hand', morphed(), S.handed ? '핸드 (사용함)' : '핸드: 적을 끌어오기 (L)', canHand()],
     ['dig', ...worth('shovel', '삽질', 'I', digSpots().length > 0, S.cd.shovel).slice(1)],
     ['rewind', ...worth('rewind', '되감기', '/', canRewind(), 0).slice(1)],
+    ['wnet', isSpiderman(), cdLeft('webnet') ? `거미줄 치기 (${cdLeft('webnet')}턴 뒤)` : '거미줄 치기 (6)', canSkill('webnet')],
+    ['wshot', isSpiderman(), `거미줄 이동 ${Math.max(0, CFG.spiderman.moves - (S.webMoves || 0))}/${CFG.spiderman.moves} (7)`, canSkill('webshot')],
     ['sumsoldier', isSummoner(), cdLeft('sumsoldier') ? `${SUMMONS.soldier.name} (${cdLeft('sumsoldier')}턴 뒤)` : `${SUMMONS.soldier.name} 소환 (6)`, canSkill('sumsoldier')],
     ['sumarcher', isSummoner(), cdLeft('sumarcher') ? `${SUMMONS.archer.name} (${cdLeft('sumarcher')}턴 뒤)` : `${SUMMONS.archer.name} 소환 (7)`, canSkill('sumarcher')],
     ['sumguard', isSummoner(), cdLeft('sumguard') ? `${SUMMONS.guard.name} (${cdLeft('sumguard')}턴 뒤)` : `${SUMMONS.guard.name} 소환 (8)`, canSkill('sumguard')],
@@ -778,11 +782,13 @@ for (let i = 0; i < CELLS; i++) {
   $('board').appendChild(b);
 }
 
-const SKILL_BUTTONS = { sumsoldier: 'sumsoldier', sumarcher: 'sumarcher', sumguard: 'sumguard', sumbat: 'sumbat', sumbomber: 'sumbomber', sumspirit: 'sumspirit', sumgolem: 'sumgolem', mbarrier: 'barrier', mwhip: 'whip', mportal: 'portal', msolar: 'solar', rcall: 'call', rbeam: 'beam', rmissile: 'missile', rblast: 'blast', rshield: 'shield', mmiracle: 'miracle', mjudgment: 'judgment', msanct: 'sanctuary', mnova: 'nova', abrew1: 'brewsalve', abrew2: 'brewjuice', abrew3: 'brewelixir', abrew4: 'brewgrand', aab1: 'ashield', aab2: 'ainvuln', aab3: 'apower', aab4: 'astun' };
+const SKILL_BUTTONS = { wnet: 'webnet', wshot: 'webshot', sumsoldier: 'sumsoldier', sumarcher: 'sumarcher', sumguard: 'sumguard', sumbat: 'sumbat', sumbomber: 'sumbomber', sumspirit: 'sumspirit', sumgolem: 'sumgolem', mbarrier: 'barrier', mwhip: 'whip', mportal: 'portal', msolar: 'solar', rcall: 'call', rbeam: 'beam', rmissile: 'missile', rblast: 'blast', rshield: 'shield', mmiracle: 'miracle', mjudgment: 'judgment', msanct: 'sanctuary', mnova: 'nova', abrew1: 'brewsalve', abrew2: 'brewjuice', abrew3: 'brewelixir', abrew4: 'brewgrand', aab1: 'ashield', aab2: 'ainvuln', aab3: 'apower', aab4: 'astun' };
 const skillHint = () => ({
   whip: '같은 줄 4칸 안의 적을 누르세요. 때리고 내 앞으로 끌어옵니다.',
   portal: S.mode.first === null ? '포탈을 열 첫 칸을 누르세요.' : '이어질 두 번째 칸을 누르세요.',
   solar: S.mode.first === null ? '들어 올릴 적을 누르세요.' : '내려놓을 칸을 누르세요. 구멍에 놓으면 떨어집니다.',
+  webnet: '거미줄을 칠 적을 누르세요. 그 적과 둘레 한 칸의 적이 6턴 동안 기절합니다.',
+  webshot: '날아갈 칸이나 거미를 누르세요. 사선도 됩니다. 턴에 6번까지 쓸 수 있습니다.',
   astun: '기절시킬 적을 누르세요. 3턴 동안 움직이지 못합니다.',
   judgment: '빛을 내릴 방향의 칸을 누르세요. 그 줄의 모든 적을 꿰뚫습니다.',
   beam: '쏠 방향의 칸을 누르세요. 그 줄의 모든 적을 꿰뚫습니다.',

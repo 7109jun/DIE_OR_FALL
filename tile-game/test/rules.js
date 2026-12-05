@@ -535,6 +535,17 @@ test('촉수는 3턴 연속 처치 뒤에 내 몸에서 나와 돕는다', () =>
 test('촉수는 이웃은 물고 먼 적도 날려 때리며 턴마다 둘까지', () => { arena('sword', 0, ['tentacle']); S.tiles.fill(3); S.enemies = []; S.tentacle = { pos: S.player }; const a = put('heavy', S.player + 1), b = put('heavy', S.player + 3), c = put('heavy', S.player - 2); [a, b, c].forEach(e => { e.hp = e.maxHp = 30; }); tentacleAct(); assert.equal([a, b, c].filter(e => e.hp < 30).length, 2); assert.equal(a.hp, 24); });
 test('발자국: 지나간 칸은 무너지지 않는다', () => { arena('sword', 0, ['footprint']); S.items.push('footprint'); S.equipped.push('footprint'); S.tiles.fill(3); S.foot = [24, 25]; S.footPrev = []; assert(holdFast(25)); damageTile(25); assert.equal(S.tiles[25], 3); assert(!holdFast(30)); });
 test('먹구름: 3턴 번개', () => { arena('sword'); S.tiles.fill(3); S.sidearms = ['stormcloud']; S.sidearm = 'stormcloud'; S.enemies = []; const a = put('heavy', 27); a.hp = a.maxHp = 30; a.rooted = 9; useSide(27); assert.equal(S.clouds.length, 1); assert(inCloud(27)); tickClouds(); assert.equal(a.hp, 27); tickClouds(); tickClouds(); assert.equal(a.hp, 21); assert.equal(S.clouds.length, 0); });
+test('거미인간: 체력 6, 거미 4마리로 시작, 최대 체력은 거미 수에 따름', () => { newGame('spiderman'); assert.equal(palSpiders().length, 4); assert.equal(S.hp, 6); assert.equal(S.maxHp, 6); S.allies = []; syncWebHp(); assert.equal(S.maxHp, 2); assert.equal(S.hp, 2); });
+test('거미인간: 매 턴 거미 2마리, 최대 8마리, 5턴 수명', () => { newGame('spiderman'); S.enemies = []; for (let k = 0; k < 6; k++) { S.warn = []; endTurn(); } assert(palSpiders().length <= CFG.spiderman.max); assert(S.allies.every(a => a.turns <= 5)); });
+test('거미인간: 퍼크로 늘린 최대 체력은 유지', () => { newGame('spiderman'); S.maxHp += 2; S.hp += 2; S.allies = []; syncWebHp(); assert.equal(S.maxHp, 4); });
+test('거미인간: 거미줄 치기는 3x3 적을 6턴 기절, 보스는 2턴', () => { jobArena('spiderman'); S.allies = []; const a = put('heavy', 26), b = put('heavy', 27), c = put('heavy', 40); S.warn = []; assert(canSkill('webnet')); toggleSkill('webnet'); assert.equal(S.mode.id, 'webnet'); skillTap(26); assert.equal(a.net, 6); assert.equal(b.net, 6); assert(!c.net); assert.equal(S.cd.webnet, 2); const q = put('quint', 8); S.cd.webnet = 0; S.player = 24; castNet(8 === q.pos ? 8 : q.pos); });
+test('거미인간: 묶인 적은 움직이지 못하고 거미에게 2배 피해', () => { jobArena('spiderman'); S.allies = []; const a = put('heavy', 26); a.net = 6; a.hp = 99; a.maxHp = 99; S.allies.push({ id: 99, kind: 'spiderling', pal: true, pos: 25, hp: 1, maxHp: 1, turns: 5 }); const hp = a.hp; S.warn = []; ready(); endTurn(); assert.equal(a.pos, 26); assert.equal(a.hp, hp - CFG.spiders.hits * 2); });
+test('거미인간: 묶이지 않은 적은 거미에게 1 피해씩', () => { jobArena('spiderman'); S.allies = []; const a = put('heavy', 26); a.hp = 99; a.maxHp = 99; S.frozen = true; S.allies.push({ id: 99, kind: 'spiderling', pal: true, pos: 25, hp: 1, maxHp: 1, turns: 5 }); S.warn = []; ready(); endTurn(); assert.equal(a.hp, 99 - CFG.spiders.hits); });
+test('거미인간: 내 처치에 거미가 추가로 처치하지 않음', () => { jobArena('spiderman'); S.allies = [{ id: 99, kind: 'spiderling', pal: true, pos: 18, hp: 1, maxHp: 1, turns: 5 }]; const a = put('chaser', 25), b = put('heavy', 31); attack(a); assert(S.enemies.includes(b)); });
+test('거미인간: 거미줄 이동은 사선도 가능, 적 앞에서 멈춤, 턴 6번', () => { jobArena('spiderman'); S.allies = []; S.tiles.fill(2); S.player = 0; assert(webTargets().includes(14) && webTargets().includes(7)); put('heavy', 28); S.warn = []; const t = webTargets(); assert(t.includes(21) && !t.includes(28) && !t.includes(35)); toggleSkill('webshot'); skillTap(14); assert.equal(S.player, 14); assert.equal(S.webMoves, 1); for (let k = 0; k < 8; k++) { const to = webTargets()[0]; if (to === undefined) break; webShot(to); } assert.equal(S.webMoves, 6); assert.deepEqual(webTargets(), []); });
+test('거미인간: 구멍은 넘어 날아감', () => { jobArena('spiderman'); S.allies = []; S.tiles.fill(2); S.player = 0; S.tiles[2] = 0; assert(webTargets().includes(3)); webShot(3); assert.equal(S.player, 3); });
+test('거미인간: 거미 칸으로 순간이동하면 자리를 바꿈', () => { jobArena('spiderman'); S.allies = []; S.tiles.fill(2); S.player = 0; const sp = { id: 99, kind: 'spiderling', pal: true, pos: 40, hp: 1, maxHp: 1, turns: 5 }; S.allies.push(sp); assert(webTargets().includes(40)); webShot(40); assert.equal(S.player, 40); assert.equal(sp.pos, 0); assert.equal(S.webMoves, 1); });
+
 console.log('rules passed', count);
 
 // 자동 플레이
@@ -641,7 +652,7 @@ function check(w) {
   if (['relic', 'passive'].some(t => worn(t).length > equipLimit(t) || held(t).length > holdLimit(t))) bad.add(w + ': limit');
 }
 for (let run = 0; run < st.runs; run++) {
-  newGame(['adventurer', 'giant', 'gambler', 'assassin', 'shifter', 'scientist', 'necro', 'wizard', 'robot', 'messiah', 'alchemist', 'summoner'][run % 12]);
+  newGame(['adventurer', 'giant', 'gambler', 'assassin', 'shifter', 'scientist', 'necro', 'wizard', 'robot', 'messiah', 'alchemist', 'summoner', 'spiderman'][run % 13]);
   st.jobs.add(S.job);
   const god = run % 2 === 0;
   if (run % 5 < 2) { for (const id of run % 5 ? ['clone', 'turret', 'lodestone'] : ['clone', 'turret']) { S.items.push(id); setEquip(id, true); } }

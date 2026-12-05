@@ -1,5 +1,5 @@
 // ───── 도트 그래픽 (기본 12x12, 그림자왕은 24x24. '.'은 투명) ─────
-const PALETTE = { k:'#0b0c12', w:'#f2efe4', g:'#aab2c5', d:'#626b82', r:'#ff5d5d', y:'#ffd257', o:'#c47a2c', b:'#4f8fe0', n:'#2f4f8a', s:'#e9b98f', m:'#8a6a58', p:'#c9a6ff', t:'#9aa08a', e:'#767c68', z:'#78b86a', O:'#ff8a1f', R:'#b02a34' };
+const PALETTE = { k:'#0b0c12', w:'#f2efe4', g:'#aab2c5', d:'#626b82', r:'#ff5d5d', y:'#ffd257', o:'#c47a2c', b:'#4f8fe0', n:'#2f4f8a', s:'#e9b98f', m:'#8a6a58', p:'#c9a6ff', t:'#9aa08a', e:'#767c68', z:'#78b86a', O:'#ff8a1f', K:'#23252f', R:'#b02a34' };
 const ART = {
   mage: ['.....kk.....','....kbbk....','...kbbybk...','..kbbbbbbk..','kkkkkkkkkk.y','..ksksksk.ky','..ksssssk.o.','..kwwwwwk.o.','.kbbwwwbbso.','.kbbbwbbbko.','kbbbbbbbbbk.','kkkkkkkkkkk.'],
   spirit: ['.....k......','....kbk.....','....kbbk....','...kbwbbk...','..kbwwwbbk..','..kbkwkwbk..','.kbwkwkwwbk.','.kbwwwwwwbk.','.kbbwkkwbbk.','..kbbwwbbk..','...kkbbkk...','.....kk.....'],
@@ -184,6 +184,7 @@ Object.assign(ART, {
   sm_spirit:  ['....kkkk....','...kwwwwk...','..kwwwwwwk..','..kwkwwkwk..','..kwwwwwwk..','..kwwkkwwk..','...kwwwwk...','..kwwwwwwk..','..kwkwwkwk..','...k.kk.k...','............','............'],
   sm_golem:   ['...kkkkkk...','..kddddddk..','..kdrddrdk..','..kddddddk..','.kkddkkddkk.','kdddddddddk.','kdddgggdddk.','kdddgggdddk.','.kdddddddk..','.kddk.kddk..','.kddk.kddk..','..kk...kk...'],
   twin:       ['....kkkk....','...kddddk...','..kddddddk..','..kdkddkdk..','..kddddddk..','...kkkkkk...','..kddddddk..','.kdddddddkk.','.kdkddddkdk.','...kdkkdk...','...kk..kk...','............'],
+  spiderman:  ['.k...kk...k.','..k.krrk.k..','...kkkkkk...','...kddddk...','..kdssssdk..','..kswsswsk..','...kssssk...','..kKKKKKKk..','.kKKKddKKKk.','.kKKKrrKKKk.','..kKKkkKKk..','..kkk..kkk..'],
   summoner:   ['....kkkk..p.','...kpppk.pyp','..kppppk..p.','..kssssk..k.','..ksksk...k.','...kppk...k.','..kppppk..k.','.kpppppk..k.','.kspppsk..k.','.kppppppk.k.','.kppppppk.k.','..kkkkkkk.k.'],
   scythe:     ['...kkkkk....','..kggggggk..','.kgkkkkkgk..','.kgk....kgk.','.kk......kk.','.........ok.','........ok..','.......ok...','......ok....','.....ok.....','....ok......','....kk......'],
   spinscythe: ['...kkkkk....','.kkggggggk..','kgkkkkkkgkk.','kgk.rr..kgk.','kk.r..r..kk.','.....rr.ok..','.r..r..ok...','..rr...ok...','......ok....','.....ok.....','....ok......','....kk......'],

@@ -188,7 +188,7 @@ function newFloor() {
   Object.assign(S, { phase: 'play', tiles: Array(CELLS).fill(2), fire: Array(CELLS).fill(0), player: 45,
                      enemies: [], allies: [], corpses: [], bombs: [], returns: [], drops: [], traps: [], webs: [],
                      kills: 0, hasKey: false, key: null, turn: 1, warn: [], witch: 0, frozen: false, stoneUsed: false, balanceUsed: 0, riseUsed: false, debtUsed: false, herbs: [], invuln: 0, power: 0, tentacle: null, tStreak: 0, clouds: [], foot: [], footPrev: [], twin: { prev: null, now: { steps: [], atk: null }, gone: false }, smoke: 0, aegis: null, reload: 0, sanct: null,
-                     cloneStone: [], kingRevive: null, cd: { hook: 0, eye: 0, burger: 0, witch: 0, trap: 0, turret: 0, mend: 0, clone: 0, shield: 0, hourglass: 0, shuriken: 0, pickaxe: 0, pistol: 0, shovel: 0, talisman: 0, grapnel: 0, miracle: 0, judgment: 0, nova: 0, stormcloud: 0, clonestar: 0, spiders: 0, seabow: 0, sumsoldier: 0, sumarcher: 0, sumguard: 0, sumbat: 0, sumbomber: 0, sumspirit: 0, sumgolem: 0 } });
+                     cloneStone: [], kingRevive: null, cd: { hook: 0, eye: 0, burger: 0, witch: 0, trap: 0, turret: 0, mend: 0, clone: 0, shield: 0, hourglass: 0, shuriken: 0, pickaxe: 0, pistol: 0, shovel: 0, talisman: 0, grapnel: 0, miracle: 0, judgment: 0, nova: 0, stormcloud: 0, clonestar: 0, spiders: 0, seabow: 0, sumsoldier: 0, sumarcher: 0, sumguard: 0, sumbat: 0, sumbomber: 0, sumspirit: 0, sumgolem: 0, webnet: 0 } });
   if (isBossFloor()) S.arena = bossType();
   if (shadowFight()) setupShadow();
   else {
@@ -211,10 +211,10 @@ function newFloor() {
 
 // 새 기능이 더해지기 전에 저장된 판에는 없는 값을 채운다
 function fillDefaults(s) {
-  const base = { twin: { prev: null, now: { steps: [], atk: null }, gone: false }, smoke: 0, aegis: null, herbs: [], bag: { grass: 0, flower: 0, herb: 0 }, charges: 0, invuln: 0, power: 0, tentacle: null, tStreak: 0, clouds: [], foot: [], footPrev: [],
+  const base = { webMoves: 0, twin: { prev: null, now: { steps: [], atk: null }, gone: false }, smoke: 0, aegis: null, herbs: [], bag: { grass: 0, flower: 0, herb: 0 }, charges: 0, invuln: 0, power: 0, tentacle: null, tStreak: 0, clouds: [], foot: [], footPrev: [],
                  riseUsed: false, debtUsed: false, reload: 0, sanct: null, balanceUsed: 0, rewinds: 0 };
   for (const k in base) if (s[k] === undefined) s[k] = base[k];
-  for (const k of ['shovel', 'talisman', 'grapnel', 'miracle', 'judgment', 'nova', 'stormcloud', 'clonestar', 'spiders', 'seabow', 'sumsoldier', 'sumarcher', 'sumguard', 'sumbat', 'sumbomber', 'sumspirit', 'sumgolem']) if (s.cd && s.cd[k] === undefined) s.cd[k] = 0;
+  for (const k of ['shovel', 'talisman', 'grapnel', 'miracle', 'judgment', 'nova', 'stormcloud', 'clonestar', 'spiders', 'seabow', 'sumsoldier', 'sumarcher', 'sumguard', 'sumbat', 'sumbomber', 'sumspirit', 'sumgolem', 'webnet']) if (s.cd && s.cd[k] === undefined) s.cd[k] = 0;
 }
 
 function startTurn() {
@@ -239,10 +239,11 @@ function startTurn() {
   S.foot = [S.player];
   wakeTentacle();
   spawnTwin();
+  tickSpiderman();
   growHerbs();
   Object.assign(S, { dice: [], chosen: null, steps: 0, rolled: false, bonus: false, bonusUsed: false,
                      picking: false, picks: [], moved: false, attacked: false, chained: false, shots: 0, volley: null, warded: false, slew: false, winged: false, bloody: false, handed: false, usedNow: [], turnKills: S.kills, over: 0,
-                     supplied: false, sided: false, guard: false, webbed: false, mode: null, lock: 0 });
+                     supplied: false, sided: false, guard: false, webbed: false, mode: null, lock: 0, webMoves: 0 });
   if (flying()) Object.assign(S, { rolled: true, steps: wingSteps() }); // 날개는 주사위를 굴리지 않는다
   if (iced() || stoneLocked()) Object.assign(S, { rolled: true, steps: 0 });
   if (S.turn > 1 && zone() === 'cursed' && (S.turn - 1) % CFG.shuffle.every === 0) shuffleEnemies();
@@ -1068,7 +1069,7 @@ function spiderAct(a) {
     if (dist(a.pos, g.pos) === 1) {
       if (hits-- <= 0) break;
       emit('strike', { unit: a.id, from: a.pos, to: g.pos });
-      hurt(g, 1, 'spider');
+      hurt(g, g.net > 0 ? 2 : 1, 'spider');
     } else if (steps-- > 0) approach(a, g.pos, true);
     else break;
   }
@@ -1747,6 +1748,70 @@ function tickNecro() {
 }
 
 
+// ───── 거미인간 ─────
+const DIRS8 = [...DIRS, [-1, -1], [-1, 1], [1, -1], [1, 1]];
+const palSpiders = () => S.allies.filter(a => a.kind === 'spiderling' && a.pal);
+const netFoes = () => foes().filter(e => lit(e.pos) && cheb(e.pos, S.player) <= CFG.spiderman.net.range);
+// 거미가 많을수록 최대 체력이 늘고, 없으면 2까지 약해진다. 다른 곳에서 얻은 최대 체력은 그대로 더한다
+function syncWebHp() {
+  const was = S.webCap ?? S.maxHp, cap = CFG.spiderman.minHp + palSpiders().length;
+  S.maxHp += cap - was;
+  S.webCap = cap;
+  if (S.hp > S.maxHp) { S.hp = S.maxHp; say('거미가 줄어 최대 체력이 줄었습니다.'); }
+}
+function tickSpiderman() {
+  if (!isSpiderman() || S.tutorial) return;
+  const have = palSpiders().length, want = S.turn === 1 ? CFG.spiderman.start - have : Math.min(CFG.spiderman.grow, CFG.spiderman.max - have);
+  const spots = all().filter(i => S.tiles[i] > 0 && !occupied(i) && i !== S.key && !S.warn.includes(i)).sort((a, b) => dist(a, S.player) - dist(b, S.player)).slice(0, Math.max(0, want));
+  for (const pos of spots) S.allies.push({ id: S.nextId++, kind: 'spiderling', pal: true, pos, hp: 1, maxHp: 1, turns: CFG.spiderman.life });
+  syncWebHp();
+}
+function webTargets() {
+  const list = [];
+  if (!isSpiderman() || !able() || S.webbed || stoneLocked() || (S.webMoves || 0) >= CFG.spiderman.moves) return list;
+  for (const [dr, dc] of DIRS8) {
+    for (let k = 1; k < N; k++) {
+      const j = offset(S.player, dr * k, dc * k);
+      if (j < 0 || enemyAt(j) || blocked(j)) break;
+      if (S.tiles[j] > 0 && !allyAt(j) && lit(j)) list.push(j);
+    }
+  }
+  for (const a of palSpiders()) if (S.tiles[a.pos] > 0 && lit(a.pos)) list.push(a.pos);
+  return list;
+}
+function webShot(i) {
+  if (!webTargets().includes(i)) return;
+  const from = S.player, friend = allyAt(i);
+  if (friend) { emit('move', { unit: friend.id, from: i, to: from }); friend.pos = from; }
+  else {
+    const dr = Math.sign(row(i) - row(from)), dc = Math.sign(col(i) - col(from));
+    for (let j = offset(from, dr, dc); j !== i; j = offset(j, dr, dc)) collect(j);
+  }
+  emit('move', { unit: 'player', how: 'hook', from, to: i });
+  S.player = i;
+  S.webMoves = (S.webMoves || 0) + 1;
+  S.moved = true;
+  S.mode = null;
+  say(friend ? '거미와 자리를 바꿨습니다.' : '거미줄을 타고 날아갔습니다.');
+  arrive(i);
+  S.path = [snapshot()];
+  S.lock = 0;
+  checkClear();
+  if (playing() && canSkill('webshot')) S.mode = { type: 'skill', id: 'webshot', first: null };
+}
+function castNet(i) {
+  if (!foeAt(i)) { S.mode = null; return; }
+  const cfg = CFG.spiderman.net;
+  S.mode = null;
+  S.cd.webnet = cfg.cd;
+  const caught = foes().filter(e => cheb(e.pos, i) <= 1);
+  for (const e of caught) e.net = Math.max(e.net || 0, isBig(e) ? cfg.bossTurns : cfg.turns);
+  say(`거미줄을 쳐서 ${caught.length}마리를 묶었습니다. 거미에게 2배 피해를 입습니다.`);
+  emit('skill', { pos: i });
+  commit();
+}
+
+
 // ───── 마법사와 웨어러블로봇: 주문과 슈트 ─────
 const isWizard = () => !!JOBS[S.job].mana;
 const isRobot = () => !!JOBS[S.job].suit;
@@ -1756,8 +1821,9 @@ const inSanct = i => !!S.sanct && cheb(i, S.sanct.at) <= 1;
 const isAlchemist = () => !!JOBS[S.job].alchemy;
 const ALCH_SKILLS = ['brewsalve', 'brewjuice', 'brewelixir', 'brewgrand', 'ashield', 'ainvuln', 'apower', 'astun'];
 const isSummoner = () => !!JOBS[S.job].summon;
+const isSpiderman = () => !!JOBS[S.job].web;
 const SUM_SKILLS = Object.keys(SUMMONS).map(k => 'sum' + k);
-const jobSkills = () => isSummoner() ? SUM_SKILLS : isAlchemist() ? ALCH_SKILLS : isMessiah() ? ['miracle', 'judgment', 'sanctuary', 'nova'] : isWizard() ? ['barrier', 'whip', 'portal', 'solar'] : isRobot() ? ['call', 'beam', 'missile', 'blast', 'shield'] : [];
+const jobSkills = () => isSpiderman() ? ['webnet', 'webshot'] : isSummoner() ? SUM_SKILLS : isAlchemist() ? ALCH_SKILLS : isMessiah() ? ['miracle', 'judgment', 'sanctuary', 'nova'] : isWizard() ? ['barrier', 'whip', 'portal', 'solar'] : isRobot() ? ['call', 'beam', 'missile', 'blast', 'shield'] : [];
 const cdLeft = id => S.cd[id] || 0;
 function tickWizard() {
   if (isWizard()) {
@@ -1775,6 +1841,7 @@ const whipFoes = () => foes().filter(e => lit(e.pos) && (row(e.pos) === row(S.pl
 const liftable = () => foes().filter(e => lit(e.pos) && !isBig(e) && e.type !== 'shadow' && !jailed(e));
 function canSkill(id) {
   if (!able() || !jobSkills().includes(id)) return false;
+  if (isSpiderman()) return id === 'webnet' ? cdLeft('webnet') === 0 && netFoes().length > 0 : webTargets().length > 0;
   if (isSummoner()) return cdLeft(id) === 0 && minionCount() < CFG.summoner.max && !!summonSpot();
   if (isAlchemist()) {
     const b = S.bag;
@@ -1822,9 +1889,11 @@ function skillTargets() {
   });
   if (m.id === 'missile') return all().filter(i => i !== S.player && lit(i));
   if (m.id === 'astun') return alchStunFoes().map(e => e.pos);
+  if (m.id === 'webnet') return netFoes().map(e => e.pos);
+  if (m.id === 'webshot') return webTargets();
   return [];
 }
-const needsTarget = id => ['astun', 'whip', 'portal', 'solar', 'beam', 'missile', 'judgment'].includes(id);
+const needsTarget = id => ['webnet', 'webshot', 'astun', 'whip', 'portal', 'solar', 'beam', 'missile', 'judgment'].includes(id);
 function toggleSkill(id) {
   if (S.mode?.type === 'skill' && S.mode.id === id) { S.mode = null; return; }
   if (!canSkill(id)) return;
@@ -1842,6 +1911,8 @@ function skillTap(i) {
   else if (m.id === 'beam' || m.id === 'judgment') fireBeam(i);
   else if (m.id === 'missile') fireMissiles(i);
   else if (m.id === 'astun') alchStun(i);
+  else if (m.id === 'webnet') castNet(i);
+  else if (m.id === 'webshot') webShot(i);
 }
 const spend = id => { S.mana = mana() - CFG.wizard[id].cost; };
 function castBarrier() {
@@ -2630,13 +2701,13 @@ function kill(e, cause) {
   } else if (['weapon', 'zombie', 'skeleton', 'supply', 'trap', 'side', 'turret', 'clone', 'barrel', 'doll'].includes(cause) &&
              (attacker ? gearHas(attacker, 'necro') : has('necro'))) S.corpses.push({ pos: e.pos, own: !attacker });
   if (JOBS[S.job].chests && playing() && !S.tutorial) leaveChest(e.pos);
-  if (!spiderLock && (cause === 'weapon' || cause === 'side') && playing() && S.allies.some(a => a.kind === 'spiderling')) spiderPounce(e.pos);
+  if (!spiderLock && (cause === 'weapon' || cause === 'side') && playing() && S.allies.some(a => a.kind === 'spiderling' && !a.pal)) spiderPounce(e.pos);
 }
 let spiderLock = false;
 function spiderPounce(from) {
   spiderLock = true;
   const prey = S.enemies.filter(o => o.type !== 'umbra' && o.type !== 'fragment').sort((a, b) => dist(a.pos, from) - dist(b.pos, from)).slice(0, CFG.spiders.bonus);
-  const web = S.allies.find(a => a.kind === 'spiderling');
+  const web = S.allies.find(a => a.kind === 'spiderling' && !a.pal);
   for (const o of prey) {
     if (!S.enemies.includes(o) || !playing()) continue;
     beat++;
@@ -3715,7 +3786,8 @@ function endTurn() {
       const mark = FX.length, rooted = e.rooted > 0; // 이번 차례에 새로 걸린 덫은 아직 세지 않는다
       striker = e;
       if (S.enemies.includes(e) && !jailed(e)) {
-        if (e.dazed > 0) e.dazed--;
+        if (e.net > 0) e.net--;
+        else if (e.dazed > 0) e.dazed--;
         else if (S.smoke > 0) wander(e);
         else {
           ACT[e.type](e);
